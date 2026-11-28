@@ -8,35 +8,54 @@
 #include "firebase_session.h"
 #include "wifi_config.h"
 #include "device_api.h"
+#include "firebase_monitor_config.h"
 
 namespace
 {
-    constexpr uint32_t PUBLISH_INTERVAL = 5000;
     uint32_t lastPublish = 0;
 		bool publishSuccess = false;
 uint32_t lastSuccess = 0;
 }
 
 void FirebaseLivePublisher_Poll()
-{
-    if (WiFi.status() != WL_CONNECTED)
+{    
+    if (!FirebaseMonitorConfig_IsEnabled())
+    {
+        FirebaseLivePublisher_ResetStatus();
         return;
+    }
 
-    const String &uid = FirebaseSession_Uid();
     const String &token = FirebaseSession_IdToken();
 
-    if (uid.isEmpty() || token.isEmpty())
+    if (token.isEmpty())
         return;
 
     const uint32_t now = millis();
 
-    if (now - lastPublish < PUBLISH_INTERVAL)
+    if (now - lastPublish <
+        FirebaseMonitorConfig_PublishInterval())
         return;
 
     lastPublish = now;
 
+    DeviceApi::DeviceInfo info{};
+
+    if (!DeviceApi::readInfo(info))
+        return;
+
+    char deviceId[13];
+
+    snprintf(
+        deviceId,
+        sizeof(deviceId),
+        "%02X%02X%02X%02X%02X%02X",
+        info.deviceId[0], info.deviceId[1],
+        info.deviceId[2], info.deviceId[3],
+        info.deviceId[4], info.deviceId[5]);
+
     DeviceApi::LiveSnapshot snapshot{};
 
+    
     if (!DeviceApi::readLiveSnapshot(snapshot))
         return;
 
@@ -53,9 +72,9 @@ void FirebaseLivePublisher_Poll()
     serializeJson(doc, body);
 
     String url =
-        String(FIREBASE_RTDB_URL) +
-        "/devices/" + uid +
-        ".json?auth=" + token;
+    String(FIREBASE_RTDB_URL) +
+    "/devices/" + deviceId +
+    "/live.json?auth=" + token;
 
     WiFiClientSecure client;
     client.setInsecure(); // Gecici test
@@ -90,8 +109,10 @@ if (publishSuccess)
 }
 bool FirebaseLivePublisher_IsHealthy()
 {
-    return publishSuccess &&
-           (millis() - lastSuccess < 15000UL);
+    return FirebaseMonitorConfig_IsEnabled() &&
+           publishSuccess &&
+           (millis() - lastSuccess <
+            FirebaseMonitorConfig_PublishInterval() + 15000UL);
 }
 
 void FirebaseLivePublisher_ResetStatus()

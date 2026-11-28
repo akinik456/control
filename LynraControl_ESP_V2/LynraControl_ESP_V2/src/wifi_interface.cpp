@@ -8,6 +8,7 @@
 #include <atomic>
 #include <string.h>
 #include "firebase_device_registry.h"
+#include "firebase_monitor_config.h"
 
 namespace
 {
@@ -51,6 +52,7 @@ WiFi.begin(config.ssid, config.password);
             Serial.println("[WIFI] CONFIG CHANGED");
 wifiState = WifiState::Connecting;
 FirebaseLivePublisher_ResetStatus();
+FirebaseMonitorConfig_Reset();
             WiFi.setAutoReconnect(false);
             WiFi.disconnect(false, false);
 
@@ -111,7 +113,9 @@ FirebaseLivePublisher_ResetStatus();
             }
 						if (connected)
 {
-    if (FirebaseLivePublisher_IsHealthy())
+    if (FirebaseMonitorConfig_IsHealthy() &&
+    (!FirebaseMonitorConfig_IsEnabled() ||
+     FirebaseLivePublisher_IsHealthy()))
         wifiState = WifiState::CloudOnline;
     else if (!FirebaseSession_IdToken().isEmpty())
         wifiState = WifiState::FirebaseReady;
@@ -119,15 +123,19 @@ FirebaseLivePublisher_ResetStatus();
         wifiState = WifiState::Connected;
 
     FirebaseSession_Poll();
-FirebaseDeviceRegistry_Poll();
-FirebaseLivePublisher_Poll();
+		FirebaseDeviceRegistry_Poll();
+		FirebaseMonitorConfig_Poll();
+		FirebaseLivePublisher_Poll();
 
     if (WiFi.status() != WL_CONNECTED)
     {
         FirebaseLivePublisher_ResetStatus();
+				FirebaseMonitorConfig_Reset();
         wifiState = WifiState::Connecting;
     }
-    else if (FirebaseLivePublisher_IsHealthy())
+    else if (FirebaseMonitorConfig_IsHealthy() &&
+    (!FirebaseMonitorConfig_IsEnabled() ||
+     FirebaseLivePublisher_IsHealthy()))
         wifiState = WifiState::CloudOnline;
     else if (!FirebaseSession_IdToken().isEmpty())
         wifiState = WifiState::FirebaseReady;
@@ -137,6 +145,7 @@ FirebaseLivePublisher_Poll();
 else
 {
     FirebaseLivePublisher_ResetStatus();
+		FirebaseMonitorConfig_Reset();
     wifiState = WifiState::Connecting;
 }
 
