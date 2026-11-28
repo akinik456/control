@@ -12,7 +12,7 @@
 #include "device_license.h"
 #include <Preferences.h>
 
-
+// 907069F8C1C4
 //n0EwCOBq3qxRUke0hq8fiZ4vYc-E4-aGofN7Zl4p-V4eLHCD50c_nY-aSJ5DUBIKGRd30Top5s2FQ7JuHVy5Mw
 
 // Temporary heap buffer: avoid both static DRAM overflow and task stack overflow.
