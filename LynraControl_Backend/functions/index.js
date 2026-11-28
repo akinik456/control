@@ -296,8 +296,8 @@ async function syncDeviceAccess(deviceId) {
       deviceRef.collection('members')
     );
 
-    const access = Object.create(null);
-
+    const access = {};
+		
     for (const member of membersSnap.docs) {
       if (member.data().monitor === true) {
         access[member.id] = {
@@ -315,22 +315,9 @@ async function syncDeviceAccess(deviceId) {
 
   const deviceRtdbRef = rtdb.ref(`devices/${deviceId}`);
 
-	const initial = await deviceRtdbRef.once('value');
+	const initial = await deviceRtdbRef.once('value');	
 
-	console.log('SYNC INITIAL:', {
-		exists: initial.exists(),
-		hasConfig: initial.child('config').exists(),
-		revision: initial.child('pairingRevision').val(),
-		desiredRevision: desired.revision
-	});
-
-	const result = await deviceRtdbRef.transaction(current => {
-			 console.log('SYNC TRANSACTION:', {
-    hasCurrent: !!current,
-    hasConfig: !!current?.config,
-    currentRevision: current?.pairingRevision,
-    desiredRevision: desired.revision
-  });
+	const result = await deviceRtdbRef.transaction(current => {			 
 
       if (current === null) {
 				return null;
@@ -355,15 +342,8 @@ async function syncDeviceAccess(deviceId) {
       current.pairingRevision = desired.revision;
 
       return current;
-    });
-		
-	console.log('SYNC RESULT:', {
-  committed: result.committed,
-  exists: result.snapshot.exists(),
-  hasConfig: result.snapshot.child('config').exists(),
-  revision: result.snapshot.child('pairingRevision').val()
-});	
-
+    });		
+	
   if (!result.committed ||
     !result.snapshot.child('config').exists()) {
 
