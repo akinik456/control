@@ -1,0 +1,106 @@
+C:\control\LynraControl_Backend\functions>firebase functions:log --only reconcileDeviceAccess --project lynracontrol
+2026-11-28T22:24:50.578339Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:25:05.348677Z E reconciledeviceaccess:
+2026-11-28T22:25:05.884244Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:25:20.672965Z E reconciledeviceaccess:
+2026-11-28T22:25:21.136401Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:25:38.901401Z E reconciledeviceaccess:
+2026-11-28T22:25:39.348825Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:26:01.149171Z E reconciledeviceaccess:
+2026-11-28T22:26:01.637517Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:26:34.402163Z E reconciledeviceaccess:
+2026-11-28T22:26:34.882165Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:27:09.558074Z E reconciledeviceaccess:
+2026-11-28T22:27:09.997728Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:27:44.781431Z E reconciledeviceaccess:
+2026-11-28T22:27:45.676887Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:28:46.422973Z E reconciledeviceaccess:
+2026-11-28T22:28:46.941109Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:29:52.435129628Z N reconcileDeviceAccess: {"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"akinik456@gmail.com","principalSubject":"user:akinik456@gmail.com","oauthInfo":{"oauthClientId":"563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com"}},"requestMetadata":{"callerIp":"195.155.170.126","callerSuppliedUserAgent":"FirebaseCLI/15.37.0,gzip(gfe),gzip(gfe)","requestAttributes":{"time":"2026-11-28T22:29:51.267966564Z","auth":{}},"destinationAttributes":{}},"serviceName":"cloudfunctions.googleapis.com","methodName":"google.cloud.functions.v2.FunctionService.UpdateFunction","authorizationInfo":[{"resource":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","permission":"cloudfunctions.functions.update","granted":true,"resourceAttributes":{"service":"cloudfunctions.googleapis.com","name":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","type":"cloudfunctions.googleapis.com/Function"},"permissionType":"ADMIN_WRITE"}],"resourceName":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","request":{"update_mask":{"paths":["name","build_config.runtime","build_config.entry_point","build_config.source.storage_source.bucket","build_config.source.storage_source.object","build_config.environment_variables","build_config.source_token","service_config.environment_variables","service_config.ingress_settings","service_config.timeout_seconds","service_config.service_account_email","service_config.available_memory","service_config.min_instance_count","service_config.max_instance_count","service_config.max_instance_request_concurrency","service_config.available_cpu","service_config.vpc_connector","service_config.vpc_connector_egress_settings","service_config.direct_vpc_network_interface","service_config.direct_vpc_egress","labels","event_trigger.event_type","event_trigger.retry_policy","event_trigger.event_filters","event_trigger.trigger_region"]},"@type":"type.googleapis.com/google.cloud.functions.v2.UpdateFunctionRequest","function":{"service_config":{"max_instance_count":2,"max_instance_request_concurrency":80,"available_memory":"256Mi","available_cpu":"1"},"build_config":{"source_token":"Cldwcm9qZWN0cy8yNzgzNDYzMDc0NjEvbG9jYXRpb25zL3VzLWNlbnRyYWwxL2J1aWxkcy9jYjEyYWI3NS02OTZiLTRhMWYtYTJmYi1iOTU4NzJkMzg4NDASZ3VzLWNlbnRyYWwxLWRvY2tlci5wa2cuZGV2L2x5bnJhY29udHJvbC9nY2YtYXJ0aWZhY3RzL2x5bnJhY29udHJvbF9fdXMtLWNlbnRyYWwxX19wYWlyX2RldmljZTp2ZXJzaW9uXzEYha/u9YwIIkBwcm9qZWN0cy9seW5yYWNvbnRyb2wvbG9jYXRpb25zL3VzLWNlbnRyYWwxL2Z1bmN0aW9ucy9wYWlyRGV2aWNlKgwI1Kut2AYQ4JuZ9gIyCG5vZGVqczI0OnYKI2djci5pby9nYWUtcnVudGltZXMvbm9kZWpzMjQ6c3RhYmxlEk91cy1jZW50cmFsMS1kb2NrZXIucGtnLmRldi9zZXJ2ZXJsZXNzLXJ1bnRpbWVzL2dvb2dsZS0yNC1mdWxsL3J1bnRpbWVzL25vZGVqczI0QAE=","source":{},"runtime":"nodejs24","entry_point":"reconcileDeviceAccess"},"name":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","labels":{"firebase-functions-hash":"6d6b6005f2c8414e044c004874bae0b8a6eceb95","deployment-tool":"cli-firebase"},"event_trigger":{"retry_policy":"RETRY_POLICY_RETRY","event_type":"google.cloud.firestore.document.v1.updated","trigger_region":"eur3","event_filters":[{"value":"(default)","attribute":"database"},{"value":"(default)","attribute":"namespace"},{"attribute":"document","operator":"match-path-pattern","value":"devices/{deviceId}"}]}}},"response":{"@type":"type.googleapis.com/google.longrunning.Operation"},"resourceLocation":{"currentLocations":["us-central1"]}}
+2026-11-28T22:29:55.509048Z I reconciledeviceaccess: Starting new instance. Reason: DEPLOYMENT_ROLLOUT - Instance started due to traffic shifting between revisions due to deployment, traffic split adjustment, or deployment health check.
+2026-11-28T22:29:55.746471Z E reconciledeviceaccess:
+2026-11-28T22:29:56.203265Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:348:13)
+    at async /workspace/index.js:461:5
+
+2026-11-28T22:29:57.867561Z I reconciledeviceaccess: Default STARTUP TCP probe succeeded after 1 attempt for container "worker" on port 8080.
+2026-11-28T22:29:58.146234Z I reconciledeviceaccess: Starting new instance. Reason: AUTOSCALING - Instance started due to configured scaling factors (e.g. CPU utilization, request throughput, etc.) or no existing capacity for current traffic.
+2026-11-28T22:29:59.919138204Z N reconcileDeviceAccess: {"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"akinik456@gmail.com","principalSubject":"user:akinik456@gmail.com","oauthInfo":{"oauthClientId":"563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com"}},"requestMetadata":{"requestAttributes":{},"destinationAttributes":{}},"serviceName":"cloudfunctions.googleapis.com","methodName":"google.cloud.functions.v2.FunctionService.UpdateFunction","resourceName":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","response":{"state":"ACTIVE","serviceConfig":{"allTrafficOnLatestRevision":true,"serviceAccountEmail":"278346307461-compute@developer.gserviceaccount.com","uri":"https://reconciledeviceaccess-zj2red5ila-uc.a.run.app","ingressSettings":"ALLOW_ALL","maxInstanceRequestConcurrency":80,"availableMemory":"256Mi","availableCpu":"1","maxInstanceCount":2,"timeoutSeconds":60,"revision":"reconciledeviceaccess-00002-kiw"},"environment":"GEN_2","createTime":"2026-11-28T21:54:02.934082082Z","buildConfig":{"dockerRegistry":"ARTIFACT_REGISTRY","entryPoint":"reconcileDeviceAccess","automaticUpdatePolicy":{},"source":{},"runtime":"nodejs24","serviceAccount":"projects/lynracontrol/serviceAccounts/278346307461-compute@developer.gserviceaccount.com","dockerRepository":"projects/lynracontrol/locations/us-central1/repositories/gcf-artifacts"},"satisfiesPzi":true,"url":"https://us-central1-lynracontrol.cloudfunctions.net/reconcileDeviceAccess","name":"projects/lynracontrol/locations/us-central1/functions/reconcileDeviceAccess","@type":"type.googleapis.com/google.cloud.functions.v2.Function","labels":{"deployment-tool":"cli-firebase","firebase-functions-hash":"6d6b6005f2c8414e044c004874bae0b8a6eceb95"},"updateTime":"2026-11-28T22:29:52.423200865Z","eventTrigger":{"trigger":"projects/lynracontrol/locations/eur3/triggers/reconciledeviceaccess-079141","eventType":"google.cloud.firestore.document.v1.updated","eventFilters":[{"attribute":"namespace","value":"(default)"},{"value":"devices/{deviceId}","attribute":"document","operator":"match-path-pattern"},{"attribute":"database","value":"(default)"}],"retryPolicy":"RETRY_POLICY_RETRY","serviceAccountEmail":"278346307461-compute@developer.gserviceaccount.com","triggerRegion":"eur3","pubsubTopic":"projects/lynracontrol/topics/eventarc-eur3-reconciledeviceaccess-079141-361"}},"resourceLocation":{"currentLocations":["us-central1"]}}
+2026-11-28T22:30:00.971794Z I reconciledeviceaccess: Default STARTUP TCP probe succeeded after 1 attempt for container "worker" on port 8080.
+2026-11-28T22:31:13.931322Z E reconciledeviceaccess:
+2026-11-28T22:31:16.135087Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:350:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/index.js:463:5
+
+2026-11-28T22:33:27.919773Z E reconciledeviceaccess:
+2026-11-28T22:33:28.557502Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:350:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/index.js:463:5
+
+2026-11-28T22:35:56.430791Z E reconciledeviceaccess:
+2026-11-28T22:35:57.085206Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:350:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/index.js:463:5
+
+2026-11-28T22:39:22.930725Z E reconciledeviceaccess:
+2026-11-28T22:39:23.577859Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:350:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/index.js:463:5
+
+2026-11-28T22:43:12.534713Z E reconciledeviceaccess:
+2026-11-28T22:43:13.132691Z ? reconciledeviceaccess: Error: Access sync failed
+    at syncDeviceAccess (/workspace/index.js:350:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/index.js:463:5
+
+
+C:\control\LynraControl_Backend\functions>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

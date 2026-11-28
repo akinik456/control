@@ -12,7 +12,7 @@
 namespace
 {
     constexpr char REGISTER_URL[] =
-        "https://us-central1-lynracontrol.cloudfunctions.net/registerDevice";
+        "https://europe-west1-lynracontrol.cloudfunctions.net/registerDevice";
 
     constexpr uint32_t RETRY_INTERVAL = 60000;
 

@@ -2407,7 +2407,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
       final token = await user.getIdToken();
       if (token == null) throw Exception('Oturum doğrulanamadı.');
       final request = await client.postUrl(Uri.parse(
-        'https://us-central1-lynracontrol.cloudfunctions.net/createReadRequest',
+        'https://europe-west1-lynracontrol.cloudfunctions.net/createReadRequest',
       )).timeout(const Duration(seconds: 20));
       request.headers.contentType = ContentType.json;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');

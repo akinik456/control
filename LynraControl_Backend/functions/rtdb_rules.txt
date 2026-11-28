@@ -8,20 +8,19 @@
       ".write": false
     },
 
-    "deviceAccess": {
-      ".read": false,
-      ".write": false
-    },
-
     "devices": {
       "$deviceId": {
+				"access": {
+					".read": false,
+					".write": false
+				},
         "config": {
           ".read": "auth != null && root.child('deviceOwners').child($deviceId).val() === auth.uid",
           ".write": false
         },
 
         "live": {
-					".read": "auth != null && root.child('deviceAccess').child($deviceId).child(auth.uid).child('monitor').val() === true",
+					".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
 
 					".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
 
