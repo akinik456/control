@@ -1,11 +1,20 @@
 'use strict';
+
 const {onRequest} = require('firebase-functions/v2/https');
 const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, Timestamp, FieldValue} = require('firebase-admin/firestore');
+const {getDatabaseWithUrl} = require('firebase-admin/database');
 const {randomInt, randomBytes, createHash} = require('node:crypto');
+const {verifyWifiLicense} = require('./license');
+
 initializeApp();
+
 const db = getFirestore();
+
+const rtdb = getDatabaseWithUrl(
+  'https://lynracontrol-default-rtdb.europe-west1.firebasedatabase.app'
+);
 const options = {region:'us-central1', maxInstances:2, concurrency:10, timeoutSeconds:30, cors:['https://lynra.app']};
 const hash = s => createHash('sha256').update(s).digest('hex');
 const codes = db.collection('readRequests');
@@ -42,4 +51,150 @@ exports.submitReadProgram=endpoint(async req=>{
  await db.runTransaction(async t=>{const ref=codes.doc(code);const s=await t.get(ref);const d=s.data();if(!active(d)||d.tokenHash!==hash(token))throw new Failure(403,'Code or token invalid');
  const dest=db.collection('users').doc(d.ownerId).collection('programs').doc('read_'+d.requestId);
  t.create(dest,{name:p.name,program:p,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});t.update(ref,{used:true,tokenHash:FieldValue.delete(),completedAt:FieldValue.serverTimestamp()});});return {ok:true};
+});
+exports.registerDevice = endpoint(async req => {
+  const authUid = await uid(req);
+
+  const {
+    deviceId,
+    pairingCode,
+    activationCode,
+    model,
+    serialNumber,
+    hardwareVersion,
+    firmwareVersion
+  } = req.body;
+
+  if (typeof deviceId !== 'string' ||
+      !/^[A-F0-9]{12}$/.test(deviceId)) {
+    throw new Failure(400, 'Invalid device ID');
+  }
+
+  if (typeof pairingCode !== 'string' ||
+      !/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(pairingCode)) {
+    throw new Failure(400, 'Invalid pairing code');
+  }
+
+  const metadata = {
+    model,
+    serialNumber,
+    hardwareVersion,
+    firmwareVersion
+  };
+
+  for (const value of Object.values(metadata)) {
+    if (typeof value !== 'string' ||
+        value.length === 0 ||
+        value.length > 64) {
+      throw new Failure(400, 'Invalid device metadata');
+    }
+  }
+
+  await limit('registerDevice:' + authUid, 10, 60000);
+
+  if (!verifyWifiLicense(deviceId, activationCode)) {
+    throw new Failure(403, 'Invalid WiFi license');
+  }
+
+  const deviceRef = db.collection('devices')
+    .doc(deviceId);
+
+  const uidRef = db.collection('deviceByAuthUid')
+    .doc(authUid);
+
+  const pairingRef = db.collection('deviceByPairingCode')
+    .doc(hash(pairingCode));
+
+  const result = await db.runTransaction(async t => {
+
+    const deviceSnap = await t.get(deviceRef);
+    const uidSnap = await t.get(uidRef);
+    const pairingSnap = await t.get(pairingRef);
+
+    if (deviceSnap.exists &&
+        deviceSnap.data().authUid !== authUid) {
+      throw new Failure(409, 'Device already registered');
+    }
+
+    if (uidSnap.exists &&
+        uidSnap.data().deviceId !== deviceId) {
+      throw new Failure(409, 'UID already registered');
+    }
+
+    if (pairingSnap.exists &&
+        pairingSnap.data().deviceId !== deviceId) {
+      throw new Failure(409, 'Pairing code already registered');
+    }
+
+    if (deviceSnap.exists) {
+      if (!uidSnap.exists || !pairingSnap.exists) {
+        throw new Failure(409, 'Registration mismatch');
+      }
+
+      t.update(deviceRef, {
+        firmwareVersion
+      });
+
+      return {
+        ok: true,
+        deviceId,
+        alreadyRegistered: true
+      };
+    }
+
+    t.create(deviceRef, {
+      authUid,
+      model,
+      serialNumber,
+      hardwareVersion,
+      firmwareVersion,
+      wifiLicensed: true,
+      registeredAt: FieldValue.serverTimestamp(),
+      schemaVersion: 1
+    });
+
+    t.set(uidRef, {
+      deviceId
+    });
+
+    t.set(pairingRef, {
+      deviceId
+    });
+
+    return {
+      ok: true,
+      deviceId,
+      alreadyRegistered: false
+    };
+  });
+	await rtdb.ref(`deviceOwners/${deviceId}`)
+		.transaction(current => {
+			if (current === null) {
+				return authUid;
+			}
+
+			if (current === authUid) {
+				return current;
+			}
+
+			return undefined;
+		})
+		.then(transaction => {
+			if (!transaction.committed) {
+				throw new Failure(409, 'RTDB ownership mismatch');
+			}
+		});
+
+	await rtdb.ref(`devices/${deviceId}/config`)
+		.transaction(current => {
+			if (current !== null) {
+				return current;
+			}
+
+			return {
+				monitoringEnabled: false,
+				publishIntervalMs: 5000
+			};
+		});
+  return result;
 });

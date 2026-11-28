@@ -7,6 +7,7 @@
 #include "device_license.h"
 #include <atomic>
 #include <string.h>
+#include "firebase_device_registry.h"
 
 namespace
 {
@@ -118,7 +119,8 @@ FirebaseLivePublisher_ResetStatus();
         wifiState = WifiState::Connected;
 
     FirebaseSession_Poll();
-    FirebaseLivePublisher_Poll();
+FirebaseDeviceRegistry_Poll();
+FirebaseLivePublisher_Poll();
 
     if (WiFi.status() != WL_CONNECTED)
     {

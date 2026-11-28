@@ -185,3 +185,32 @@ bool DeviceLicense_SaveWifiCode(const char *code)
 
     return true;
 }
+bool DeviceLicense_ReadWifiCode(char *dest, size_t capacity)
+{
+    if (!dest || capacity < 87)
+        return false;
+
+    dest[0] = '\0';
+
+    if (!DeviceLicense_IsWifiEnabled())
+        return false;
+
+    Preferences prefs;
+
+    if (!prefs.begin("license", true))
+        return false;
+
+    String code = prefs.getString("wifiCode", "");
+
+    prefs.end();
+
+    if (code.length() != 86)
+        return false;
+
+    if (!DeviceLicense_VerifyWifiCode(code.c_str()))
+        return false;
+
+    memcpy(dest, code.c_str(), 87);
+
+    return true;
+}
