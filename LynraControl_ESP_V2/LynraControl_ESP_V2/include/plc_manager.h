@@ -32,3 +32,5 @@ bool plcReadSnapshot(uint8_t &state,
                      uint32_t &inputs,
                      uint32_t &outputs,
                      bool &manual);
+										 
+bool plcReadProgramRevision(uint32_t &revision);

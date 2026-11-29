@@ -18,6 +18,7 @@ enum class PlcState
 
 static PlcState plcState = PlcState::Stop;
 static bool programLoaded = false;
+static uint32_t programRevision = 0;
 
 static constexpr uint8_t INPUT_PINS[4] = {4, 5, 6, 7};
 static constexpr uint8_t OUTPUT_PINS[4] = {8, 9, 10, 11};
@@ -269,6 +270,7 @@ bool plcLoadProgram(const ControlProgram &program)
         if (success)
         {
             programLoaded = true;
+						++programRevision;
 
             Serial.printf("PLC PROGRAM LOADED: %u rules\n",
                           (unsigned)rules.size());
@@ -444,5 +446,22 @@ bool plcReadRules(uint8_t *counts, size_t capacity, size_t &count) {
         if (ok) count = n;
     }
     xSemaphoreGive(plcMutex);
+    return ok;
+}
+bool plcReadProgramRevision(uint32_t &revision)
+{
+    if (!plcMutex ||
+        xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE)
+        return false;
+
+    const bool ok =
+        nativeEngine != nullptr &&
+        plcState != PlcState::Programming;
+
+    if (ok)
+        revision = programRevision;
+
+    xSemaphoreGive(plcMutex);
+
     return ok;
 }

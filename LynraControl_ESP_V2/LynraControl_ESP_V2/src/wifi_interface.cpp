@@ -9,6 +9,7 @@
 #include <string.h>
 #include "firebase_device_registry.h"
 #include "firebase_monitor_config.h"
+#include "firebase_action_publisher.h"
 
 namespace
 {
@@ -126,6 +127,7 @@ FirebaseMonitorConfig_Reset();
 		FirebaseDeviceRegistry_Poll();
 		FirebaseMonitorConfig_Poll();
 		FirebaseLivePublisher_Poll();
+		FirebaseActionPublisher_Poll();
 
     if (WiFi.status() != WL_CONNECTED)
     {

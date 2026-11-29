@@ -343,4 +343,9 @@ return true;
         memcpy(dest, programBuffer + offset, n);
         return n;
     }
+		
+bool readProgramRevision(uint32_t &revision)
+{
+    return plcReadProgramRevision(revision);
+}		
 }
