@@ -5,6 +5,7 @@ import 'dart:async';
 import '../services/cloud_device_service.dart';
 import '../core/theme/app_preferences.dart';
 import 'cloud_live_monitor_page.dart';
+import 'package:firebase_database/firebase_database.dart';
 class CloudDevicesPage extends StatefulWidget {
   const CloudDevicesPage({super.key});
 
@@ -412,7 +413,16 @@ Future<void> _removeDevice(
                       title: Text(
                         data['name']?.toString() ?? device.id,
                       ),
-                      subtitle: Text(device.id),
+                      subtitle: Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    Text(device.id),
+    _CloudDeviceStatus(
+      key: ValueKey('${user.uid}/${device.id}'),
+      deviceId: device.id,
+    ),
+  ],
+),
 											trailing: PopupMenuButton<String>(
   enabled: !_busy,
   onSelected: (value) {
@@ -464,6 +474,139 @@ Future<void> _removeDevice(
           );
         },
       ),
+    );
+  }
+}
+class _CloudDeviceStatus extends StatefulWidget {
+  final String deviceId;
+
+  const _CloudDeviceStatus({
+    super.key,
+    required this.deviceId,
+  });
+
+  @override
+  State<_CloudDeviceStatus> createState() =>
+      _CloudDeviceStatusState();
+}
+
+class _CloudDeviceStatusState
+    extends State<_CloudDeviceStatus> {
+
+  StreamSubscription<DatabaseEvent>? _liveSubscription;
+  StreamSubscription<int>? _offsetSubscription;
+
+  Timer? _timer;
+
+  int? _lastSeen;
+  int? _serverTimeOffset;
+
+  bool _received = false;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final service = CloudDeviceService.instance;
+
+    _liveSubscription = service
+        .watchLiveData(widget.deviceId)
+        .listen((event) {
+      if (!mounted) return;
+
+      final data = event.snapshot.value;
+      final lastSeen =
+          data is Map ? data['lastSeen'] : null;
+
+      setState(() {
+        _received = true;
+        _error = false;
+        _lastSeen =
+            lastSeen is num ? lastSeen.toInt() : null;
+      });
+    }, onError: (Object error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = true;
+        _lastSeen = null;
+      });
+    });
+
+    _offsetSubscription =
+        service.watchServerTimeOffset().listen(
+      (offset) {
+        if (!mounted) return;
+
+        setState(() => _serverTimeOffset = offset);
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+
+        setState(() => _serverTimeOffset = null);
+      },
+    );
+
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) {
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _liveSubscription?.cancel();
+    _offsetSubscription?.cancel();
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String status = 'SYNC...';
+    Color color = Colors.grey;
+
+    if (_error) {
+      status = 'UNKNOWN';
+      color = Colors.orange;
+    } else if (_received &&
+        _serverTimeOffset != null) {
+
+      final age = _lastSeen == null
+          ? null
+          : DateTime.now().millisecondsSinceEpoch +
+              _serverTimeOffset! -
+              _lastSeen!;
+
+      final online =
+          age != null && age >= -1000 && age < 30000;
+
+      status = online ? 'ONLINE' : 'OFFLINE';
+      color = online ? Colors.green : Colors.red;
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.circle,
+          size: 9,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          status,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
     );
   }
 }
