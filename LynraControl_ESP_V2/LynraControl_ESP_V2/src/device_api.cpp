@@ -11,7 +11,7 @@
 #include "device_license.h"
 #include "wifi_config_store.h"
 #include "wifi_interface.h"
-
+#include "program_identity.h"
 namespace DeviceApi
 {
     bool readInfo(DeviceInfo &info)
@@ -191,6 +191,7 @@ return true;
     namespace
     {
         uint8_t programBuffer[PlcProgramStore::kMaxProgramSize];
+				char activeProgramId[ProgramIdentity::kIdSize] = {};
         Channel uploadOwner = Channel::None, readOwner = Channel::None;
         uint32_t expectedSize = 0, expectedCRC = 0, received = 0, lastSeq = 0, lastMs = 0;
         size_t readSize = 0;
@@ -254,6 +255,7 @@ return true;
         if (!g.held || channel == Channel::None || uploadOwner != channel)
             return false;
         bool ok = false;
+				char newProgramId[ProgramIdentity::kIdSize] = {};
         do
         {
             if (received != expectedSize || LynraProtocol::calculateCRC32(programBuffer, received) != expectedCRC)
@@ -269,6 +271,15 @@ return true;
             if (!program.validate(error))
                 break;
             Serial.println("PROGRAM VALIDATION OK");
+						if (!ProgramIdentity::calculate(
+        programBuffer,
+        received,
+        newProgramId,
+        sizeof(newProgramId)))
+{
+    Serial.println("PROGRAM ID: CALCULATION FAILED");
+    break;
+}
             Serial.printf(
                 "HEAP: free=%u largest=%u min=%u\n",
                 ESP.getFreeHeap(),
@@ -278,6 +289,18 @@ return true;
                 break;
             Serial.println("PROGRAM FLASH COMMIT OK");
             ok = plcLoadProgram(program) && plcFinishProgramming();
+						if (ok)
+{
+    memcpy(activeProgramId,
+           newProgramId,
+           sizeof(activeProgramId));
+
+    Serial.printf("PROGRAM ID: %s\n", activeProgramId);
+}
+else
+{
+    activeProgramId[0] = '\0';
+}
         } while (false);
         if (!ok)
         {
@@ -348,4 +371,31 @@ bool readProgramRevision(uint32_t &revision)
 {
     return plcReadProgramRevision(revision);
 }		
+bool setActiveProgramId(const char* id)
+{
+    Guard g;
+
+    if (!g.held || !id || strlen(id) != 64)
+        return false;
+
+    memcpy(activeProgramId, id,
+           ProgramIdentity::kIdSize);
+
+    return true;
+}
+
+bool readActiveProgramId(char* dest, size_t capacity)
+{
+    Guard g;
+
+    if (!g.held || !dest ||
+        capacity < ProgramIdentity::kIdSize ||
+        activeProgramId[0] == '\0')
+        return false;
+
+    memcpy(dest, activeProgramId,
+           ProgramIdentity::kIdSize);
+
+    return true;
+}
 }

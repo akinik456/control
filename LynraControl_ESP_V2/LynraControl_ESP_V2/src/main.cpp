@@ -11,6 +11,8 @@
 #include "device_identity.h"
 #include "device_license.h"
 #include <Preferences.h>
+#include "device_api.h"
+#include "program_identity.h"
 
 // 907069F8C1C4
 //n0EwCOBq3qxRUke0hq8fiZ4vYc-E4-aGofN7Zl4p-V4eLHCD50c_nY-aSJ5DUBIKGRd30Top5s2FQ7JuHVy5Mw
@@ -47,9 +49,15 @@ namespace
       return;
     }
 
-    JsonDocument doc;
-    const DeserializationError err = deserializeJson(doc, savedProgram, length);
-    free(savedProgram);
+    char programId[ProgramIdentity::kIdSize] = {};
+
+const bool identityOk = ProgramIdentity::calculate(
+    savedProgram, length,
+    programId, sizeof(programId));
+
+JsonDocument doc;
+const DeserializationError err = deserializeJson(doc, savedProgram, length);
+free(savedProgram);
     if (err)
     {
       // The previously committed smoke-test payload is intentionally not JSON.
@@ -74,6 +82,15 @@ namespace
       Serial.println("PLC RESTORE: ENGINE LOAD FAILED - STOP");
       return;
     }
+		
+		if (identityOk && DeviceApi::setActiveProgramId(programId))
+{
+    Serial.printf("PROGRAM ID: %s\n", programId);
+}
+else
+{
+    Serial.println("PROGRAM ID: FAILED");
+}
     if (plcRun())
     {
       Serial.println("PLC RESTORE: PROGRAM LOADED - STATE RUN");
@@ -128,6 +145,13 @@ void setup()
     while (true)
       delay(1000);
   }
+	if (!DeviceAccess::init())
+{
+    Serial.println("DEVICE ACCESS INIT FAILED");
+
+    while (true)
+        delay(1000);
+}
   restoreProgramFromFlash();
   if (!bleInit())
   {

@@ -65,4 +65,6 @@ void clearProgramRead(DeviceAccess::Channel channel);
 bool programInfo(DeviceAccess::Channel channel, uint32_t &size, uint32_t &crc);
 size_t programChunk(DeviceAccess::Channel channel, uint32_t offset, uint8_t* dest, size_t capacity);
 bool readProgramRevision(uint32_t &revision);
+bool setActiveProgramId(const char* id);
+bool readActiveProgramId(char* dest, size_t capacity);
 }
