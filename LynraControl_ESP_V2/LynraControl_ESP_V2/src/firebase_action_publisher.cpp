@@ -9,6 +9,9 @@
 #include "firebase_monitor_config.h"
 #include "wifi_config.h"
 #include "device_api.h"
+#include "program_identity.h"
+#include <string.h>
+
 
 namespace
 {
@@ -40,6 +43,13 @@ void FirebaseActionPublisher_Poll()
 
     uint32_t revisionBefore = 0;
     uint32_t revisionAfter = 0;
+		
+		char programIdBefore[ProgramIdentity::kIdSize] = {};
+char programIdAfter[ProgramIdentity::kIdSize] = {};
+
+if (!DeviceApi::readActiveProgramId(
+        programIdBefore, sizeof(programIdBefore)))
+    return;
 
     if (!DeviceApi::readProgramRevision(revisionBefore))
         return;
@@ -54,6 +64,7 @@ void FirebaseActionPublisher_Poll()
     JsonDocument doc;
 
     doc["revision"] = revisionBefore;
+		doc["programId"] = programIdBefore;
     doc["ruleCount"] = ruleCount;
     doc["lastSeen"][".sv"] = "timestamp";
 
@@ -95,10 +106,15 @@ void FirebaseActionPublisher_Poll()
         }
     }
 
-    if (!DeviceApi::readProgramRevision(revisionAfter))
-        return;
+    if (!DeviceApi::readActiveProgramId(
+        programIdAfter, sizeof(programIdAfter)))
+    return;
 
-    if (revisionBefore != revisionAfter)
+if (!DeviceApi::readProgramRevision(revisionAfter))
+    return;
+
+if (revisionBefore != revisionAfter ||
+    strcmp(programIdBefore, programIdAfter) != 0)
     {
         Serial.println(
             "[ACTION CLOUD] PROGRAM CHANGED");

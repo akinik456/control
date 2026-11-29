@@ -24,8 +24,12 @@
 
 					".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
 
-					".validate": "newData.hasChildren(['revision', 'lastSeen', 'ruleCount'])",
+					".validate": "newData.hasChildren(['programId', 'revision', 'lastSeen', 'ruleCount'])",
 
+					"programId": {
+							".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+					},
+					
 					"revision": {
 						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
 					},
