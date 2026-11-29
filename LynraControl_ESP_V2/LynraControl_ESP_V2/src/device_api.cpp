@@ -398,4 +398,43 @@ bool readActiveProgramId(char* dest, size_t capacity)
 
     return true;
 }
+bool readProgramSnapshot(
+    uint8_t* destination,
+    size_t capacity,
+    size_t& length,
+    const char* expectedProgramId)
+{
+    length = 0;
+
+    Guard g;
+
+    if (!g.held ||
+        !destination ||
+        !expectedProgramId ||
+        activeProgramId[0] == '\0' ||
+        DeviceAccess::currentLock() !=
+            DeviceAccess::Lock::None)
+        return false;
+
+    if (strcmp(activeProgramId, expectedProgramId) != 0)
+        return false;
+
+    if (!PlcProgramStore::load(
+            destination, capacity, length))
+        return false;
+
+    char actualId[ProgramIdentity::kIdSize] = {};
+
+    if (!ProgramIdentity::calculate(
+            destination, length,
+            actualId, sizeof(actualId)) ||
+        strcmp(actualId, expectedProgramId) != 0)
+    {
+        length = 0;
+        return false;
+    }
+
+    return true;
+}
+
 }

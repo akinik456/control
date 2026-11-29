@@ -238,6 +238,24 @@ Stream<DatabaseEvent> watchActionData(String deviceId) {
       .ref('devices/$deviceId/actions')
       .onValue;
 }
+Stream<DocumentSnapshot<Map<String, dynamic>>>
+    watchDeviceProgram(String deviceId) {
+
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    return Stream.error(
+      StateError('AUTH_REQUIRED'),
+    );
+  }
+
+  return _db
+      .collection('devices')
+      .doc(deviceId)
+      .collection('program')
+      .doc('current')
+      .snapshots();
+}
 Stream<int> watchServerTimeOffset() {
   final database = FirebaseDatabase.instanceFor(
     app: _auth.app,
@@ -258,4 +276,5 @@ Stream<int> watchServerTimeOffset() {
         return value.toInt();
       });
 }
+
 }

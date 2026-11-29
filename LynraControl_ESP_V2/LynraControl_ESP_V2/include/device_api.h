@@ -67,4 +67,9 @@ size_t programChunk(DeviceAccess::Channel channel, uint32_t offset, uint8_t* des
 bool readProgramRevision(uint32_t &revision);
 bool setActiveProgramId(const char* id);
 bool readActiveProgramId(char* dest, size_t capacity);
+bool readProgramSnapshot(
+    uint8_t* destination,
+    size_t capacity,
+    size_t& length,
+    const char* expectedProgramId);
 }

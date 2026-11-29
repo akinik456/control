@@ -4,6 +4,11 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../services/cloud_device_service.dart';
 
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/control_program.dart';
+import '../models/control_block.dart';
+
 class CloudLiveMonitorPage extends StatefulWidget {
   final String deviceId;
   final String deviceName;
@@ -26,10 +31,17 @@ class _CloudLiveMonitorPageState
   Timer? _timer;
 StreamSubscription<int>? _offsetSubscription;
 int? _serverTimeOffset;
+
+StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+    _programSubscription;
+
+ControlProgram? _deviceProgram;
+String? _programId;
+String? _programError;
   @override
   void initState() {
     super.initState();
-
+_watchDeviceProgram();
     _stream = CloudDeviceService.instance
         .watchLiveData(widget.deviceId);
 				_actionStream = CloudDeviceService.instance
@@ -63,6 +75,7 @@ _offsetSubscription = CloudDeviceService.instance
 void dispose() {
   _timer?.cancel();
   _offsetSubscription?.cancel();
+	_programSubscription?.cancel();
   super.dispose();
 }
 
@@ -79,31 +92,13 @@ String _hours(int ms) =>
     '${ms ~/ 3600000}sa '
     '${(ms % 3600000) ~/ 60000}dk '
     '${(ms % 60000) ~/ 1000}sn';
-String _actionTypeName(int type) => switch (type) {
-  2 => 'Açma / Kapanma Gecikmesi',
-  3 => 'Kalıcı Açma Gecikmesi',
-  4 => 'Darbe Rölesi',
-  5 => 'Kenar Tetiklemeli Darbe Rölesi',
-  6 => 'Asenkron Darbe Üreteci',
-  7 => 'Rastgele Üreteç',
-  8 => 'Merdiven Otomatiği',
-  9 => 'Çok İşlevli Anahtar',
-  10 => 'Kronometre',
-  11 => 'İleri / Geri Sayıcı',
-  12 => 'Çalışma Saati Sayacı',
-  13 => 'Frekans Eşik Tetikleyici',
-  14 => 'WAIT',
-  15 => 'FOLLOW',
-  16 => 'SET',
-  17 => 'RESET',
-  18 => 'ON',
-  19 => 'OFF',
-  20 => 'SET',
-  21 => 'RESET',
-  22 => 'TOGGLE',
-  _ => 'Bilinmeyen fonksiyon ($type)',
-};
-String _formatActionValue(int id, int value) {
+
+
+String _formatActionValue(
+  int id,
+  int value,
+  ControlAction action,
+) {
   return switch (id) {
     7 => 'CV: $value',
     9 => 'Geçen süre: ${_seconds(value)}',
@@ -116,7 +111,8 @@ String _formatActionValue(int id, int value) {
       },
     32 => 'CV: ${_hours(value)}',
     33 => 'Toplam: ${_hours(value)}',
-    34 => 'Son ölçüm: $value darbe',
+    34 => 'Son ölçüm: $value darbe'
+    '${action.thresholdGateMs > 0 ? " • ${(value * 1000 / action.thresholdGateMs).toStringAsFixed(2)} Hz" : ""}',
     35 => 'Çıkış: ${value == 0 ? "OFF" : "ON"}',
     36 => 'Kalan süre: ${_seconds(value)}',
     37 => 'Rastgele bekleme: ${value == 0 ? "OFF" : "ON"}',
@@ -168,13 +164,21 @@ Widget _actionCards(bool online) {
       if (age < -1000 || age >= 30000) {
         return const Text('Güncel fonksiyon verisi bekleniyor...');
       }
+if (_programError != null) {
+  return Text(_programError!);
+}
 
+if (_deviceProgram == null ||
+    _programId == null ||
+    raw['programId'] != _programId) {
+  return const Text(
+    'Program senkronizasyonu bekleniyor...',
+  );
+}
       final ruleCount = (raw['ruleCount'] as num?)?.toInt() ?? 0;
       final rules = raw['rules'];
 			
-			debugPrint('ACTION RAW: $raw');
-debugPrint('RULES TYPE: ${rules.runtimeType}');
-
+			
       if (ruleCount == 0) {
         return const Text('Programda fonksiyon yok.');
       }
@@ -185,7 +189,9 @@ debugPrint('RULES TYPE: ${rules.runtimeType}');
 
       final theme = Theme.of(context);
       final cards = <Widget>[];
-
+final programRules = _deviceProgram!.controlBlocks
+    .expand((block) => block.groups)
+    .toList();
       for (var r = 1; r <= ruleCount; r++) {
         final rule = _indexedValue(rules, r);
 
@@ -195,8 +201,17 @@ if (rule is! Map && rule is! List) continue;
           final action = _indexedValue(rule, a);
 
           if (action is! Map) continue;
+					
+					if (r > programRules.length) continue;
 
-          final type = (action['type'] as num?)?.toInt() ?? -1;
+final programRule = programRules[r - 1];
+
+if (a > programRule.actions.length) continue;
+
+final programAction = programRule.actions[a - 1];
+final params = _parameters(programRule, programAction);
+
+          
           final status = (action['status'] as num?)?.toInt();
           final rawValues = action['values'];
           final values = <int, int>{};
@@ -229,7 +244,8 @@ else if (rawValues is List) {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _actionTypeName(type),
+                      'Q${programAction.outputIndex} • '
+'${_functionName(programAction)}',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -238,6 +254,20 @@ else if (rawValues is List) {
                       'Kural $r / Fonksiyon $a',
                       style: theme.textTheme.bodySmall,
                     ),
+										if (params.isNotEmpty) ...[
+  const SizedBox(height: 6),
+  Wrap(
+    spacing: 12,
+    runSpacing: 4,
+    children: [
+      for (final p in params)
+        Text(
+          p,
+          style: theme.textTheme.bodySmall,
+        ),
+    ],
+  ),
+],
                     const Divider(height: 16),
                     if (status == 2)
                       const Text('Çalışma değeri yok.')
@@ -249,7 +279,7 @@ else if (rawValues is List) {
                           for (final e in values.entries)
                             if (e.key != 31 && e.key != 35)
                               Text(
-                                _formatActionValue(e.key, e.value),
+                                _formatActionValue(e.key, e.value, programAction),
                                 style: theme.textTheme.titleMedium
                                     ?.copyWith(
                                   color: theme.colorScheme.primary,
@@ -265,11 +295,11 @@ else if (rawValues is List) {
                         children: [
                           if (values.containsKey(31))
                             Text(
-                              _formatActionValue(31, values[31]!),
+                              _formatActionValue(31, values[31]!, programAction),
                             ),
                           if (values.containsKey(35))
                             Text(
-                              _formatActionValue(35, values[35]!),
+                              _formatActionValue(35, values[35]!, programAction),
                               style: TextStyle(
                                 color: values[35] != 0
                                     ? Colors.green
@@ -289,9 +319,13 @@ else if (rawValues is List) {
       }
 
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: cards,
-      );
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    Text('Program: ${_deviceProgram!.name}'),
+    const SizedBox(height: 8),
+    ...cards,
+  ],
+);
     },
   );
 }
@@ -319,7 +353,72 @@ else if (rawValues is List) {
       ],
     );
   }
+void _watchDeviceProgram() {
+  _programSubscription = CloudDeviceService.instance
+      .watchDeviceProgram(widget.deviceId)
+      .listen(
+    (snapshot) {
+      if (!mounted) return;
 
+      try {
+        final data = snapshot.data();
+
+        if (data == null) {
+          setState(() {
+            _deviceProgram = null;
+            _programId = null;
+            _programError = null;
+          });
+          return;
+        }
+
+        final id = data['programId'];
+        final json = data['programJson'];
+
+        if (id is! String ||
+            !RegExp(r'^[a-f0-9]{64}$').hasMatch(id) ||
+            json is! String) {
+          throw const FormatException(
+            'Invalid program document',
+          );
+        }
+
+        if (_programId == id && _deviceProgram != null)
+          return;
+
+        final program = ControlProgram.fromJson(
+          jsonDecode(json) as Map<String, dynamic>,
+        );
+
+        setState(() {
+          _deviceProgram = program;
+          _programId = id;
+          _programError = null;
+        });
+
+        debugPrint(
+          'CLOUD PROGRAM OK: ${program.name} ID=$id',
+        );
+
+      } catch (e) {
+        setState(() {
+          _deviceProgram = null;
+          _programId = null;
+          _programError = 'Program okunamadı.';
+        });
+      }
+    },
+    onError: (Object error) {
+      if (!mounted) return;
+
+      setState(() {
+        _deviceProgram = null;
+        _programId = null;
+        _programError = 'Program bilgisine erişilemedi.';
+      });
+    },
+  );
+}
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -479,4 +578,48 @@ _actionCards(online),
       ),
     );
   }
+	String _functionName(ControlAction a) => switch (a.type) {
+    ControlActionType.setOutput => a.outputState ? 'ON' : 'OFF',
+    ControlActionType.setLatch => 'SET',
+    ControlActionType.resetLatch => 'RESET',
+    ControlActionType.toggleOutput => 'TOGGLE',
+    ControlActionType.onDelay => 'Açma Gecikmesi',
+    ControlActionType.offDelay => 'Kapanma Gecikmesi',
+    ControlActionType.onOffDelay => 'Açma / Kapanma Gecikmesi',
+    ControlActionType.wipingRelay => 'Darbe Rölesi',
+    ControlActionType.edgeWipingRelay => 'Kenar Tetiklemeli Darbe Rölesi',
+    ControlActionType.asynchronousPulse => 'Asenkron Darbe Üreteci',
+    ControlActionType.randomGenerator => 'Rastgele Üreteç',
+    ControlActionType.stairwayTimer => 'Merdiven Otomatiği',
+    ControlActionType.multipleFunctionTimer => 'Çok İşlevli Anahtar',
+    ControlActionType.stopwatchTimer => 'Kronometre',
+    ControlActionType.upDownCounter => 'İleri / Geri Sayıcı',
+    ControlActionType.hoursCounter => 'Çalışma Saati Sayacı',
+    ControlActionType.thresholdTrigger => 'Frekans Eşik Tetikleyici',
+    _ => 'Eski fonksiyon (${a.type.name})',
+  };
+List<String> _parameters(ControlConditionGroup rule, ControlAction a) {
+    final edge = rule.conditions.length == 1 &&
+        (rule.conditions.first.trigger == ConditionTrigger.risingEdge ||
+         rule.conditions.first.trigger == ConditionTrigger.fallingEdge);
+    final th = 'TH: ${_seconds(a.timerTHMs)}';
+    final tl = 'TL: ${_seconds(a.timerTLMs)}';
+    final t = 'T: ${_seconds(a.timerTMs)}';
+    final reset = 'RESET: ${a.resetInputIndex == 0 ? "YOK" : "I${a.resetInputIndex}"}';
+    final warning = ['T!: ${_seconds(a.timerWarningBeforeMs)}', 'T!L: ${_seconds(a.timerWarningOffMs)}'];
+    return switch (a.type) {
+      ControlActionType.onOffDelay => [th, edge ? 'TA: ${_seconds(a.timerTLMs)}' : tl, reset],
+      ControlActionType.wipingRelay => [t],
+      ControlActionType.edgeWipingRelay => [th, tl, 'N: ${a.timerN}', if (a.timerTHRandom) 'TH rastgele', if (a.timerTLRandom) 'TL rastgele'],
+      ControlActionType.asynchronousPulse || ControlActionType.randomGenerator => [th, tl],
+      ControlActionType.stairwayTimer => [t, ...warning],
+      ControlActionType.multipleFunctionTimer => [t, tl, ...warning],
+      ControlActionType.stopwatchTimer => [t, reset],
+      ControlActionType.upDownCounter => ['Sayma: I${a.counterInputIndex}', 'Yön: I${a.directionInputIndex}', reset, 'Başlangıç: ${a.counterStartValue}', 'ON: ${a.counterOn}', 'OFF: ${a.counterOff}'],
+      ControlActionType.hoursCounter => ['Etkinleştir: I${a.hoursEnableInputIndex}', reset, 'Hedef: ${_hours(a.hoursTargetMs)}'],
+      ControlActionType.thresholdTrigger => ['Giriş: I${a.thresholdInputIndex}', 'G_T: ${_seconds(a.thresholdGateMs)}', 'ON: ${a.thresholdOn}', 'OFF: ${a.thresholdOff}'],
+      _ => [],
+    };
+  }
+
 }

@@ -10,7 +10,7 @@
 #include "firebase_device_registry.h"
 #include "firebase_monitor_config.h"
 #include "firebase_action_publisher.h"
-
+#include "firebase_program_publisher.h"
 namespace
 {
 std::atomic<bool> wifiTaskStarted{false};
@@ -128,6 +128,7 @@ FirebaseMonitorConfig_Reset();
 		FirebaseMonitorConfig_Poll();
 		FirebaseLivePublisher_Poll();
 		FirebaseActionPublisher_Poll();
+		FirebaseProgramPublisher_Poll();
 
     if (WiFi.status() != WL_CONNECTED)
     {
