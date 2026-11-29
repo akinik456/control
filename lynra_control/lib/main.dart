@@ -16,6 +16,7 @@ import 'screens/serial_terminal_page.dart';
 import 'services/lynra_ble_service.dart';
 import 'screens/ble_connection_page.dart';
 import 'screens/device_settings_page.dart';
+import 'screens/cloud_devices_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -280,6 +281,19 @@ const SizedBox(height: 20),
 										isTurkish ? 'Cihaz Ayarları' : 'Device Settings',
 									),
 								),
+								const SizedBox(height: 12),
+OutlinedButton.icon(
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => const CloudDevicesPage(),
+    ),
+  ),
+  icon: const Icon(Icons.devices_outlined),
+  label: Text(
+    isTurkish ? 'Cihazlarım' : 'My Devices',
+  ),
+),
                 if (Platform.isWindows) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

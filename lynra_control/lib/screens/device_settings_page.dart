@@ -7,6 +7,9 @@ import '../core/theme/app_preferences.dart';
 import '../services/lynra_ble_service.dart';
 import 'ble_connection_page.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/cloud_device_service.dart';
+
 class DeviceSettingsPage extends StatefulWidget {
   const DeviceSettingsPage({super.key});
 
@@ -44,6 +47,8 @@ bool _readingWifiState = false;
 
   String tr(String turkish, String english) =>
       _isTurkish ? turkish : english;
+			
+			bool _pairing = false;
 
   @override
   void initState() {
@@ -332,6 +337,74 @@ Future<void> _reconnect() async {
   if (!mounted || !_ble.isConnected) return;
 
   await _loadDeviceInfo();
+}
+Future<void> _pairCurrentDevice() async {
+  final code = _pairingCode;
+  final deviceId = _deviceId;
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+
+  if (_pairing ||
+      !_ble.isConnected ||
+      _loading ||
+      _wifiLicensed != true ||
+      _wifiState != 5 ||
+      code == null ||
+      deviceId == null) return;
+
+  if (uid == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(
+          'Önce hesabınıza giriş yapın.',
+          'Please sign in to your account first.',
+        )),
+      ),
+    );
+    return;
+  }
+
+  setState(() => _pairing = true);
+
+  try {
+    final pairedId = await CloudDeviceService.instance
+        .pairDevice(code);
+
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    if (pairedId != deviceId) {
+      throw StateError('DEVICE_ID_MISMATCH');
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(
+          'Cihaz hesabınıza eklendi.',
+          'Device added to your account.',
+        )),
+      ),
+    );
+  } catch (e) {
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(
+          'İşlem doğrulanamadı. Cihazlarım listesini kontrol edin.',
+          'Unable to confirm. Check your device list.',
+        )),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => _pairing = false);
+    }
+  }
 }
   Future<void> _copy(String value) async {
     await Clipboard.setData(
@@ -707,6 +780,33 @@ _wifiLicenseCard(),
 if (_wifiLicensed == true) ...[
   const SizedBox(height: 12),
   _wifiConfigCard(),
+
+  const SizedBox(height: 12),
+
+  FilledButton.icon(
+    onPressed: connected &&
+            !_loading &&
+            !_pairing &&
+            _wifiState == 5 &&
+            _deviceId != null &&
+            _pairingCode != null
+        ? _pairCurrentDevice
+        : null,
+    icon: _pairing
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+            ),
+          )
+        : const Icon(Icons.cloud_outlined),
+    label: Text(
+      _pairing
+          ? tr('Ekleniyor...', 'Adding...')
+          : tr('Hesabıma Ekle', 'Add to My Account'),
+    ),
+  ),
 ],
               if (_error != null)
                 Padding(

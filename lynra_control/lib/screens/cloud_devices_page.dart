@@ -1,0 +1,259 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+import '../services/cloud_device_service.dart';
+import '../core/theme/app_preferences.dart';
+import 'cloud_live_monitor_page.dart';
+class CloudDevicesPage extends StatefulWidget {
+  const CloudDevicesPage({super.key});
+
+  @override
+  State<CloudDevicesPage> createState() =>
+      _CloudDevicesPageState();
+}
+
+class _CloudDevicesPageState extends State<CloudDevicesPage> {
+  bool _busy = false;
+	
+	String _errorText(Object error, bool tr) {
+  final message = error.toString();
+
+  if (message.contains('INVALID_CODE')) {
+    return tr
+        ? 'Geçersiz eşleştirme kodu.'
+        : 'Invalid pairing code.';
+  }
+
+  if (message.contains('DEVICE_NOT_FOUND')) {
+    return tr ? 'Cihaz bulunamadı.' : 'Device not found.';
+  }
+
+  if (message.contains('AUTH_REQUIRED') ||
+      message.contains('ACCOUNT_CHANGED')) {
+    return tr
+        ? 'Lütfen tekrar giriş yapın.'
+        : 'Please sign in again.';
+  }
+
+  if (message.contains('ACCESS_DENIED')) {
+    return tr ? 'Erişim reddedildi.' : 'Access denied.';
+  }
+
+  if (message.contains('RATE_LIMIT')) {
+    return tr
+        ? 'Çok fazla istek. Daha sonra tekrar deneyin.'
+        : 'Too many requests. Try again later.';
+  }
+
+  if (message.contains('TIMEOUT') ||
+      error is TimeoutException) {
+    return tr
+        ? 'İşlem zaman aşımına uğradı. Cihaz listesini kontrol edin.'
+        : 'Request timed out. Check your device list.';
+  }
+
+  if (message.contains('NETWORK_ERROR')) {
+    return tr
+        ? 'İnternet bağlantısını kontrol edin.'
+        : 'Check your internet connection.';
+  }
+
+  return tr
+      ? 'Cihaz eklenemedi. Tekrar deneyin.'
+      : 'Unable to add device. Please try again.';
+}
+
+Future<void> _addDevice(BuildContext context, bool tr) async {
+  if (_busy) return;
+
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return;
+
+  setState(() => _busy = true);
+
+  try {
+    String code = '';
+
+    final pairingCode = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr ? 'Cihaz Ekle' : 'Add Device'),
+        content: TextField(
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          maxLength: 19,
+          onChanged: (value) => code = value,
+          decoration: InputDecoration(
+            labelText: tr ? 'Eşleştirme Kodu' : 'Pairing Code',
+            hintText: 'XXXX-XXXX-XXXX-XXXX',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(tr ? 'İptal' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, code),
+            child: Text(tr ? 'Ekle' : 'Add'),
+          ),
+        ],
+      ),
+    );
+
+    if (pairingCode == null || !context.mounted) return;
+
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    await CloudDeviceService.instance.pairDevice(pairingCode);
+
+    if (!context.mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr ? 'Cihaz eklendi.' : 'Device added.',
+        ),
+      ),
+    );
+  } catch (e) {
+    if (!context.mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_errorText(e, tr))),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => _busy = false);
+    }
+  }
+}
+  @override
+  Widget build(BuildContext context) {
+    final tr = AppPreferences.instance.isTurkish;
+
+    return Scaffold(
+      appBar: AppBar(
+  title: Text(tr ? 'Cihazlarım' : 'My Devices'),
+  actions: [
+    StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
+      builder: (context, snapshot) {
+        if (snapshot.data == null) {
+          return const SizedBox.shrink();
+        }
+
+        return IconButton(
+  tooltip: tr ? 'Cihaz Ekle' : 'Add Device',
+  icon: _busy
+      ? const SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+          ),
+        )
+      : const Icon(Icons.add),
+  onPressed: _busy
+      ? null
+      : () => _addDevice(context, tr),
+);
+      },
+    ),
+  ],
+),
+      body: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        initialData: FirebaseAuth.instance.currentUser,
+        builder: (context, authSnapshot) {
+          final user = authSnapshot.data;
+
+          if (user == null) {
+            return Center(
+              child: Text(
+                tr
+                    ? 'Lütfen hesabınıza giriş yapın.'
+                    : 'Please sign in to your account.',
+              ),
+            );
+          }
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            key: ValueKey(user.uid),
+            stream: CloudDeviceService.instance.watchDevices(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    tr
+                        ? 'Cihazlar okunamadı.'
+                        : 'Unable to load devices.',
+                  ),
+                );
+              }
+
+              if (!snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
+
+              final devices = snapshot.data!.docs;
+
+              if (devices.isEmpty) {
+                return Center(
+                  child: Text(
+                    tr
+                        ? 'Henüz kayıtlı cihazınız yok.'
+                        : 'You have no registered devices.',
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: devices.length,
+                itemBuilder: (context, index) {
+                  final device = devices[index];
+                  final data = device.data();
+
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.settings_input_component_outlined,
+                      ),
+                      title: Text(
+                        data['name']?.toString() ?? device.id,
+                      ),
+                      subtitle: Text(device.id),
+											onTap: () => Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (_) => CloudLiveMonitorPage(
+      deviceId: device.id,
+      deviceName: data['name']?.toString() ?? device.id,
+    ),
+  ),
+),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
