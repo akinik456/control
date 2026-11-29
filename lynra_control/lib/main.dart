@@ -248,8 +248,23 @@ const SizedBox(height: 20),
 										);
 									},
 									icon: const Icon(Icons.monitor_heart_outlined),
-									label: Text(isTurkish ? 'Cihazı İzle' : 'Monitor Device'),
+									label: Text(isTurkish ? 'Bluetooth ile Cihazı İzle' : 'Monitor Device'),
 								),
+								const SizedBox(height: 12),
+OutlinedButton.icon(
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => const CloudDevicesPage(),
+    ),
+  ),
+  icon: const Icon(Icons.devices_outlined),
+  label: Text(
+    isTurkish ? 'Buluttan Cihazı İzle' : 'My Devices',
+  ),
+),
+								
+								
 								const SizedBox(height: 12),
 								OutlinedButton.icon(
 									onPressed: () async {
@@ -281,19 +296,7 @@ const SizedBox(height: 20),
 										isTurkish ? 'Cihaz Ayarları' : 'Device Settings',
 									),
 								),
-								const SizedBox(height: 12),
-OutlinedButton.icon(
-  onPressed: () => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => const CloudDevicesPage(),
-    ),
-  ),
-  icon: const Icon(Icons.devices_outlined),
-  label: Text(
-    isTurkish ? 'Cihazlarım' : 'My Devices',
-  ),
-),
+								
                 if (Platform.isWindows) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

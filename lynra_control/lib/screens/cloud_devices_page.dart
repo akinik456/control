@@ -138,6 +138,100 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
     }
   }
 }
+Future<void> _renameDevice(
+  String deviceId,
+  String deviceName,
+  bool tr,
+  String uid,
+) async {
+  if (_busy ||
+      FirebaseAuth.instance.currentUser?.uid != uid) {
+    return;
+  }
+
+  setState(() => _busy = true);
+
+  String name = deviceName;
+
+  try {
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          tr ? 'İsim Değiştir' : 'Rename Device',
+        ),
+        content: TextFormField(
+          initialValue: deviceName,
+          autofocus: true,
+          maxLength: 64,
+          onChanged: (value) => name = value,
+          decoration: InputDecoration(
+            labelText: tr ? 'Cihaz Adı' : 'Device Name',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(tr ? 'İptal' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, name.trim()),
+            child: Text(tr ? 'Kaydet' : 'Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName == null ||
+        newName == deviceName ||
+        !mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    if (newName.isEmpty || newName.length > 64) {
+      throw FormatException('INVALID_NAME');
+    }
+
+    await CloudDeviceService.instance
+        .renameDevice(deviceId, newName);
+
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr ? 'Cihaz adı güncellendi.' : 'Device renamed.',
+        ),
+      ),
+    );
+  } catch (e) {
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          e.toString().contains('INVALID_NAME')
+              ? (tr ? 'Geçersiz cihaz adı.' : 'Invalid device name.')
+              : (tr
+                  ? 'Cihaz adı güncellenemedi.'
+                  : 'Unable to rename device.'),
+        ),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => _busy = false);
+    }
+  }
+}
 Future<void> _removeDevice(
   String deviceId,
   String deviceName,
@@ -322,16 +416,25 @@ Future<void> _removeDevice(
 											trailing: PopupMenuButton<String>(
   enabled: !_busy,
   onSelected: (value) {
-    if (value == 'remove') {
-      _removeDevice(
-        device.id,
-        data['name']?.toString() ?? device.id,
-        tr,
-        user.uid,
-      );
+    final name = data['name']?.toString() ?? device.id;
+
+    if (value == 'rename') {
+      _renameDevice(device.id, name, tr, user.uid);
+    } else if (value == 'remove') {
+      _removeDevice(device.id, name, tr, user.uid);
     }
   },
   itemBuilder: (_) => [
+    PopupMenuItem<String>(
+      value: 'rename',
+      child: Row(
+        children: [
+          const Icon(Icons.edit_outlined),
+          const SizedBox(width: 12),
+          Text(tr ? 'İsim Değiştir' : 'Rename Device'),
+        ],
+      ),
+    ),
     PopupMenuItem<String>(
       value: 'remove',
       child: Row(

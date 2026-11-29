@@ -102,6 +102,35 @@ class CloudDeviceService {
 
   return data['deviceId'] as String;
 }
+Future<void> renameDevice(
+  String deviceId,
+  String name,
+) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw StateError('AUTH_REQUIRED');
+  }
+
+  final newName = name.trim();
+
+  if (newName.isEmpty || newName.length > 64) {
+    throw FormatException('INVALID_NAME');
+  }
+
+  await _db
+      .collection('users')
+      .doc(user.uid)
+      .collection('devices')
+      .doc(deviceId)
+      .update({
+        'name': newName,
+      });
+
+  if (_auth.currentUser?.uid != user.uid) {
+    throw StateError('ACCOUNT_CHANGED');
+  }
+}
 Future<void> unpairDevice(String deviceId) async {
   final user = _auth.currentUser;
 
