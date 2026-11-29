@@ -468,3 +468,126 @@ exports.reconcileDeviceAccess = onDocumentUpdated(
     await syncDeviceAccess(event.params.deviceId);
   }
 );
+exports.syncDeviceProgram = endpoint(async req => {
+
+  const authUid = await uid(req);
+
+  const {
+    deviceId,
+    programId,
+    programJson
+  } = req.body;
+
+  if (typeof deviceId !== 'string' ||
+      !/^[A-F0-9]{12}$/.test(deviceId)) {
+    throw new Failure(400, 'Invalid device ID');
+  }
+
+  if (typeof programId !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(programId)) {
+    throw new Failure(400, 'Invalid program ID');
+  }
+
+  await limit(
+    'syncDeviceProgram:' + authUid,
+    20,
+    60000
+  );
+
+  const deviceRef = db.collection('devices')
+    .doc(deviceId);
+
+  const programRef = deviceRef
+    .collection('program')
+    .doc('current');
+
+  return db.runTransaction(async t => {
+
+    const deviceSnap = await t.get(deviceRef);
+
+    if (!deviceSnap.exists) {
+      throw new Failure(404, 'Device not found');
+    }
+
+    const device = deviceSnap.data();
+
+    if (device.authUid !== authUid ||
+        device.wifiLicensed !== true) {
+      throw new Failure(403, 'Access denied');
+    }
+
+    const membersSnap = await t.get(
+      deviceRef.collection('members')
+        .where('monitor', '==', true)
+        .limit(1)
+    );
+
+    if (membersSnap.empty) {
+      throw new Failure(403, 'Monitoring disabled');
+    }
+
+    const programSnap = await t.get(programRef);
+
+    if (programSnap.exists &&
+        programSnap.data().programId === programId) {
+
+      return {
+        ok: true,
+        programId,
+        uploadRequired: false,
+        updated: false
+      };
+    }
+
+    if (programJson === undefined) {
+
+      return {
+        ok: true,
+        programId,
+        uploadRequired: true,
+        updated: false
+      };
+    }
+
+    if (typeof programJson !== 'string' ||
+        Buffer.byteLength(programJson) === 0 ||
+        Buffer.byteLength(programJson) > 32768) {
+      throw new Failure(400, 'Invalid program size');
+    }
+
+    if (hash(programJson) !== programId) {
+      throw new Failure(400, 'Program hash mismatch');
+    }
+
+    let program;
+
+    try {
+      program = JSON.parse(programJson);
+    } catch {
+      throw new Failure(400, 'Invalid JSON');
+    }
+
+    if (!program ||
+        program.formatVersion !== 2 ||
+        typeof program.name !== 'string' ||
+        !Array.isArray(program.controlBlocks)) {
+      throw new Failure(400, 'Invalid program format');
+    }
+
+    t.set(programRef, {
+      programId,
+      programJson,
+      updatedAt: FieldValue.serverTimestamp(),
+      schemaVersion: 1
+    });
+
+    return {
+      ok: true,
+      programId,
+      uploadRequired: false,
+      updated: true
+    };
+
+  });
+
+});

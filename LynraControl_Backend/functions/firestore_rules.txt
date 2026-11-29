@@ -9,27 +9,36 @@ service cloud.firestore {
     }
 		
 		match /users/{userId}/devices/{deviceId} {
-  allow read: if request.auth != null
-              && request.auth.uid == userId;
+			allow read: if request.auth != null
+									&& request.auth.uid == userId;
 
-  allow update: if request.auth != null
-                && request.auth.uid == userId
-                && request.resource.data.diff(resource.data)
-                   .affectedKeys().hasOnly(['name'])
-                && request.resource.data.name is string
-                && request.resource.data.name.size() >= 1
-                && request.resource.data.name.size() <= 64;
+			allow update: if request.auth != null
+										&& request.auth.uid == userId
+										&& request.resource.data.diff(resource.data)
+											 .affectedKeys().hasOnly(['name'])
+										&& request.resource.data.name is string
+										&& request.resource.data.name.size() >= 1
+										&& request.resource.data.name.size() <= 64;
 
-  allow create, delete: if false;
-}
+			allow create, delete: if false;
+		}
 
-		match /devices/{deviceId} {
-			allow get: if request.auth != null
-				&& exists(
-					/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)
-				);
+				match /devices/{deviceId} {
+					allow get: if request.auth != null
+						&& exists(
+							/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)
+						);
 
-			allow list, write: if false;
+					allow list, write: if false;
+				}
+				
+				match /devices/{deviceId}/program/current {
+				allow get: if request.auth != null
+						&& exists(
+								/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)
+						);
+
+				allow list, write: if false;
 		}
 
     match /sharedPrograms/{shareId} {
