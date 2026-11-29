@@ -102,6 +102,75 @@ class CloudDeviceService {
 
   return data['deviceId'] as String;
 }
+Future<void> unpairDevice(String deviceId) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw StateError('AUTH_REQUIRED');
+  }
+
+  if (!RegExp(r'^[0-9A-F]{12}$').hasMatch(deviceId)) {
+    throw FormatException('INVALID_DEVICE_ID');
+  }
+
+  final token = await user.getIdToken();
+
+  if (_auth.currentUser?.uid != user.uid) {
+    throw StateError('ACCOUNT_CHANGED');
+  }
+
+  if (token == null || token.isEmpty) {
+    throw StateError('AUTH_REQUIRED');
+  }
+
+  late final http.Response response;
+
+  try {
+    response = await http.post(
+      Uri.parse(
+        'https://europe-west1-lynracontrol.cloudfunctions.net/unpairDevice',
+      ),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'deviceId': deviceId,
+      }),
+    ).timeout(const Duration(seconds: 35));
+  } on TimeoutException {
+    throw Exception('TIMEOUT');
+  } on http.ClientException {
+    throw Exception('NETWORK_ERROR');
+  }
+
+  if (_auth.currentUser?.uid != user.uid) {
+    throw StateError('ACCOUNT_CHANGED');
+  }
+
+  switch (response.statusCode) {
+    case 401:
+      throw Exception('AUTH_REQUIRED');
+    case 403:
+      throw Exception('ACCESS_DENIED');
+    case 404:
+      throw Exception('DEVICE_NOT_FOUND');
+    case 429:
+      throw Exception('RATE_LIMIT');
+  }
+
+  if (response.statusCode != 200) {
+    throw Exception('SERVER_ERROR');
+  }
+
+  final data = jsonDecode(response.body);
+
+  if (data is! Map<String, dynamic> ||
+      data['ok'] != true ||
+      data['deviceId'] != deviceId) {
+    throw Exception('INVALID_RESPONSE');
+  }
+}
 Stream<DatabaseEvent> watchLiveData(String deviceId) {
   final user = _auth.currentUser;
 

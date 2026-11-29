@@ -138,6 +138,88 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
     }
   }
 }
+Future<void> _removeDevice(
+  String deviceId,
+  String deviceName,
+  bool tr,
+  String uid,
+) async {
+  if (_busy ||
+      FirebaseAuth.instance.currentUser?.uid != uid) {
+    return;
+  }
+
+  setState(() => _busy = true);
+
+  try {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          tr ? 'Cihazı Kaldır' : 'Remove Device',
+        ),
+        content: Text(
+          tr
+              ? '$deviceName hesabınızdan kaldırılsın mı?'
+              : 'Remove $deviceName from your account?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, false),
+            child: Text(tr ? 'İptal' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, true),
+            child: Text(tr ? 'Kaldır' : 'Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true ||
+        !mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    await CloudDeviceService.instance
+        .unpairDevice(deviceId);
+
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr ? 'Cihaz kaldırıldı.' : 'Device removed.',
+        ),
+      ),
+    );
+  } catch (e) {
+    if (!mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr
+              ? 'Kaldırma işlemi doğrulanamadı. Cihaz listesini kontrol edin.'
+              : 'Unable to confirm removal. Check your device list.',
+        ),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => _busy = false);
+    }
+  }
+}
   @override
   Widget build(BuildContext context) {
     final tr = AppPreferences.instance.isTurkish;
@@ -237,6 +319,31 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
                         data['name']?.toString() ?? device.id,
                       ),
                       subtitle: Text(device.id),
+											trailing: PopupMenuButton<String>(
+  enabled: !_busy,
+  onSelected: (value) {
+    if (value == 'remove') {
+      _removeDevice(
+        device.id,
+        data['name']?.toString() ?? device.id,
+        tr,
+        user.uid,
+      );
+    }
+  },
+  itemBuilder: (_) => [
+    PopupMenuItem<String>(
+      value: 'remove',
+      child: Row(
+        children: [
+          const Icon(Icons.delete_outline),
+          const SizedBox(width: 12),
+          Text(tr ? 'Cihazı Kaldır' : 'Remove Device'),
+        ],
+      ),
+    ),
+  ],
+),
 											onTap: () => Navigator.push(
   context,
   MaterialPageRoute(
