@@ -219,6 +219,25 @@ Stream<DatabaseEvent> watchLiveData(String deviceId) {
       .ref('devices/$deviceId/live')
       .onValue;
 }	
+Stream<DatabaseEvent> watchActionData(String deviceId) {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    return Stream.error(
+      StateError('AUTH_REQUIRED'),
+    );
+  }
+
+  final database = FirebaseDatabase.instanceFor(
+    app: _auth.app,
+    databaseURL:
+        'https://lynracontrol-default-rtdb.europe-west1.firebasedatabase.app',
+  );
+
+  return database
+      .ref('devices/$deviceId/actions')
+      .onValue;
+}
 Stream<int> watchServerTimeOffset() {
   final database = FirebaseDatabase.instanceFor(
     app: _auth.app,
