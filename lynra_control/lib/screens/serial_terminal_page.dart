@@ -35,9 +35,12 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   Uint8List? _verifiedProgram;
   Completer<String>? _reply;
   String _rxLine = '';
-  bool get _ready => _connected && !_reading;
+  bool _disposing = false;
+  bool _disconnecting = false;
+  bool get _ready => _connected && !_reading && !_disconnecting && !_disposing;
 
   void _receive(Uint8List data) {
+    if (_disposing || _disconnecting) return;
     final text = ascii.decode(data, allowInvalid: true);
     _appendLog(text);
     for (final c in text.codeUnits) {
@@ -96,7 +99,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
       final size = int.parse(m.group(1)!);
       final crc = int.parse(m.group(2)!, radix: 16);
       if (size <= 0 || size > 32768) throw Exception('Invalid program size');
-      if (!mounted) return;
+      if (!mounted || _disposing) return;
       setState(() => _total = size);
       final bytes = BytesBuilder(copy: false);
       while (bytes.length < size) {
@@ -111,19 +114,19 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
           throw Exception('Invalid offset or count');
         }
         bytes.add(List<int>.generate(count, (i) => int.parse(hex.substring(i * 2, i * 2 + 2), radix: 16)));
-        if (!mounted) return;
+        if (!mounted || _disposing) return;
         setState(() => _received = bytes.length);
       }
       final result = bytes.takeBytes();
       if (result.length != size || _crc32(result) != crc) throw Exception('CRC32 mismatch');
       jsonDecode(utf8.decode(result));
-      if (!mounted) return;
+      if (!mounted || _disposing) return;
       setState(() => _verifiedProgram = result);
       _appendLog('\n[PROGRAM OK] $size bytes, CRC32 verified\n');
     } catch (e) {
       _appendLog('\n[PROGRAM ERROR] $e\n');
     } finally {
-      if (mounted) setState(() => _reading = false);
+      if (mounted && !_disposing) setState(() => _reading = false);
     }
   }
 
@@ -141,7 +144,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
     ));
     // Dispose after the dialog route has finished its closing animation.
     Future<void>.delayed(const Duration(milliseconds: 500), controller.dispose);
-    if (path == null || path.isEmpty || !mounted) return;
+    if (path == null || path.isEmpty || !mounted || _disposing) return;
     try {
       final file = File(path);
       if (await file.exists()) {
@@ -175,21 +178,21 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   }
 
   void _appendLog(String text) {
-    if (!mounted) return;
+    if (!mounted || _disposing) return;
 
     setState(() {
       _log += text;
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) {
+      if (mounted && !_disposing && _scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
       }
     });
   }
 
-  void _connect() {
-    if (_selectedPort == null || _connected) return;
+  Future<void> _connect() async {
+    if (_selectedPort == null || _connected || _disconnecting || _disposing) return;
 
     final port = SerialPort(_selectedPort!);
 
@@ -200,17 +203,14 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
       final config = port.config;
 
-      try {
-        config.baudRate = 115200;
-        config.bits = 8;
-        config.stopBits = 1;
-        config.parity = SerialPortParity.none;
-        config.setFlowControl(SerialPortFlowControl.none);
+      // The port owns this config and disposes it in port.dispose().
+      config.baudRate = 115200;
+      config.bits = 8;
+      config.stopBits = 1;
+      config.parity = SerialPortParity.none;
+      config.setFlowControl(SerialPortFlowControl.none);
 
-        port.config = config;
-      } finally {
-        config.dispose();
-      }
+      port.config = config;
 
       _port = port;
       _reader = SerialPortReader(port);
@@ -220,6 +220,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
           _receive(data);
         },
         onError: (Object error) {
+          if (_disposing || _disconnecting) return;
           _appendLog('\n[RX ERROR] $error\n');
           final reply = _reply;
           if (reply != null && !reply.isCompleted) reply.completeError(error);
@@ -229,7 +230,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
       _appendLog('[CONNECTED] $_selectedPort\n');
     } catch (e) {
       if (identical(_port, port)) {
-        _disconnect();
+        await _disconnect();
       } else {
         if (port.isOpen) port.close();
         port.dispose();
@@ -238,26 +239,35 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
     }
   }
 
-  void _disconnect({bool silent = false}) {
+  Future<void> _disconnect({bool silent = false}) async {
+    if (_disconnecting) return;
+    _disconnecting = true;
     final reply = _reply;
-    if (reply != null && !reply.isCompleted) reply.completeError(StateError('Disconnected'));
-    _rxLine = '';
-    _subscription?.cancel();
-    _subscription = null;
-
-    _reader?.close();
-    _reader = null;
-
-    final port = _port;
-    _port = null;
-
-    if (port != null) {
-      if (port.isOpen) port.close();
-      port.dispose();
+    if (reply != null && !reply.isCompleted) {
+      reply.completeError(StateError('Disconnected'));
     }
+    _rxLine = '';
+    final subscription = _subscription;
+    final reader = _reader;
+    final port = _port;
+    _subscription = null;
+    _reader = null;
+    _port = null;
+    if (mounted && !_disposing) setState(() {});
 
-    if (!silent) {
-      _appendLog('\n[DISCONNECTED]\n');
+    try {
+      await subscription?.cancel();
+      reader?.close();
+      if (port != null) {
+        if (port.isOpen) port.close();
+        port.dispose();
+      }
+      if (!silent) _appendLog('\n[DISCONNECTED]\n');
+    } catch (e) {
+      if (!silent) _appendLog('\n[DISCONNECT ERROR] $e\n');
+    } finally {
+      _disconnecting = false;
+      if (mounted && !_disposing) setState(() {});
     }
   }
 
@@ -268,7 +278,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
   bool _sendCommand(String command, {bool automatic = false}) {
 
-    if (!_connected || command.isEmpty || (_reading && !automatic)) return false;
+    if (!_connected || _disconnecting || _disposing || command.isEmpty || (_reading && !automatic)) return false;
 
     try {
       final data = Uint8List.fromList(
@@ -292,7 +302,8 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
   @override
   void dispose() {
-    _disconnect(silent: true);
+    _disposing = true;
+    unawaited(_disconnect(silent: true));
     _command.dispose();
     _scroll.dispose();
     _rule.dispose();
@@ -409,7 +420,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                       child: Text(port),
                     );
                   }).toList(),
-                  onChanged: _connected
+                  onChanged: _connected || _disconnecting
                       ? null
                       : (value) {
                           setState(() {
@@ -419,20 +430,20 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                 ),
                 IconButton(
                   tooltip: 'Refresh ports',
-                  onPressed: _connected ? null : _refreshPorts,
+                  onPressed: _connected || _disconnecting ? null : _refreshPorts,
                   icon: const Icon(Icons.refresh),
                 ),
                 const SizedBox(width: 16),
                 const Text('115200 / 8N1'),
                 const SizedBox(width: 16),
                 FilledButton(
-                  onPressed: _reading ? null : _connected
+                  onPressed: _reading || _disconnecting ? null : _connected
                       ? () => _disconnect()
                       : _selectedPort != null
                           ? _connect
                           : null,
                   child: Text(
-                    _connected ? 'Disconnect' : 'Connect',
+                    _disconnecting ? 'Disconnecting...' : _connected ? 'Disconnect' : 'Connect',
                   ),
                 ),
                 const Spacer(),
