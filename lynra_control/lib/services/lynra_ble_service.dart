@@ -25,6 +25,15 @@ class LynraBleService extends ChangeNotifier {
 
   void selectDevice(BluetoothDevice device) {
     _update(() => selectedDevice = device);
+    if (scanning) unawaited(_stopScan());
+  }
+
+  Future<void> _stopScan() async {
+    try {
+      await FlutterBluePlus.stopScan();
+    } catch (e) {
+      debugPrint('BLE stop scan error: $e');
+    }
   }
 
   static const String serviceUuid = '8d21a100-64c2-4c3a-9d1e-123456789abc';
@@ -381,6 +390,7 @@ class LynraBleService extends ChangeNotifier {
       plcStatus = 'Unknown';
     });
     try {
+      if (scanning) await FlutterBluePlus.stopScan();
       await device.connect(
         license: License.free,
         timeout: const Duration(seconds: 10),

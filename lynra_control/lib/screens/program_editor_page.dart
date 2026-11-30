@@ -10,6 +10,8 @@ import '../core/widgets/control_circuit_painter.dart';
 import '../core/theme/app_colors.dart';
 import 'program_simulator_page.dart';
 import 'ble_connection_page.dart';
+import 'live_monitor_page.dart';
+import 'cloud_devices_page.dart';
 import 'program_test_page.dart';
 import 'function_help_page.dart';
 import '../services/program_description_service.dart';
@@ -21,14 +23,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Structured EGER-ISE editor. No free-form program text or block cards.
 class ProgramEditorPage extends StatefulWidget {
-  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false});
+  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false, this.retainDraft = false});
   final bool openCloudOnStart;
   final bool initialActionsOpen;
+  final bool retainDraft;
   @override
   State<ProgramEditorPage> createState() => _ProgramEditorPageState();
 }
 
 class _ProgramEditorPageState extends State<ProgramEditorPage> {
+  // In-memory working session for the main-screen editor only.
+  static ({ControlProgram program, String name, int id, String? cloudId,
+    String? localId, String? fingerprint})? _draft;
+
   final _name = TextEditingController(text: 'Yeni Program');
   late ControlProgram _program = ControlProgram(
     name: 'Yeni Program',
@@ -76,6 +83,18 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
   @override
   void initState() {
     super.initState();
+    final draft = widget.retainDraft ? _draft : null;
+    if (draft != null) {
+      _program = draft.program;
+      _name.text = draft.name;
+      _id = draft.id;
+      _cloudProgramId = draft.cloudId;
+      _localProgramId = draft.localId;
+      _savedFingerprint = draft.fingerprint;
+      _collapsedConditions.clear();
+      _collapsedRules..clear()..addAll(_program.controlBlocks
+          .expand((b) => b.groups).map((r) => r.id));
+    }
     _loadFunctionHelpPreference();
     _programActionsOpen = false;
     if (widget.openCloudOnStart) {
@@ -193,6 +212,12 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   @override
   void dispose() {
+    if (widget.retainDraft) {
+      final program = _program;
+      _draft = (program: program, name: _name.text, id: _id,
+          cloudId: _cloudProgramId, localId: _localProgramId,
+          fingerprint: _savedFingerprint);
+    }
     _name.dispose();
     super.dispose();
   }
@@ -3323,6 +3348,57 @@ Future<void> _saveToLocal({
     appBar: AppBar(
 			title: const Text('Program Editörü'),
 		),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Divider(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const LiveMonitorPage())),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.bluetooth),
+                            SizedBox(height: 4),
+                            Text('Bluetooth ile İzle', textAlign: TextAlign.center),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const CloudDevicesPage())),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.cloud_outlined),
+                            SizedBox(height: 4),
+                            Text('Buluttan İzle', textAlign: TextAlign.center),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
     body: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 760),
       child: ListView(padding: const EdgeInsets.all(14), children: [

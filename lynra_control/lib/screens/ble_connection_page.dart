@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/control_program.dart';
 import '../services/lynra_ble_service.dart';
@@ -40,6 +41,17 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
         title: const Text('Pairing Code'),
         content: SelectableText(code),
         actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (!mounted) return;
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                const SnackBar(content: Text('Kopyalandı')),
+              );
+            },
+            icon: const Icon(Icons.copy_outlined),
+            label: const Text('Kopyala'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Tamam'),

@@ -67,6 +67,7 @@ bool _readingWifiState = false;
 
   void _onBleChanged() {
     if (!mounted) return;
+    if (_readingWifiState && _ble.isConnected) return;
 
     setState(() {
       if (!_ble.isConnected) {
@@ -84,6 +85,10 @@ _hidePassword = true;
   }
 
   Future<void> _loadDeviceInfo() async {
+    while (mounted && _readingWifiState) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    if (!mounted) return;
     if (!_ble.isConnected ||
         _ble.commandBusy ||
         _loading) return;
@@ -160,7 +165,7 @@ if (!mounted ||
       setState(() => _wifiState = state);
     }
   } catch (e) {
-    if (mounted && _ble.connectedDevice == device) {
+    if (mounted && _ble.connectedDevice == device && _wifiState != null) {
       setState(() => _wifiState = null);
     }
   } finally {
@@ -168,6 +173,12 @@ if (!mounted ||
   }
 }
 	Future<void> _saveWifiConfig() async {
+  if (_readingWifiState) {
+    while (mounted && _readingWifiState) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    if (!mounted) return;
+  }
   if (!_ble.isConnected ||
       _ble.commandBusy ||
       _loading ||
@@ -492,7 +503,7 @@ Color _wifiStateColor() {
 }
 	Widget _wifiConfigCard() {
   final canSave = _ble.isConnected &&
-      !_ble.commandBusy &&
+      (!_ble.commandBusy || _readingWifiState) &&
       !_loading &&
       !_activating &&
       !_savingWifi &&
@@ -715,7 +726,7 @@ _wifiStatusTimer?.cancel();
             icon: const Icon(Icons.refresh),
             onPressed: connected &&
                     !_loading &&
-                    !_ble.commandBusy
+                    (!_ble.commandBusy || _readingWifiState)
                 ? _loadDeviceInfo
                 : null,
           ),

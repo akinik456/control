@@ -231,7 +231,7 @@ const SizedBox(height: 20),
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const ProgramEditorPage(initialActionsOpen: true),
+                      builder: (_) => const ProgramEditorPage(initialActionsOpen: true, retainDraft: true),
                     ),
                   ),
                   icon: const Icon(Icons.edit_note),
