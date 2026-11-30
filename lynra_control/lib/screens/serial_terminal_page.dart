@@ -30,6 +30,9 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   final _offset = TextEditingController(text: '0');
 
   String _log = '';
+  final StringBuffer _pendingLog = StringBuffer();
+  Timer? _logTimer;
+  static const int _maxLogChars = 65536;
   bool _reading = false;
   int _received = 0, _total = 0;
   Uint8List? _verifiedProgram;
@@ -165,6 +168,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   void initState() {
     super.initState();
     _refreshPorts();
+    _logTimer = Timer.periodic(const Duration(milliseconds: 250), (_) => _flushLog());
   }
 
   void _refreshPorts() {
@@ -179,11 +183,19 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
   void _appendLog(String text) {
     if (!mounted || _disposing) return;
+    _pendingLog.write(text);
+  }
 
-    setState(() {
-      _log += text;
-    });
-
+  void _flushLog() {
+    if (!mounted || _disposing || _pendingLog.isEmpty) return;
+    var next = _log + _pendingLog.toString();
+    _pendingLog.clear();
+    if (next.length > _maxLogChars) {
+      final cut = next.length - _maxLogChars;
+      final newline = next.indexOf('\n', cut);
+      next = next.substring(newline >= 0 ? newline + 1 : cut);
+    }
+    setState(() => _log = next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_disposing && _scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -227,6 +239,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
         },
       );
 
+      if (mounted && !_disposing) setState(() {});
       _appendLog('[CONNECTED] $_selectedPort\n');
     } catch (e) {
       if (identical(_port, port)) {
@@ -303,6 +316,8 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   @override
   void dispose() {
     _disposing = true;
+    _logTimer?.cancel();
+    _pendingLog.clear();
     unawaited(_disconnect(silent: true));
     _command.dispose();
     _scroll.dispose();
@@ -449,6 +464,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                 const Spacer(),
                 TextButton(
                   onPressed: () {
+                    _pendingLog.clear();
                     setState(() => _log = '');
                   },
                   child: const Text('Clear'),

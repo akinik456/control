@@ -49,7 +49,7 @@ struct PlcFunctionEventBatch {
     PlcFunctionEvent records[10];
 };
 // cursor=0 starts at the oldest retained record. Use batch.next thereafter.
-bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch);
+bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch, bool latestOnLoss = false);
 // Disabled by default. Enabling starts a fresh capture; cursors remain monotonic.
 bool plcSetFunctionEventCapture(bool enabled);
 
@@ -66,4 +66,4 @@ struct PlcSystemEventBatch {
     uint8_t count;
     PlcSystemEvent records[10];
 };
-bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch);
+bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch, bool latestOnLoss = false);

@@ -187,6 +187,10 @@ uint32_t ioCursor = 0;
 uint64_t functionCursor = 0;
 uint64_t systemCursor = 0;
 uint8_t streamTurn = 0;
+constexpr uint32_t kStreamPeriodMs = 100;
+uint32_t lastStreamMs = 0;
+constexpr uint8_t kStreamMaxLines = 10;
+uint8_t streamLines = 0;
 
 bool sendEventLine(const char *text, int n) {
     if (n <= 0 || n >= 128 || Serial2.availableForWrite() < n) return false;
@@ -198,6 +202,9 @@ bool serviceIoEvent() {
     if (!DeviceApi::readEvents(ioCursor, batch)) return false;
     char text[128];
     if (batch.lost) {
+        DeviceApi::IoEventBatch latest{};
+        if (!DeviceApi::readEvents(0, latest)) return false;
+        batch.first = latest.first;
         int n = snprintf(text, sizeof(text), "EVT LOST IO NEXT=%lu\r\n", (unsigned long)batch.first);
         if (!sendEventLine(text, n)) return false;
         ioCursor = batch.first;
@@ -236,7 +243,7 @@ const char *eventName(LynraEventType type) {
 
 bool serviceFunctionEvent() {
     PlcFunctionEventBatch batch{};
-    if (!plcReadFunctionEvents(functionCursor, batch)) return false;
+    if (!plcReadFunctionEvents(functionCursor, batch, true)) return false;
     char text[128];
     if (batch.lost) {
         int n = snprintf(text, sizeof(text), "EVT LOST FN NEXT=%llu\r\n", (unsigned long long)batch.first);
@@ -258,7 +265,7 @@ bool serviceFunctionEvent() {
 
 bool serviceSystemEvent() {
     PlcSystemEventBatch batch{};
-    if (!plcReadSystemEvents(systemCursor, batch)) return false;
+    if (!plcReadSystemEvents(systemCursor, batch, true)) return false;
     char text[128];
     if (batch.lost) {
         int n = snprintf(text, sizeof(text), "EVT LOST SYS NEXT=%llu\r\n", (unsigned long long)batch.first);
@@ -285,10 +292,16 @@ bool serviceSystemEvent() {
 
 void serviceEventStream() {
     if (!eventStreaming || length || invalid || Serial2.available() > 0) return;
+    const uint32_t now = millis();
+    if (uint32_t(now - lastStreamMs) >= kStreamPeriodMs) {
+        lastStreamMs = now;
+        streamLines = 0;
+    }
+    if (streamLines >= kStreamMaxLines) return;
     for (uint8_t i = 0; i < 3; ++i) {
         const uint8_t turn = (streamTurn + i) % 3;
         const bool sent = turn == 0 ? serviceIoEvent() : turn == 1 ? serviceFunctionEvent() : serviceSystemEvent();
-        if (sent) { streamTurn = (turn + 1) % 3; return; }
+        if (sent) { ++streamLines; streamTurn = (turn + 1) % 3; return; }
     }
 }
 
@@ -301,6 +314,8 @@ void syncEventStream() {
             functionCursor = 0;
             systemCursor = 0;
             streamTurn = 0;
+            lastStreamMs = millis();
+            streamLines = 0;
             if (enabled) {
                 PlcFunctionEventBatch batch{};
                 if (plcReadFunctionEvents(0, batch)) functionCursor = batch.first;

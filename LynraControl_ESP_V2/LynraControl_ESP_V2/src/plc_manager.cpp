@@ -5,6 +5,7 @@
 #include <esp_timer.h>
 #include "plc_adapter.h"
 #include <vector>
+#include <string.h>
 
 static LynraPlcEngine *nativeEngine = nullptr;
 static SemaphoreHandle_t plcMutex = nullptr;
@@ -44,11 +45,12 @@ static void setStateLocked(PlcState state) {
     recordSystemLocked(PlcSystemEventType::State, static_cast<uint32_t>(state));
 }
 
-bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch) {
+bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch, bool latestOnLoss) {
     if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
     const uint64_t oldest = systemNext - systemCount;
     batch.lost = cursor != 0 && (cursor < oldest || cursor > systemNext);
     batch.first = cursor == 0 || batch.lost ? oldest : cursor;
+    if (batch.lost && latestOnLoss) batch.first = systemNext - (systemNext != oldest ? 1 : 0);
     const uint64_t available = systemNext - batch.first;
     batch.count = available > 10 ? 10 : static_cast<uint8_t>(available);
     for (uint8_t j = 0; j < batch.count; ++j)
@@ -91,6 +93,7 @@ using DeviceData::IoEvent;
 static IoEvent ioRing[256];
 static uint32_t ioNext = 1;
 static uint32_t ioCount = 0;
+static constexpr uint64_t EVENT_RECORD_PERIOD_MS = 100;
 static_assert(sizeof(IoEvent) == 16, "IO event size");
 
 // Caller holds plcMutex. Capture effective inputs and actual outputs.
@@ -104,6 +107,7 @@ static void recordIoLocked()
     if (ioCount) {
         const IoEvent &last = ioRing[(ioNext - 2) & 255];
         if (last.inputs == e.inputs && last.outputs == e.outputs) return;
+        if (e.ms - last.ms < EVENT_RECORD_PERIOD_MS) return;
     }
     ioRing[(ioNext - 1) & 255] = e;
     ++ioNext;
@@ -131,9 +135,16 @@ static constexpr uint32_t FUNCTION_EVENT_CAPACITY = 256;
 static PlcFunctionEvent functionRing[FUNCTION_EVENT_CAPACITY];
 static uint64_t functionNext = 1;
 static uint32_t functionCount = 0;
+// Per-action capture limit; zero means no event recorded yet (time + 1).
+static uint64_t functionLast[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_ACTIONS] = {};
 
 static void recordFunctionEvent(void *, const LynraEvent *event)
 {
+    if (event->rule_index >= LYNRA_PLC_MAX_RULES || event->action_index >= LYNRA_PLC_MAX_ACTIONS) return;
+    auto &last = functionLast[event->rule_index][event->action_index];
+    const uint64_t now = event->time_ms + 1;
+    if (last && now - last < EVENT_RECORD_PERIOD_MS) return;
+    last = now;
     PlcFunctionEvent &slot = functionRing[(functionNext - 1) % FUNCTION_EVENT_CAPACITY];
     slot.event = *event;
     slot.programRevision = programRevision;
@@ -147,6 +158,7 @@ bool plcSetFunctionEventCapture(bool enabled)
     const bool ok = nativeEngine != nullptr;
     if (ok && enabled != functionCapture) {
         functionCount = 0;
+        memset(functionLast, 0, sizeof(functionLast));
         systemCount = 0;
         functionCapture = enabled;
         lynra_plc_set_event_callback(nativeEngine, enabled ? recordFunctionEvent : nullptr, nullptr);
@@ -155,12 +167,13 @@ bool plcSetFunctionEventCapture(bool enabled)
     return ok;
 }
 
-bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch)
+bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch, bool latestOnLoss)
 {
     if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
     const uint64_t oldest = functionNext - functionCount;
     batch.lost = cursor != 0 && (cursor < oldest || cursor > functionNext);
     batch.first = cursor == 0 || batch.lost ? oldest : cursor;
+    if (batch.lost && latestOnLoss) batch.first = functionNext - (functionNext != oldest ? 1 : 0);
     const uint64_t available = functionNext - batch.first;
     batch.count = available > 10 ? 10 : static_cast<uint8_t>(available);
     for (uint8_t j = 0; j < batch.count; ++j)
@@ -357,6 +370,7 @@ bool plcLoadProgram(const ControlProgram &program)
         {
             programLoaded = true;
 						++programRevision;
+            memset(functionLast, 0, sizeof(functionLast));
             recordSystemLocked(PlcSystemEventType::ProgramRevision, programRevision);
 
             Serial.printf("PLC PROGRAM LOADED: %u rules\n",
