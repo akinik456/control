@@ -2,6 +2,13 @@
 using A = ControlActionType;
 using L = LogicOperator;
 static bool convertAction(const ControlAction& a, LynraAction& d) {
+ if(a.type == A::Delay) {
+  if(a.durationMs < 0) return false;
+  d.type = LYNRA_CMD_WAIT;
+  d.output_index = 0;
+  d.t_ms = static_cast<uint32_t>(a.durationMs);
+  return true;
+ }
  switch(a.type) {
  case A::SetOutput: d.type = a.outputState ? LYNRA_OUTPUT_ON : LYNRA_OUTPUT_OFF; break;
  case A::SetLatch: d.type = LYNRA_OUTPUT_SET; break;

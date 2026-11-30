@@ -39,9 +39,11 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
-# Copy Lynra PLC engine DLL next to the executable.
-add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+# Copy Lynra PLC engine DLL on every build if it has changed.
+add_custom_target(lynra_engine_copy ALL
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../native/cmake-build-debug/liblynra_PLC_engine.dll"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../native/build-windows/liblynra_PLC_engine.dll"
     "$<TARGET_FILE_DIR:${BINARY_NAME}>"
+  DEPENDS ${BINARY_NAME}
+  VERBATIM
 )

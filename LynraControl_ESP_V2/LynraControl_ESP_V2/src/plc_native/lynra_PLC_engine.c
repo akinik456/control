@@ -48,12 +48,27 @@ struct LynraPlcEngine {
  uint32_t output_control_values;
  TimerState timers[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_ACTIONS];
 };
+#if defined(ESP_PLATFORM) || defined(ARDUINO_ARCH_ESP32)
+#include "esp_heap_caps.h"
+static LynraPlcEngine *instance = NULL;
+LynraPlcEngine *lynra_plc_create(void) {
+ if (instance) return NULL;
+ instance = heap_caps_calloc(1, sizeof(*instance), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+ if (!instance) return NULL;
+ instance->in_use = true;
+ return instance;
+}
+void lynra_plc_destroy(LynraPlcEngine *e) {
+ if (e && e == instance) { heap_caps_free(e); instance = NULL; }
+}
+#else
 static LynraPlcEngine instance;
 LynraPlcEngine *lynra_plc_create(void) {
  if (instance.in_use) return NULL;
  memset(&instance, 0, sizeof(instance)); instance.in_use = true; return &instance;
 }
 void lynra_plc_destroy(LynraPlcEngine *e) { if (e == &instance) memset(e, 0, sizeof(*e)); }
+#endif
 void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
  memset(e->timers, 0, sizeof(e->timers));
@@ -78,6 +93,22 @@ void lynra_plc_reset(LynraPlcEngine *e) {
  e->output_control_mask = 0;
  e->output_control_values = 0;
  e->outputs = 0; e->previous_inputs = 0; e->random_state = 0x9E3779B9u; e->last_scan = 0; e->has_last_scan = false;
+}
+/* WAIT may appear anywhere in a modern output sequence. */
+static bool output_sequence(const LynraRule *r) {
+ bool wait = false, modern = false, legacy = false;
+ for (unsigned j = 0; j < r->action_count; ++j) {
+  LynraActionType t = r->actions[j].type;
+  wait |= t == LYNRA_CMD_WAIT;
+  modern |= t >= LYNRA_OUTPUT_ON;
+  legacy |= t >= LYNRA_CMD_FOLLOW && t <= LYNRA_CMD_RESET;
+ }
+ return modern || (wait && !legacy);
+}
+static bool has_wait(const LynraRule *r) {
+ for (unsigned j = 0; j < r->action_count; ++j)
+  if (r->actions[j].type == LYNRA_CMD_WAIT) return true;
+ return false;
 }
 bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t count) {
  if (!e || !e->in_use || count > LYNRA_PLC_MAX_RULES || (count && !rules)) return false;
@@ -112,12 +143,16 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
        r->conditions[c].trigger > LYNRA_TRIGGER_FALLING) return false;
   }
    /* Command sequences cannot mix with predefined function blocks. */
-   bool output_controls = r->actions[0].type >= LYNRA_OUTPUT_ON;
+   bool output_controls = output_sequence(r);
    bool commands = !output_controls && r->actions[0].type >= LYNRA_CMD_WAIT;
    uint32_t used_outputs = 0;
    for (unsigned a = 0; a < r->action_count; ++a) {
        const LynraAction *act = &r->actions[a];
        if (output_controls) {
+           if (act->type == LYNRA_CMD_WAIT) {
+               if (act->output_index != 0) return false;
+               continue;
+           }
            if (act->type < LYNRA_OUTPUT_ON || act->type > LYNRA_OUTPUT_TOGGLE ||
                act->output_index < 1 || act->output_index > LYNRA_PLC_MAX_OUTPUTS) return false;
            continue;
@@ -259,6 +294,70 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
   bool trigger_event = active && !e->rule_prev_active[i];
   e->rule_prev_active[i] = active;
 
+   if (output_sequence(r) && has_wait(r)) {
+       if (trigger_event && (!e->cmd_running[i] || r->run_policy == LYNRA_RUN_REPEAT)) {
+           e->cmd_pc[i] = 0;
+           e->cmd_running[i] = true;
+           e->cmd_waiting[i] = false;
+           /* Rearm only reached followers; latched commands retain their state. */
+           for (unsigned j = 0; j < r->action_count; ++j) {
+               const LynraAction *a = &r->actions[j];
+               if (!e->timers[i][j].started ||
+                   (a->type != LYNRA_OUTPUT_ON && a->type != LYNRA_OUTPUT_OFF)) continue;
+               e->timers[i][j].started = false;
+               uint32_t bit = 1u << (a->output_index - 1);
+               e->output_control_mask |= bit;
+               if (a->type == LYNRA_OUTPUT_OFF) {
+                   result |= bit; e->output_control_values |= bit;
+               } else {
+                   result &= ~bit; e->output_control_values &= ~bit;
+               }
+           }
+       }
+       /* Previously reached ON/OFF actions continue tracking the condition. */
+       for (unsigned j = 0; j < r->action_count; ++j) {
+           const LynraAction *a = &r->actions[j];
+           if (!e->timers[i][j].started ||
+               (a->type != LYNRA_OUTPUT_ON && a->type != LYNRA_OUTPUT_OFF)) continue;
+           uint32_t bit = 1u << (a->output_index - 1);
+           bool value = a->type == LYNRA_OUTPUT_ON ? active : !active;
+           e->output_control_mask |= bit;
+           if (value) { result |= bit; e->output_control_values |= bit; }
+           else { result &= ~bit; e->output_control_values &= ~bit; }
+       }
+       while (e->cmd_running[i] && e->cmd_pc[i] < r->action_count) {
+           unsigned j = e->cmd_pc[i];
+           const LynraAction *a = &r->actions[j];
+           if (a->type == LYNRA_CMD_WAIT) {
+               if (!e->cmd_waiting[i]) {
+                   e->cmd_waiting[i] = true;
+                   e->cmd_wait_at[i] = now_ms;
+               }
+               if (now_ms - e->cmd_wait_at[i] < a->t_ms) break;
+               e->cmd_waiting[i] = false;
+           } else {
+               uint32_t bit = 1u << (a->output_index - 1);
+               /* The last reached action for this output replaces its previous mode. */
+               for (unsigned k = 0; k < r->action_count; ++k)
+                   if (r->actions[k].output_index == a->output_index)
+                       e->timers[i][k].started = false;
+               bool value;
+               switch (a->type) {
+               case LYNRA_OUTPUT_ON: value = active; e->timers[i][j].started = true; break;
+               case LYNRA_OUTPUT_OFF: value = !active; e->timers[i][j].started = true; break;
+               case LYNRA_OUTPUT_SET: value = true; break;
+               case LYNRA_OUTPUT_RESET: value = false; break;
+               default: value = (result & bit) == 0; break;
+               }
+               e->output_control_mask |= bit;
+               if (value) { result |= bit; e->output_control_values |= bit; }
+               else { result &= ~bit; e->output_control_values &= ~bit; }
+           }
+           ++e->cmd_pc[i];
+       }
+       if (e->cmd_pc[i] >= r->action_count) e->cmd_running[i] = false;
+       continue;
+   }
    if (r->actions[0].type >= LYNRA_OUTPUT_ON) {
        for (unsigned j = 0; j < r->action_count; ++j) {
            const LynraAction *a = &r->actions[j];
@@ -910,6 +1009,12 @@ bool lynra_plc_get_action_state(const LynraPlcEngine *e, size_t rule_index,
  const LynraRule *r = &e->rules[rule_index];
  if (action_index >= r->action_count) return false;
  LynraActionType type = r->actions[action_index].type;
+ if (output_sequence(r) && has_wait(r)) {
+     *state = action_index < e->cmd_pc[rule_index] ? LYNRA_EXEC_COMPLETED :
+         (e->cmd_running[rule_index] && action_index == e->cmd_pc[rule_index]) ?
+         LYNRA_EXEC_RUNNING : LYNRA_EXEC_IDLE;
+     return true;
+ }
  if (type >= LYNRA_CMD_WAIT && type <= LYNRA_CMD_RESET) {
      *state = e->cmd_running[rule_index] ? LYNRA_EXEC_RUNNING :
          e->cmd_pc[rule_index] >= r->action_count ? LYNRA_EXEC_COMPLETED : LYNRA_EXEC_IDLE;
@@ -1115,6 +1220,23 @@ bool lynra_plc_get_values(const LynraPlcEngine *e, size_t ri, size_t ai,
     const TimerState *s = &e->timers[ri][ai];
     uint64_t elapsed = 0;
     values->count = 0;
+    if (output_sequence(&e->rules[ri]) && has_wait(&e->rules[ri])) {
+        LynraExecutionState state;
+        if (!lynra_plc_get_action_state(e, ri, ai, &state)) return false;
+        DIAG_ADD(values, EXECUTION_STATE, state);
+        if (a->type == LYNRA_CMD_WAIT) {
+            uint64_t passed = state == LYNRA_EXEC_COMPLETED ? a->t_ms :
+                state == LYNRA_EXEC_RUNNING && e->cmd_waiting[ri] ?
+                e->last_scan - e->cmd_wait_at[ri] : 0;
+            if (passed > a->t_ms) passed = a->t_ms;
+            DIAG_ADD(values, ELAPSED_MS, diag_u64(passed));
+            DIAG_ADD(values, REMAINING_MS, a->t_ms - passed);
+        } else {
+            DIAG_ADD(values, OUTPUT_STATE, (e->outputs >> (a->output_index - 1)) & 1u);
+        }
+        return true;
+    }
+
     if (s->started && e->has_last_scan && e->last_scan >= s->started_at)
         elapsed = e->last_scan - s->started_at;
     switch (a->type) {
@@ -1202,6 +1324,7 @@ case LYNRA_FIELD_TRIGGER_MODE:
     *value = r->conditions[0].trigger;
     return true;
         case LYNRA_FIELD_OUTPUT:
+            if (!a->output_index) return false;
             *value = (e->outputs >> (a->output_index - 1)) & 1u;
             return true;
 

@@ -413,6 +413,7 @@ for (final condition in rule.conditions) {
     ControlActionType.setLatch => 'SET',
     ControlActionType.resetLatch => 'RESET',
     ControlActionType.toggleOutput => 'TOGGLE',
+    ControlActionType.delay => 'BEKLE',
     ControlActionType.onDelay => 'Açma Gecikmesi',
     ControlActionType.offDelay => 'Kapanma Gecikmesi',
     ControlActionType.onOffDelay => 'Açma / Kapanma Gecikmesi',
@@ -673,9 +674,10 @@ Future<void> _chooseFunction(
       ('set', 'SET'),
       ('reset', 'RESET'),
       ('toggle', 'TOGGLE'),
+      ('wait', 'BEKLE'),
     ]);
     if (selected == null || !mounted) return;
-    if (_showFunctionHelp) {
+    if (_showFunctionHelp && selected != 'wait') {
       final accepted = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => OutputHelpPage(selected: selected)),
       );
@@ -688,6 +690,7 @@ Future<void> _chooseFunction(
         'set' => ControlAction.set(outputIndex: outputIndex),
         'reset' => ControlAction.reset(outputIndex: outputIndex),
         'toggle' => ControlAction.toggle(outputIndex: outputIndex),
+        'wait' => ControlAction.delay(),
         _ => ControlAction.output(outputIndex: outputIndex),
       };
       if (replace == null) {
@@ -1959,6 +1962,14 @@ if (!_collapsedConditions.contains(rule.id)) ...[
             Divider(height: 1, color: primary.withValues(alpha: 0.7)),
             const SizedBox(height: 6),
             _ruleSection('İSE', !rule.actions.any(_expandedActions.contains), [
+            if (rule.actions.any((a) => a.type == ControlActionType.delay))
+              _token(rule.runPolicy == RuleRunPolicy.once ? '1 KEZ ÇALIŞ' : 'TEKRARLA', () async {
+                final policy = await _choose<RuleRunPolicy>('Çalışma şekli', [
+                  (RuleRunPolicy.once, '1 KEZ ÇALIŞ'),
+                  (RuleRunPolicy.repeat, 'TEKRARLA'),
+                ]);
+                if (policy != null && mounted) setState(() => rule.runPolicy = policy);
+              }),
             //const Text('Zaman fonksiyonları: arayüz taslağı; henüz cihaza aktarılabilir değil.', style: TextStyle(fontSize: 11)),
             // Fixed columns keep every action, delay and arrow aligned.
             for (var i = 0; i < rule.actions.length; i++)
@@ -2123,10 +2134,10 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                     ]),
                     const Divider(height: 10),
                     _quickFunctionHeading('ÇIKIŞ KONTROLÜ'),
-                    _quickFunctionGrid(5, [
+                    _quickFunctionGrid(3, [
                       for (final item in <(String, String)>[
                         ('on', 'ON'), ('off', 'OFF'), ('set', 'SET'),
-                        ('reset', 'RESET'), ('toggle', 'TOGGLE'),
+                        ('reset', 'RESET'), ('toggle', 'TOGGLE'), ('wait', 'BEKLE'),
                       ])
                         _quickFunctionButton(item.$2,
                           () => _chooseFunction(rule,
@@ -2293,7 +2304,9 @@ if (!_collapsedConditions.contains(rule.id)) ...[
       Widget actionSummary(ControlConditionGroup rule, ControlAction action) {
         final description = ProgramDescriptionService.describe(rule, action);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          labeled('İSE', 'Q${action.outputIndex} ${_timerName(action)}'),
+          labeled('İSE', action.type == ControlActionType.delay
+              ? '${_seconds(action.durationMs)} BEKLE'
+              : 'Q${action.outputIndex} ${_timerName(action)}'),
           if (description.params.isNotEmpty) ...[
             heading('Parametreler'),
             for (final param in description.params)

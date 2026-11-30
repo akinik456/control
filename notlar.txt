@@ -4,6 +4,9 @@ LYNRA_PLC_MAX_INSTANCES: Flutter = 2, ESP32 = 1.
 
 copy /Y native\build-android-arm64\liblynra_PLC_engine.so android\app\src\main\jniLibs\arm64-v8a\
 
+cd C:\control\lynra_control
+"C:\Android\cmake\3.22.1\bin\cmake.exe" --build native/build-windows
+
 ************
 İlk genel kabullerimiz şöyle olsun:
 1. Kurallar yukarıdan aşağıya değerlendirilir.
@@ -172,3 +175,66 @@ USB-UART debug RX	44
 6.7.5	Cihazlarım ekranı
 6.7.6	Uzaktan canlı izleme
 6.7.7	Genel sistem testleri
+
+***********
+
+1. Firmware
+Konu	Durum
+C motoru ve fonksiyonlar	Tamam
+BLE haberleşme	Tamam
+RS232 haberleşme	Program yazma eksik
+Ortak Device API	Tamam
+OTA güncelleme	Tamam
+Wi-Fi lisanslama	Tamam
+Wi-Fi ve bulut entegrasyonu	Tamam
+TLS sertifika doğrulaması	Eksik
+Watchdog ve hata sonrası toparlanma	Doğrulanmalı
+Uzun süreli kararlılık testleri	Yapılmalı
+
+2. Kullanıcı uygulaması
+Konu	Durum
+Program editörü	Tamam
+Simülatör	Tamam
+Bluetooth program aktarımı	Tamam
+Link ile program paylaşımı	Tamam
+Bluetooth canlı izleme	Tamam
+Buluttan canlı izleme	Tamam
+Cihaz yönetimi	Tamam
+Yerel JSON içe/dışa aktarma	Eksik
+Windows RTDB thread problemi	Çözülmeli
+RS232 üzerinden editör entegrasyonu	Eksik
+İnternetsiz kullanım	Bütünüyle test edilmeli
+
+3. Sunucu ve bulut
+Konu	Durum
+Cihaz kaydı	Tamam
+Çoklu kullanıcı yetkilendirmesi	Tamam
+Program senkronizasyonu	Tamam
+Hesap silme sonrası kayıt temizliği	Eksik
+Veri trafiği optimizasyonu	Bekliyor
+Gerçek cihaz başına sunucu maliyeti	Hesaplanmalı
+
+4. Üretim ve servis
+Konu	Durum
+Factory uygulaması	Kısmen tamam
+Seri numarası atama	Eksik
+Fabrika ayarlarına dönüş	Netleştirilmeli
+Üretim I/O test yazılımı	Eksik
+BLE fiziksel erişim yetkilendirmesi	Bekliyor
+Public API dokümantasyonu	Eksik
+
+Benim özellikle önemsediğim konular
+PCB öncesinde şu beş konuyu ele almak isterim:
+1. İnternetsiz kullanım: Wi-Fi lisansı olmayan bir müşteri internet ve Firebase hesabı olmadan cihazını eksiksiz kullanabilmeli.
+2. Yerel program kaydetme ve açma: Kullanıcı bize veya sunucularımıza bağımlı olmamalı.
+3. Bulut maliyeti: 100, 1.000 ve 10.000 cihaz için gerçekçi maliyet hesabı yapmalıyız.
+4. Güvenlik: BLE erişim yetkilendirmesi, TLS ve fabrika ayarlarına dönüş davranışı.
+5. Kararlılık: Enerji kesintisi, haberleşme kesintisi, başarısız program aktarımı, başarısız OTA ve uzun süreli kesintisiz çalışma.
+Bu değerlendirmeyi bugüne kadar birlikte yaptığımız geliştirmeler ve testler üzerinden yapıyorum; henüz bütün kaynak kodu kapsayan bir final 
+denetimi yapmadık.
+
+Ama özellikle birinci madde benim için çok önemli brom. LynraControl, bulut hizmetimiz tamamen ortadan kalksa bile kullanılabilen bir cihaz olmalı. 
+Ticari ürün olarak bunu garanti altına almak isterim.
+
+
+**************

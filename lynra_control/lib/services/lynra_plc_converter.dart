@@ -102,10 +102,11 @@ if (source.type == ControlActionType.thresholdTrigger) {
     if (!ControlAction.timerTypes.contains(source.type) &&
     !ControlAction.counterTypes.contains(source.type) &&
     !const {ControlActionType.setOutput, ControlActionType.setLatch,
-      ControlActionType.resetLatch, ControlActionType.toggleOutput}.contains(source.type)) {
+      ControlActionType.resetLatch, ControlActionType.toggleOutput, ControlActionType.delay}.contains(source.type)) {
       throw UnsupportedError('Legacy action not supported by C Engine v1.0: ${source.type.name}');
     }
-    if (source.outputIndex < 1 || source.outputIndex > 32) {
+    if (source.type != ControlActionType.delay &&
+        (source.outputIndex < 1 || source.outputIndex > 32)) {
       throw RangeError('Output index must be 1..32');
     }
     target.type = switch (source.type) {
@@ -113,6 +114,7 @@ if (source.type == ControlActionType.thresholdTrigger) {
       ControlActionType.setLatch => 20,
       ControlActionType.resetLatch => 21,
       ControlActionType.toggleOutput => 22,
+      ControlActionType.delay => 14,
       ControlActionType.onOffDelay => 2,
       ControlActionType.wipingRelay => 4,
       ControlActionType.edgeWipingRelay => 5,
@@ -126,9 +128,11 @@ if (source.type == ControlActionType.thresholdTrigger) {
 			ControlActionType.thresholdTrigger => 13,
       _ => throw UnsupportedError('Unsupported timer: ${source.type.name}'),
     };
-    target.outputIndex = source.outputIndex;
+    target.outputIndex = source.type == ControlActionType.delay ? 0 : source.outputIndex;
     target.followInputIndex = 0;
-    target.tMs = _u32(source.timerTMs, 'timerTMs');
+    target.tMs = source.type == ControlActionType.delay
+        ? _u32(source.durationMs, 'durationMs')
+        : _u32(source.timerTMs, 'timerTMs');
     target.thMs = _u32(source.timerTHMs, 'timerTHMs');
     target.tlMs = _u32(source.timerTLMs, 'timerTLMs');
     target.warningBeforeMs = _u32(source.timerWarningBeforeMs, 'timerWarningBeforeMs');
