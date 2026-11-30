@@ -227,7 +227,9 @@ class LynraBleService extends ChangeNotifier {
     type == 0x65 ||
     type == 0x67 ||
     type == 0x69 ||
-    type == 0x6B) {
+    type == 0x6B ||
+    type == 0x6D ||
+    type == 0x6F) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -726,6 +728,22 @@ Future<bool> saveWifiConfig(
 
   return data[0] == 1;
 }
+Future<bool> readRs232Events() async {
+  final data = await _requestWifiPacket(0x6C, []);
+  if (data.length != 1 || data[0] > 1) {
+    throw const FormatException('Invalid RS232 event setting.');
+  }
+  return data[0] == 1;
+}
+
+Future<bool> setRs232Events(bool enabled) async {
+  final data = await _requestWifiPacket(0x6E, [enabled ? 1 : 0]);
+  if (data.length != 1 || data[0] > 1) {
+    throw const FormatException('Invalid RS232 event response.');
+  }
+  return data[0] == 1;
+}
+
 Future<int> readWifiState() async {
   final data = await _requestWifiPacket(0x6A, []);
 

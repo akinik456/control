@@ -23,6 +23,41 @@ static uint32_t programRevision = 0;
 static constexpr uint8_t INPUT_PINS[4] = {4, 5, 6, 7};
 static constexpr uint8_t OUTPUT_PINS[4] = {8, 9, 10, 11};
 
+static bool functionCapture = false;
+static constexpr uint32_t SYSTEM_EVENT_CAPACITY = 64;
+static PlcSystemEvent systemRing[SYSTEM_EVENT_CAPACITY];
+static uint64_t systemNext = 1;
+static uint32_t systemCount = 0;
+
+// Caller holds plcMutex; no UART or allocation here.
+static void recordSystemLocked(PlcSystemEventType type, uint32_t value) {
+    if (!functionCapture) return;
+    systemRing[(systemNext - 1) % SYSTEM_EVENT_CAPACITY] = {
+        static_cast<uint64_t>(esp_timer_get_time()) / 1000, value, type};
+    ++systemNext;
+    if (systemCount < SYSTEM_EVENT_CAPACITY) ++systemCount;
+}
+
+static void setStateLocked(PlcState state) {
+    if (plcState == state) return;
+    plcState = state;
+    recordSystemLocked(PlcSystemEventType::State, static_cast<uint32_t>(state));
+}
+
+bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch) {
+    if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
+    const uint64_t oldest = systemNext - systemCount;
+    batch.lost = cursor != 0 && (cursor < oldest || cursor > systemNext);
+    batch.first = cursor == 0 || batch.lost ? oldest : cursor;
+    const uint64_t available = systemNext - batch.first;
+    batch.count = available > 10 ? 10 : static_cast<uint8_t>(available);
+    for (uint8_t j = 0; j < batch.count; ++j)
+        batch.records[j] = systemRing[(batch.first + j - 1) % SYSTEM_EVENT_CAPACITY];
+    batch.next = batch.first + batch.count;
+    xSemaphoreGive(plcMutex);
+    return true;
+}
+
 static bool manualMode = false;
 static uint32_t bleInputs = 0;
 static uint32_t effectiveInputsLocked() {
@@ -34,7 +69,10 @@ static uint32_t effectiveInputsLocked() {
 }
 bool plcSetManualMode(bool enabled) {
     if (!plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
-    manualMode = enabled;
+    if (manualMode != enabled) {
+        manualMode = enabled;
+        recordSystemLocked(PlcSystemEventType::Manual, enabled ? 1U : 0U);
+    }
     xSemaphoreGive(plcMutex);
     return true;
 }
@@ -88,6 +126,50 @@ bool plcReadEvents(uint32_t cursor, DeviceData::IoEventBatch &batch)
     return true;
 }
 
+// Function events: callback runs synchronously under plcMutex during scan.
+static constexpr uint32_t FUNCTION_EVENT_CAPACITY = 256;
+static PlcFunctionEvent functionRing[FUNCTION_EVENT_CAPACITY];
+static uint64_t functionNext = 1;
+static uint32_t functionCount = 0;
+
+static void recordFunctionEvent(void *, const LynraEvent *event)
+{
+    PlcFunctionEvent &slot = functionRing[(functionNext - 1) % FUNCTION_EVENT_CAPACITY];
+    slot.event = *event;
+    slot.programRevision = programRevision;
+    ++functionNext;
+    if (functionCount < FUNCTION_EVENT_CAPACITY) ++functionCount;
+}
+
+bool plcSetFunctionEventCapture(bool enabled)
+{
+    if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
+    const bool ok = nativeEngine != nullptr;
+    if (ok && enabled != functionCapture) {
+        functionCount = 0;
+        systemCount = 0;
+        functionCapture = enabled;
+        lynra_plc_set_event_callback(nativeEngine, enabled ? recordFunctionEvent : nullptr, nullptr);
+    }
+    xSemaphoreGive(plcMutex);
+    return ok;
+}
+
+bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch)
+{
+    if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
+    const uint64_t oldest = functionNext - functionCount;
+    batch.lost = cursor != 0 && (cursor < oldest || cursor > functionNext);
+    batch.first = cursor == 0 || batch.lost ? oldest : cursor;
+    const uint64_t available = functionNext - batch.first;
+    batch.count = available > 10 ? 10 : static_cast<uint8_t>(available);
+    for (uint8_t j = 0; j < batch.count; ++j)
+        batch.records[j] = functionRing[(batch.first + j - 1) % FUNCTION_EVENT_CAPACITY];
+    batch.next = batch.first + batch.count;
+    xSemaphoreGive(plcMutex);
+    return true;
+}
+
 bool plcInit()
 {
     plcMutex = xSemaphoreCreateMutex();
@@ -133,7 +215,7 @@ static bool plcRunInternal(bool startup)
         plcState != PlcState::Programming)
     {
         lynra_plc_reset(nativeEngine);
-        plcState = PlcState::Run;
+        setStateLocked(PlcState::Run);
         if (startup) lynra_plc_signal_startup(nativeEngine);
 
         Serial.println("PLC STATE: RUN");
@@ -162,7 +244,7 @@ void plcStop()
         return;
     }
 
-    plcState = PlcState::Stop;
+    setStateLocked(PlcState::Stop);
 
     if (nativeEngine != nullptr)
         lynra_plc_reset(nativeEngine);
@@ -187,7 +269,7 @@ void plcLoop()
     {
         const uint32_t inputMask = effectiveInputsLocked();
 
-        lynra_plc_scan(nativeEngine, millis(), inputMask);
+        lynra_plc_scan(nativeEngine, static_cast<uint64_t>(esp_timer_get_time()) / 1000, inputMask);
 
         const uint32_t outputMask =
             lynra_plc_get_outputs(nativeEngine);
@@ -275,6 +357,7 @@ bool plcLoadProgram(const ControlProgram &program)
         {
             programLoaded = true;
 						++programRevision;
+            recordSystemLocked(PlcSystemEventType::ProgramRevision, programRevision);
 
             Serial.printf("PLC PROGRAM LOADED: %u rules\n",
                           (unsigned)rules.size());
@@ -304,7 +387,7 @@ bool plcBeginProgramming()
 
     if (nativeEngine != nullptr)
     {
-        plcState = PlcState::Programming;
+        setStateLocked(PlcState::Programming);
 
         for (int i = 0; i < 4; ++i)
             digitalWrite(OUTPUT_PINS[i], LOW);
@@ -331,7 +414,7 @@ void plcAbortProgramming()
 
     if (plcState == PlcState::Programming)
     {
-        plcState = PlcState::Stop;
+        setStateLocked(PlcState::Stop);
 
         if (nativeEngine != nullptr)
             lynra_plc_reset(nativeEngine);
@@ -363,7 +446,7 @@ bool plcFinishProgramming()
         programLoaded)
     {
         lynra_plc_reset(nativeEngine);
-        plcState = PlcState::Run;
+        setStateLocked(PlcState::Run);
 
         Serial.println("PLC STATE: RUN");
         success = true;

@@ -85,6 +85,14 @@ namespace DeviceApi
                 DeviceAccess::give();
         }
     };
+    bool readRs232Events() { return DeviceConfig::rs232EventsEnabled(); }
+    bool setRs232Events(Channel channel, bool enabled) {
+        Guard g;
+        if (!g.held || (channel != Channel::Ble && channel != Channel::Serial) ||
+            DeviceAccess::currentLock() != DeviceAccess::Lock::None) return false;
+        return DeviceConfig::saveRs232Events(enabled);
+    }
+
 		bool activateWifiLicense(Channel channel, const char *code)
 		{
 				Guard g;

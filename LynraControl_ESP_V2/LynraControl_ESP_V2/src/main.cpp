@@ -12,6 +12,7 @@
 #include "device_license.h"
 #include <Preferences.h>
 #include "device_api.h"
+#include "device_config.h"
 #include "program_identity.h"
 
 // 907069F8C1C4
@@ -154,6 +155,8 @@ void setup()
     while (true)
         delay(1000);
 }
+  if (!DeviceConfig::init()) Serial.println("DEVICE CONFIG INIT FAILED");
+  serialInterfaceInit();
   restoreProgramFromFlash();
   if (!bleInit())
   {
@@ -161,7 +164,6 @@ void setup()
     while (true)
       delay(1000);
   }
-  serialInterfaceInit();
   if (!wifiInterfaceInit())
   {
     Serial.println("WIFI TASK INIT FAILED");

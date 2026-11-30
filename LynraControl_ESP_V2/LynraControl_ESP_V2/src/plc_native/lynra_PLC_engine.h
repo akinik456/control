@@ -142,6 +142,33 @@ typedef struct {
     LynraParameter items[LYNRA_MAX_PARAMETERS];
 } LynraParameters;
 typedef struct LynraPlcEngine LynraPlcEngine;
+/* Synchronous callback: copy event immediately; never block or reenter engine.
+   Register/unregister under the same lock used for scan. Indices are zero-based. */
+typedef enum {
+    LYNRA_EVENT_WAIT_START = 1,
+    LYNRA_EVENT_WAIT_DONE,
+    LYNRA_EVENT_COUNTER_CHANGED,
+    LYNRA_EVENT_TIMER_START,
+    LYNRA_EVENT_TIMER_RETRIGGER,
+    LYNRA_EVENT_TIMER_DONE,
+    LYNRA_EVENT_TIMER_CANCEL,
+    LYNRA_EVENT_TIMER_RESET,
+    LYNRA_EVENT_TIMER_PHASE,
+    LYNRA_EVENT_TIMER_PAUSE,
+    LYNRA_EVENT_TIMER_RESUME,
+    LYNRA_EVENT_TIMER_PERMANENT,
+    LYNRA_EVENT_THRESHOLD_CHANGED,
+    LYNRA_EVENT_THRESHOLD_INVALID,
+    LYNRA_EVENT_WAIT_CANCEL
+} LynraEventType;
+typedef struct {
+    uint64_t time_ms;
+    int64_t value;
+    uint8_t rule_index, action_index;
+    LynraEventType type;
+} LynraEvent;
+typedef void (*LynraEventCallback)(void *context, const LynraEvent *event);
+void lynra_plc_set_event_callback(LynraPlcEngine *engine, LynraEventCallback callback, void *context);
 LynraPlcEngine *lynra_plc_create(void);
 void lynra_plc_destroy(LynraPlcEngine *engine);
 void lynra_plc_reset(LynraPlcEngine *engine);

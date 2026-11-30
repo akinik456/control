@@ -493,6 +493,25 @@ if (type == 0x6A)
     return;
 }
 
+        // Persistent RS232 event streaming configuration.
+        if (type == 0x6C) {
+            if (value.size() == 27 && !DeviceApi::programActive()) {
+                const uint8_t enabled = DeviceApi::readRs232Events() ? 1 : 0;
+                sendReadFrame(0x6D, seq, &enabled, 1);
+            }
+            unlockAccess();
+            return;
+        }
+        if (type == 0x6E) {
+            uint8_t result = 0;
+            if (value.size() == 28 && data[23] <= 1 && !DeviceApi::programActive()) {
+                result = DeviceApi::setRs232Events(BLE_CHANNEL, data[23] != 0) ? 1 : 0;
+            }
+            sendReadFrame(0x6F, seq, &result, 1);
+            unlockAccess();
+            return;
+        }
+
         if (type == 0x44)
         {
             if (!DeviceApi::programActive() && value.size() == 29)

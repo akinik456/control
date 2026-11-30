@@ -2,6 +2,9 @@
 #include <stdint.h>
 
 namespace DeviceConfig {
+bool init();
+bool rs232EventsEnabled();
+bool saveRs232Events(bool enabled);
 constexpr char kModel[] = "LC-44";
 constexpr char kFirmwareVersion[] = "0.1.0";
 constexpr char kHardwareVersion[] = "PROTO";

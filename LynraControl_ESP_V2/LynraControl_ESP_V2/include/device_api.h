@@ -16,6 +16,8 @@ struct DeviceInfo {
 bool readInfo(DeviceInfo &info);
 bool readPairingCode(char *dest, size_t capacity);
 bool readWifiLicense();
+bool readRs232Events();
+bool setRs232Events(DeviceAccess::Channel channel, bool enabled);
 uint8_t readWifiState();
 bool activateWifiLicense(
     DeviceAccess::Channel channel,

@@ -27,6 +27,8 @@ class _DeviceSettingsPageState
   String? _pairingCode;
   String? _error;
 
+  bool? _rs232Events;
+  bool _savingRs232 = false;
   bool _loading = false;
 	bool? _wifiLicensed;
 bool _activating = false;
@@ -71,6 +73,7 @@ bool _readingWifiState = false;
 
     setState(() {
       if (!_ble.isConnected) {
+        _rs232Events = null;
         _deviceId = null;
         _pairingCode = null;
 				_wifiLicensed = null;
@@ -91,12 +94,13 @@ _hidePassword = true;
     if (!mounted) return;
     if (!_ble.isConnected ||
         _ble.commandBusy ||
-        _loading) return;
+        _loading || _savingRs232) return;
 
     final device = _ble.connectedDevice;
 
     setState(() {
       _loading = true;
+      _rs232Events = null;
       _error = null;
     });
 
@@ -122,6 +126,15 @@ if (!mounted ||
   _pairingCode = pairingCode;
   _wifiLicensed = wifiLicensed;
 });
+      // Older firmware may not support this setting; retain other device info.
+      try {
+        final enabled = await _ble.readRs232Events();
+        if (mounted && _ble.isConnected && _ble.connectedDevice == device) {
+          setState(() => _rs232Events = enabled);
+        }
+      } catch (_) {
+        // Unknown state stays disabled until a successful refresh.
+      }
 
     } catch (e) {
       if (mounted && _ble.isConnected) {
@@ -148,6 +161,7 @@ if (!mounted ||
       _loading ||
       _activating ||
       _savingWifi ||
+      _savingRs232 ||
       _readingWifiState) return;
 
   final device = _ble.connectedDevice;
@@ -172,6 +186,54 @@ if (!mounted ||
     _readingWifiState = false;
   }
 }
+  Future<void> _setRs232Events(bool enabled) async {
+    if (_savingRs232 || _loading || _savingWifi || _activating ||
+        !_ble.isConnected || _rs232Events == null) return;
+    final device = _ble.connectedDevice;
+    bool valid() => mounted && _ble.isConnected && _ble.connectedDevice == device;
+    setState(() => _savingRs232 = true);
+    try {
+      while (valid() && _readingWifiState) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      if (!valid()) return;
+      if (!await _ble.setRs232Events(enabled)) {
+        throw StateError('RS232 setting rejected');
+      }
+      if (valid()) setState(() => _rs232Events = enabled);
+    } catch (_) {
+      if (valid()) {
+        setState(() => _rs232Events = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(
+          'Ayar doğrulanamadı. Yenile ile tekrar okuyun.',
+          'Setting could not be confirmed. Refresh to read it again.',
+        ))));
+      }
+    } finally {
+      if (mounted) setState(() => _savingRs232 = false);
+    }
+  }
+
+  Widget _rs232EventsCard() {
+    final canChange = _ble.isConnected && _rs232Events != null &&
+        (!_ble.commandBusy || _readingWifiState) && !_loading &&
+        !_savingRs232 && !_savingWifi && !_activating;
+    return Card(
+      child: SwitchListTile(
+        secondary: const Icon(Icons.cable),
+        title: Text(tr('RS232 Olay Yayını', 'RS232 Event Streaming')),
+        subtitle: Text(_savingRs232
+            ? tr('Kaydediliyor...', 'Saving...')
+            : _rs232Events == null
+                ? tr('Durum okunamadı', 'State unavailable')
+                : tr('Değişiklikler otomatik kaydedilir.',
+                    'Changes are saved automatically.')),
+        value: _rs232Events ?? false,
+        onChanged: canChange ? _setRs232Events : null,
+      ),
+    );
+  }
+
 	Future<void> _saveWifiConfig() async {
   if (_readingWifiState) {
     while (mounted && _readingWifiState) {
@@ -183,6 +245,7 @@ if (!mounted ||
       _ble.commandBusy ||
       _loading ||
       _savingWifi ||
+      _savingRs232 ||
       _activating ||
       _wifiLicensed != true) return;
 
@@ -260,6 +323,7 @@ if (!mounted ||
   if (!_ble.isConnected ||
       _ble.commandBusy ||
       _activating ||
+      _savingRs232 ||
       _loading ||
       _wifiLicensed != false) return;
 
@@ -507,6 +571,7 @@ Color _wifiStateColor() {
       !_loading &&
       !_activating &&
       !_savingWifi &&
+      !_savingRs232 &&
       _wifiLicensed == true;
 
   return Card(
@@ -588,12 +653,15 @@ Color _wifiStateColor() {
 
               const SizedBox(height: 16),
 
-              FilledButton(
-                onPressed: canSave ? _saveWifiConfig : null,
-                child: Text(
-                  _savingWifi
-                      ? tr('Kaydediliyor...', 'Saving...')
-                      : tr('Kaydet ve Bağlan', 'Save and Connect'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: canSave ? _saveWifiConfig : null,
+                  child: Text(
+                    _savingWifi
+                        ? tr('Kaydediliyor...', 'Saving...')
+                        : tr('Wi-Fi Ayarlarını Kaydet', 'Save Wi-Fi Settings'),
+                  ),
                 ),
               ),
             ],
@@ -610,6 +678,7 @@ Widget _wifiLicenseCard() {
       !_ble.commandBusy &&
       !_loading &&
       !_activating &&
+      !_savingRs232 &&
       licensed == false;
 
   return Card(
@@ -726,6 +795,7 @@ _wifiStatusTimer?.cancel();
             icon: const Icon(Icons.refresh),
             onPressed: connected &&
                     !_loading &&
+                    !_savingRs232 &&
                     (!_ble.commandBusy || _readingWifiState)
                 ? _loadDeviceInfo
                 : null,
@@ -787,6 +857,8 @@ _wifiStatusTimer?.cancel();
               ),
 const SizedBox(height: 12),
 
+_rs232EventsCard(),
+const SizedBox(height: 12),
 _wifiLicenseCard(),
 if (_wifiLicensed == true) ...[
   const SizedBox(height: 12),

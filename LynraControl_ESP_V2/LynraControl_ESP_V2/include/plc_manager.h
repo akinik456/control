@@ -34,3 +34,36 @@ bool plcReadSnapshot(uint8_t &state,
                      bool &manual);
 										 
 bool plcReadProgramRevision(uint32_t &revision);
+
+// Internal function event stream; independent of the existing IO history.
+#include "plc_native/lynra_PLC_engine.h"
+struct PlcFunctionEvent {
+    LynraEvent event;
+    uint32_t programRevision;
+};
+struct PlcFunctionEventBatch {
+    uint64_t first;
+    uint64_t next;
+    bool lost;
+    uint8_t count;
+    PlcFunctionEvent records[10];
+};
+// cursor=0 starts at the oldest retained record. Use batch.next thereafter.
+bool plcReadFunctionEvents(uint64_t cursor, PlcFunctionEventBatch &batch);
+// Disabled by default. Enabling starts a fresh capture; cursors remain monotonic.
+bool plcSetFunctionEventCapture(bool enabled);
+
+// System events share the function capture enable/disable lifecycle.
+enum class PlcSystemEventType : uint8_t { Manual, State, ProgramRevision };
+struct PlcSystemEvent {
+    uint64_t ms;
+    uint32_t value;
+    PlcSystemEventType type;
+};
+struct PlcSystemEventBatch {
+    uint64_t first, next;
+    bool lost;
+    uint8_t count;
+    PlcSystemEvent records[10];
+};
+bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch);

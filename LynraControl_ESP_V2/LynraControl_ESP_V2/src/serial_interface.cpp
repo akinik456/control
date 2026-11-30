@@ -2,6 +2,8 @@
 #include <string.h>
 #include "serial_interface.h"
 #include "device_api.h"
+#include "plc_manager.h"
+#include <stdio.h>
 
 namespace {
 constexpr size_t kLineSize = 64;
@@ -179,8 +181,146 @@ void handleProgramData() {
                    static_cast<unsigned long>(offset), static_cast<unsigned>(count), hex);
 }
 
+// Applied stream state; only the serial loop owns cursors.
+bool eventStreaming = false;
+uint32_t ioCursor = 0;
+uint64_t functionCursor = 0;
+uint64_t systemCursor = 0;
+uint8_t streamTurn = 0;
+
+bool sendEventLine(const char *text, int n) {
+    if (n <= 0 || n >= 128 || Serial2.availableForWrite() < n) return false;
+    return Serial2.write(reinterpret_cast<const uint8_t *>(text), static_cast<size_t>(n)) == static_cast<size_t>(n);
+}
+
+bool serviceIoEvent() {
+    DeviceApi::IoEventBatch batch{};
+    if (!DeviceApi::readEvents(ioCursor, batch)) return false;
+    char text[128];
+    if (batch.lost) {
+        int n = snprintf(text, sizeof(text), "EVT LOST IO NEXT=%lu\r\n", (unsigned long)batch.first);
+        if (!sendEventLine(text, n)) return false;
+        ioCursor = batch.first;
+        return true;
+    }
+    if (!batch.count) return false;
+    const auto &e = batch.records[0];
+    int n = snprintf(text, sizeof(text), "EVT IO SEQ=%lu MS=%llu IN=%08lX OUT=%08lX\r\n",
+        (unsigned long)batch.first, (unsigned long long)e.ms,
+        (unsigned long)e.inputs, (unsigned long)e.outputs);
+    if (!sendEventLine(text, n)) return false;
+    ioCursor = batch.first + 1;
+    return true;
+}
+
+const char *eventName(LynraEventType type) {
+    switch (type) {
+    case LYNRA_EVENT_WAIT_START: return "WAIT_START";
+    case LYNRA_EVENT_WAIT_DONE: return "WAIT_DONE";
+    case LYNRA_EVENT_WAIT_CANCEL: return "WAIT_CANCEL";
+    case LYNRA_EVENT_COUNTER_CHANGED: return "COUNTER_CHANGED";
+    case LYNRA_EVENT_TIMER_START: return "TIMER_START";
+    case LYNRA_EVENT_TIMER_RETRIGGER: return "TIMER_RETRIGGER";
+    case LYNRA_EVENT_TIMER_DONE: return "TIMER_DONE";
+    case LYNRA_EVENT_TIMER_CANCEL: return "TIMER_CANCEL";
+    case LYNRA_EVENT_TIMER_RESET: return "TIMER_RESET";
+    case LYNRA_EVENT_TIMER_PHASE: return "TIMER_PHASE";
+    case LYNRA_EVENT_TIMER_PAUSE: return "TIMER_PAUSE";
+    case LYNRA_EVENT_TIMER_RESUME: return "TIMER_RESUME";
+    case LYNRA_EVENT_TIMER_PERMANENT: return "TIMER_PERMANENT";
+    case LYNRA_EVENT_THRESHOLD_CHANGED: return "THRESHOLD_CHANGED";
+    case LYNRA_EVENT_THRESHOLD_INVALID: return "THRESHOLD_INVALID";
+    default: return "UNKNOWN";
+    }
+}
+
+bool serviceFunctionEvent() {
+    PlcFunctionEventBatch batch{};
+    if (!plcReadFunctionEvents(functionCursor, batch)) return false;
+    char text[128];
+    if (batch.lost) {
+        int n = snprintf(text, sizeof(text), "EVT LOST FN NEXT=%llu\r\n", (unsigned long long)batch.first);
+        if (!sendEventLine(text, n)) return false;
+        functionCursor = batch.first;
+        return true;
+    }
+    if (!batch.count) { functionCursor = batch.next; return false; }
+    const auto &r = batch.records[0];
+    const auto &e = r.event;
+    int n = snprintf(text, sizeof(text), "EVT FN S=%llu T=%llu P=%lu R=%u A=%u %s V=%lld\r\n",
+        (unsigned long long)batch.first, (unsigned long long)e.time_ms,
+        (unsigned long)r.programRevision, unsigned(e.rule_index)+1, unsigned(e.action_index)+1,
+        eventName(e.type), (long long)e.value);
+    if (!sendEventLine(text, n)) return false;
+    functionCursor = batch.first + 1;
+    return true;
+}
+
+bool serviceSystemEvent() {
+    PlcSystemEventBatch batch{};
+    if (!plcReadSystemEvents(systemCursor, batch)) return false;
+    char text[128];
+    if (batch.lost) {
+        int n = snprintf(text, sizeof(text), "EVT LOST SYS NEXT=%llu\r\n", (unsigned long long)batch.first);
+        if (!sendEventLine(text, n)) return false;
+        systemCursor = batch.first;
+        return true;
+    }
+    if (!batch.count) { systemCursor = batch.next; return false; }
+    const auto &e = batch.records[0];
+    int n;
+    if (e.type == PlcSystemEventType::State) {
+        const char *state = e.value == 0 ? "STOP" : e.value == 1 ? "PROGRAMMING" : e.value == 2 ? "RUN" : "UNKNOWN";
+        n = snprintf(text, sizeof(text), "EVT SYS SEQ=%llu MS=%llu STATE=%s\r\n",
+            (unsigned long long)batch.first, (unsigned long long)e.ms, state);
+    } else {
+        const char *key = e.type == PlcSystemEventType::Manual ? "MANUAL" : "PROGRAM_REV";
+        n = snprintf(text, sizeof(text), "EVT SYS SEQ=%llu MS=%llu %s=%lu\r\n",
+            (unsigned long long)batch.first, (unsigned long long)e.ms, key, (unsigned long)e.value);
+    }
+    if (!sendEventLine(text, n)) return false;
+    systemCursor = batch.first + 1;
+    return true;
+}
+
+void serviceEventStream() {
+    if (!eventStreaming || length || invalid || Serial2.available() > 0) return;
+    for (uint8_t i = 0; i < 3; ++i) {
+        const uint8_t turn = (streamTurn + i) % 3;
+        const bool sent = turn == 0 ? serviceIoEvent() : turn == 1 ? serviceFunctionEvent() : serviceSystemEvent();
+        if (sent) { streamTurn = (turn + 1) % 3; return; }
+    }
+}
+
+void syncEventStream() {
+    const bool enabled = DeviceApi::readRs232Events();
+    if (enabled != eventStreaming) {
+            if (!plcSetFunctionEventCapture(enabled)) return;
+            eventStreaming = enabled;
+            ioCursor = 0;
+            functionCursor = 0;
+            systemCursor = 0;
+            streamTurn = 0;
+            if (enabled) {
+                PlcFunctionEventBatch batch{};
+                if (plcReadFunctionEvents(0, batch)) functionCursor = batch.first;
+                PlcSystemEventBatch sys{};
+                if (plcReadSystemEvents(0, sys)) systemCursor = sys.first;
+            }
+        }
+}
+
 void handleCommand() {
-    if (strcmp(line, "GET INFO") == 0) {
+    if (strcmp(line, "GET STREAM") == 0) {
+        Serial2.println(DeviceApi::readRs232Events() ? "OK STREAM=ON" : "OK STREAM=OFF");
+    } else if (strcmp(line, "STREAM ON") == 0 || strcmp(line, "STREAM OFF") == 0) {
+        const bool enabled = strcmp(line, "STREAM ON") == 0;
+        if (!DeviceApi::setRs232Events(DeviceAccess::Channel::Serial, enabled)) {
+            Serial2.println("ERR STREAM_UNAVAILABLE"); return;
+        }
+        syncEventStream();
+        Serial2.println(enabled ? "OK STREAM=ON" : "OK STREAM=OFF");
+    } else if (strcmp(line, "GET INFO") == 0) {
         DeviceApi::DeviceInfo info{};
         if (!DeviceApi::readInfo(info)) {
             Serial2.println("ERR INFO_UNAVAILABLE");
@@ -260,9 +400,11 @@ void handleCommand() {
 
 void serialInterfaceInit() {
     Serial2.begin(115200, SERIAL_8N1, 17, 18);
+    syncEventStream();
 }
 
 void serialInterfaceLoop() {
+    syncEventStream();
     if (allPending) { serviceAll(); return; }
     for (size_t i = 0; i < kRxBudget && Serial2.available() > 0; ++i) {
         const int c = Serial2.read();
@@ -281,4 +423,5 @@ void serialInterfaceLoop() {
             else line[length++] = static_cast<char>(c);
         }
     }
+    if (!allPending) serviceEventStream();
 }
