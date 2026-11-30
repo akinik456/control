@@ -832,17 +832,17 @@ Future<int> readWifiState() async {
     }
   }
 
-  Future<void> sendProgram(ControlProgram? program) async {
+  Future<bool> sendProgram(ControlProgram? program) async {
     final rx = connectedRx;
     if (!isConnected || rx == null || program == null ||
-        commandBusy || pendingAck != null) return;
+        commandBusy || pendingAck != null) return false;
     _update(() => commandBusy = true);
     try {
       final programBytes = utf8.encode(jsonEncode(program.toJson()));
       debugPrint('REAL PROGRAM SIZE: ${programBytes.length} bytes');
       if (programBytes.isEmpty || programBytes.length > 32768) {
         debugPrint('PROGRAM SIZE INVALID');
-        return;
+        return false;
       }
       final programCRC = calculateCRC32(programBytes);
       final beginPayload = <int>[
@@ -850,14 +850,14 @@ Future<int> readWifiState() async {
         for (int i = 0; i < 4; i++) (programCRC >> (8 * i)) & 0xFF,
       ];
       var seq = nextSeq++;
-      if (!await sendWithAck(rx, buildFrame(0x10, seq, beginPayload), seq)) return;
+      if (!await sendWithAck(rx, buildFrame(0x10, seq, beginPayload), seq)) return false;
       for (int offset = 0; offset < programBytes.length; offset += 200) {
         final end = offset + 200 < programBytes.length
             ? offset + 200
             : programBytes.length;
         seq = nextSeq++;
         final chunk = programBytes.sublist(offset, end);
-        if (!await sendWithAck(rx, buildFrame(0x11, seq, chunk), seq)) return;
+        if (!await sendWithAck(rx, buildFrame(0x11, seq, chunk), seq)) return false;
       }
       seq = nextSeq++;
       final endSeq = seq;
@@ -868,12 +868,13 @@ Future<int> readWifiState() async {
         final ok = await sendWithAck(rx, buildFrame(0x12, endSeq, []), endSeq);
         if (!ok) {
           debugPrint('PROGRAM END: ACK NOT RECEIVED - RESULT UNKNOWN');
-          return;
+          return false;
         }
         // ACK confirms frame reception, not successful program activation.
         final result = await statusResult.future.timeout(const Duration(seconds: 3));
         if (result == 2) {
           debugPrint('PROGRAM LOAD SUCCESS: PLC RUN');
+          return true;
         } else {
           debugPrint('PROGRAM LOAD FAILED: PLC STATUS=$result');
         }
@@ -888,6 +889,7 @@ Future<int> readWifiState() async {
     } finally {
       if (!_disposed) _update(() => commandBusy = false);
     }
+    return false;
   }
 
   @override

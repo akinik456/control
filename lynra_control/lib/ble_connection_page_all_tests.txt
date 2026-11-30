@@ -461,7 +461,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                   onPressed: canCommand && widget.program != null
                       ? sendProgram
                       : null,
-                  child: const Text('Send Program'),
+                  child: const Text('Cihaza Program Gönder'),
                 ),
                 const SizedBox(height: 8),
                 Row(

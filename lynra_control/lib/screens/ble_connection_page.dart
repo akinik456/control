@@ -216,9 +216,17 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: canCommand && widget.program != null
-                      ? () => _ble.sendProgram(widget.program)
+                      ? () async {
+                          final ok = await _ble.sendProgram(widget.program);
+                          if (!mounted) return;
+                          _message(ok
+                              ? tr('Program başarıyla cihaza gönderildi.',
+                                  'Program successfully sent to the device.')
+                              : tr('Program gönderimi doğrulanamadı.',
+                                  'Program transfer could not be confirmed.'));
+                        }
                       : null,
-                  child: const Text('Send Program'),
+                  child: const Text('Cihaza Program Gönder'),
                 ),
                 const SizedBox(height: 8),
                 Row(

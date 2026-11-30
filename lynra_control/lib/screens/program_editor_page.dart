@@ -3574,7 +3574,7 @@ _storageActionButton(
             setState(() => _programActionsOpen = false);
             _createShareLink();
           })),
-          Expanded(child: _storageActionButton('Cihaza Gönder', Icons.upload_outlined, () {
+          Expanded(child: _storageActionButton('Cihaza Program Gönder', Icons.upload_outlined, () {
             setState(() => _programActionsOpen = false);
             _program.name = _name.text.trim();
             Navigator.of(context).push(MaterialPageRoute<void>(
