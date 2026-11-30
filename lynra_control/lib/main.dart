@@ -114,7 +114,7 @@ class HomePage extends StatelessWidget {
               final user = snapshot.data;
               final accountName = user?.displayName?.trim().isNotEmpty == true
                   ? user!.displayName!
-                  : user?.email ?? (isTurkish ? 'Misafir' : 'Guest');
+                  : user?.email ?? (isTurkish ? 'Yerel Kullanım' : 'Local Mode');
               return Text(
                 accountName,
                 textAlign: TextAlign.center,
@@ -130,12 +130,17 @@ class HomePage extends StatelessWidget {
           ),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 440,
+                minHeight: constraints.maxHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -319,12 +324,12 @@ OutlinedButton.icon(
 										}
 
 										return Padding(
-											padding: const EdgeInsets.only(top: 24),
+											padding: const EdgeInsets.only(top: 12),
 											child: Text(
 												isTurkish
-														? 'Hesabınız olmasa da program oluşturabilir ve test edebilirsiniz.\n\n'
+														? 'Hesap oluşturmadan da cihazınızı kullanabilir, program oluşturabilir ve test edebilirsiniz.\n\n'
 															'Programlarınızı bulutta saklamak ve cihazlarınızı uzaktan izlemek için hesap oluşturun.'
-														: 'You can create and test programs without an account.\n\n'
+														: 'You can use your device, create and test programs without an account.\n\n'
 															'Create an account to store your programs in the cloud and monitor your devices remotely.',
 												textAlign: TextAlign.center,
 												style: TextStyle(
@@ -335,7 +340,9 @@ OutlinedButton.icon(
 										);
 									},
 								),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

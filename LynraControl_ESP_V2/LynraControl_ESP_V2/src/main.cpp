@@ -17,6 +17,8 @@
 // 907069F8C1C4
 //n0EwCOBq3qxRUke0hq8fiZ4vYc-E4-aGofN7Zl4p-V4eLHCD50c_nY-aSJ5DUBIKGRd30Top5s2FQ7JuHVy5Mw
 
+bool plcRunAtBoot(); // Boot-only entry point in plc_manager.cpp
+
 // Temporary heap buffer: avoid both static DRAM overflow and task stack overflow.
 namespace
 {
@@ -91,7 +93,7 @@ else
 {
     Serial.println("PROGRAM ID: FAILED");
 }
-    if (plcRun())
+    if (plcRunAtBoot())
     {
       Serial.println("PLC RESTORE: PROGRAM LOADED - STATE RUN");
     }

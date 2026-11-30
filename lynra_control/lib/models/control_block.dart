@@ -41,6 +41,8 @@ enum ConditionLostBehavior { continueRunning, cancel }
 enum ConditionTrigger { highLevel, lowLevel, risingEdge, fallingEdge }
 
 class InputCondition {
+  static const int startupInputIndex = 33;
+  bool get isStartup => inputIndex == startupInputIndex;
   int inputIndex;
   bool expectedState;
   ConditionTrigger trigger;

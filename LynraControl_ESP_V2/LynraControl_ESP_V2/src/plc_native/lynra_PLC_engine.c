@@ -32,6 +32,7 @@ bool threshold_prev_input;
 } TimerState;
 struct LynraPlcEngine {
  bool in_use, has_last_scan;
+ bool startup_issued, startup_pending;
  uint64_t last_scan;
  uint32_t outputs, previous_inputs, random_state;
  size_t count;
@@ -71,6 +72,7 @@ void lynra_plc_destroy(LynraPlcEngine *e) { if (e == &instance) memset(e, 0, siz
 #endif
 void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
+ e->startup_pending = false;
  memset(e->timers, 0, sizeof(e->timers));
  for (size_t i = 0; i < e->count; ++i) {
     for (unsigned j = 0; j < e->rules[i].action_count; ++j) {
@@ -93,6 +95,12 @@ void lynra_plc_reset(LynraPlcEngine *e) {
  e->output_control_mask = 0;
  e->output_control_values = 0;
  e->outputs = 0; e->previous_inputs = 0; e->random_state = 0x9E3779B9u; e->last_scan = 0; e->has_last_scan = false;
+}
+bool lynra_plc_signal_startup(LynraPlcEngine *e) {
+ if (!e || !e->in_use || !e->count || e->startup_issued) return false;
+ e->startup_issued = true;
+ e->startup_pending = true;
+ return true;
 }
 /* WAIT may appear anywhere in a modern output sequence. */
 static bool output_sequence(const LynraRule *r) {
@@ -139,6 +147,16 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
    if (depth != 1) return false;
   }
   for (unsigned c = 0; c < r->condition_count; ++c) {
+   if (r->conditions[c].input_index == LYNRA_PLC_STARTUP_INPUT) {
+    /* Startup is a standalone event, not a level or a logical expression. */
+    if (r->condition_count != 1 || r->conditions[c].trigger != LYNRA_TRIGGER_RISING ||
+        r->logic_operator != LYNRA_LOGIC_AND || r->expression_count > 1) return false;
+    for (unsigned a = 0; a < r->action_count; ++a) {
+     LynraActionType t = r->actions[a].type;
+     if (t != LYNRA_CMD_WAIT && (t < LYNRA_OUTPUT_ON || t > LYNRA_OUTPUT_TOGGLE)) return false;
+    }
+    continue;
+   }
    if (r->conditions[c].input_index < 1 || r->conditions[c].input_index > LYNRA_PLC_MAX_INPUTS ||
        r->conditions[c].trigger > LYNRA_TRIGGER_FALLING) return false;
   }
@@ -234,7 +252,8 @@ static uint32_t random_delay(LynraPlcEngine *e, uint32_t upper_ms) {
  e->random_state = x;
  return (uint32_t)((uint64_t)x % ((uint64_t)upper_ms + 1u));
 }
-static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous) {
+static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous, bool startup) {
+ if (r->conditions[0].input_index == LYNRA_PLC_STARTUP_INPUT) return startup;
  if (r->expression_count) {
   bool stack[LYNRA_PLC_MAX_EXPR_TOKENS];
   unsigned depth = 0;
@@ -286,10 +305,12 @@ static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous) {
 }
 bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
  if (!e || !e->in_use || (e->has_last_scan && now_ms < e->last_scan)) return false;
+ const bool startup = e->startup_pending;
+ e->startup_pending = false;
  uint32_t result = e->output_control_values & e->output_control_mask;
  for (size_t i = 0; i < e->count; ++i) {
   const LynraRule *r = &e->rules[i];
-  bool active = matches(r, inputs, e->previous_inputs);
+  bool active = matches(r, inputs, e->previous_inputs, startup);
   /* A trigger is a rule-level event, shared by all actions. */
   bool trigger_event = active && !e->rule_prev_active[i];
   e->rule_prev_active[i] = active;

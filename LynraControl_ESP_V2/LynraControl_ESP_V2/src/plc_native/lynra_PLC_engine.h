@@ -7,6 +7,7 @@
 extern "C" {
 #endif
 #define LYNRA_PLC_MAX_INPUTS 32
+#define LYNRA_PLC_STARTUP_INPUT 33 /* One-shot boot event, not a physical input */
 #define LYNRA_PLC_MAX_OUTPUTS 32
 #define LYNRA_PLC_MAX_RULES 64
 #define LYNRA_PLC_MAX_CONDITIONS 8
@@ -144,6 +145,8 @@ typedef struct LynraPlcEngine LynraPlcEngine;
 LynraPlcEngine *lynra_plc_create(void);
 void lynra_plc_destroy(LynraPlcEngine *engine);
 void lynra_plc_reset(LynraPlcEngine *engine);
+/* Call once after successful boot program load and RUN. */
+bool lynra_plc_signal_startup(LynraPlcEngine *engine);
 bool lynra_plc_load_rules(LynraPlcEngine *engine, const LynraRule *rules, size_t count);
 bool lynra_plc_scan(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs);
 size_t lynra_plc_get_rule_count(const LynraPlcEngine *engine);

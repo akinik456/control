@@ -375,13 +375,13 @@ void initState() {
           )),
           const SizedBox(width: 8),
           Expanded(child: FilledButton(
-            onPressed: canCommand ? () => _ble.sendPlcCommand(0x20) : null,
+            onPressed: canCommand && _ble.plcStatus == 'STOP' ? () => _ble.sendPlcCommand(0x20) : null,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),
             child: const Text('RUN'),
           )),
           const SizedBox(width: 8),
           Expanded(child: OutlinedButton(
-            onPressed: canCommand ? () => _ble.sendPlcCommand(0x21) : null,
+            onPressed: canCommand && _ble.plcStatus == 'RUN' ? () => _ble.sendPlcCommand(0x21) : null,
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),
             child: const Text('STOP'),
           )),

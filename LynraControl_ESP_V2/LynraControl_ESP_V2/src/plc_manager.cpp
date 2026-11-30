@@ -115,7 +115,7 @@ bool plcInit()
     Serial.println("PLC ENGINE AND GPIO READY");
     return true;
 }
-bool plcRun()
+static bool plcRunInternal(bool startup)
 {
     if (plcMutex == nullptr)
         return false;
@@ -134,6 +134,7 @@ bool plcRun()
     {
         lynra_plc_reset(nativeEngine);
         plcState = PlcState::Run;
+        if (startup) lynra_plc_signal_startup(nativeEngine);
 
         Serial.println("PLC STATE: RUN");
         success = true;
@@ -147,6 +148,9 @@ bool plcRun()
 
     return success;
 }
+bool plcRun() { return plcRunInternal(false); }
+bool plcRunAtBoot() { return plcRunInternal(true); }
+
 void plcStop()
 {
     if (plcMutex == nullptr)

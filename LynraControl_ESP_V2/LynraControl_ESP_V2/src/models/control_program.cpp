@@ -313,17 +313,46 @@ bool ControlProgram::validate(String &error) const
                 return false;
             }
 
-            for (const auto &condition : rule.conditions)
-            {
-                if (condition.inputIndex < 1 ||
-                    condition.inputIndex > 4)
-                {
-                    error = "Invalid input: " + rule.id;
-                    return false;
+            // Startup is a standalone rising-edge condition, never a physical input.
+            bool startup = false;
+            size_t conditionCount = 0;
+            auto validateConditions = [&](const std::vector<InputCondition>& conditions) {
+                for (const auto &c : conditions) {
+                    ++conditionCount;
+                    if (c.inputIndex == 33) {
+                        if (c.trigger != ConditionTrigger::RisingEdge) return false;
+                        startup = true;
+                    } else if (c.inputIndex < 1 || c.inputIndex > 4) return false;
+                }
+                return true;
+            };
+            if (!validateConditions(rule.conditions)) {
+                error = "Invalid input: " + rule.id; return false;
+            }
+            for (const auto &sub : rule.conditionGroups) {
+                if (sub.conditions.empty() || !validateConditions(sub.conditions)) {
+                    error = "Invalid subgroup input: " + rule.id; return false;
                 }
             }
-
-            for (const auto &sub : rule.conditionGroups) { if (sub.conditions.empty()) { error = "Empty subgroup"; return false; } for (const auto &c : sub.conditions) if (c.inputIndex < 1 || c.inputIndex > 4) { error = "Invalid subgroup input"; return false; } }
+            if (startup) {
+                if (conditionCount != 1 || rule.logicOperator != LogicOperator::And ||
+                    !rule.conditionOperators.empty() || !rule.groupOperators.empty() ||
+                    (!rule.conditionGroups.empty() &&
+                     (rule.conditionGroups.size() != 1 ||
+                      rule.conditionGroups[0].logicOperator != LogicOperator::And ||
+                      !rule.conditionGroups[0].conditionOperators.empty()))) {
+                    error = "Invalid startup condition: " + rule.id; return false;
+                }
+                for (const auto &a : rule.actions) {
+                    using A = ControlActionType;
+                    if (a.type != A::SetOutput && a.type != A::SetLatch &&
+                        a.type != A::ResetLatch && a.type != A::ToggleOutput &&
+                        a.type != A::Delay) {
+                        error = "Startup cannot use predefined functions: " + rule.id;
+                        return false;
+                    }
+                }
+            }
             for (const auto &action : rule.actions)
             {
                 if (action.type != ControlActionType::Delay &&

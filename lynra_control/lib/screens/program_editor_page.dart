@@ -104,7 +104,26 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     }
   }
 
+  bool _hasStartup(ControlConditionGroup rule) =>
+      rule.conditions.any((c) => c.isStartup) ||
+      rule.conditionGroups.any((g) => g.conditions.any((c) => c.isStartup));
+
+  bool _canSelectStartup(ControlConditionGroup rule) =>
+      (rule.conditionGroups.isEmpty
+          ? rule.conditions.length == 1
+          : rule.conditionGroups.length == 1 &&
+              rule.conditionGroups.single.conditions.length == 1) &&
+      rule.actions.every((a) => const {
+        ControlActionType.setOutput, ControlActionType.setLatch,
+        ControlActionType.resetLatch, ControlActionType.toggleOutput,
+        ControlActionType.delay,
+      }.contains(a.type));
+
+  void _startupWarning() => ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('BAŞLANGIÇ ile hazır fonksiyon kullanılamaz.')));
+
   String _conditionText(InputCondition c) {
+  if (c.isStartup) return 'BAŞLANGIÇ';
   final text = switch (c.trigger) {
     ConditionTrigger.highLevel => 'I${c.inputIndex}=ON',
     ConditionTrigger.lowLevel => 'I${c.inputIndex}=OFF',
@@ -363,6 +382,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   Future<void> _selectTimerWithHelp(ControlConditionGroup rule, String name,
       {ControlAction? replace}) async {
+    if (_hasStartup(rule)) { _startupWarning(); return; }
     final type = _timerType(name);
     if (_showFunctionHelp) {
       final accepted = await Navigator.of(context).push<bool>(
@@ -680,12 +700,15 @@ Future<void> _chooseFunction(
   String? quickSelection,
 }) async {
   final category = quickCategory ?? await _choose<String>('Fonksiyon grubu', [
-    ('timers', 'ZAMAN FONKSİYONLARI'),
-    ('counters', 'SAYAÇLAR'),
+    if (!_hasStartup(rule)) ...[
+      ('timers', 'ZAMAN FONKSİYONLARI'),
+      ('counters', 'SAYAÇLAR'),
+    ],
     ('outputs', 'ÇIKIŞ KONTROLÜ'),
   ]);
 
   if (category == null || !mounted) return;
+  if (_hasStartup(rule) && category != 'outputs') { _startupWarning(); return; }
 
   if (category == 'timers') {
     await _chooseTimer(rule, replace: replace);
@@ -916,10 +939,33 @@ if (selected == 'threshold') {
     runSpacing: 3,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      _token('I${condition.inputIndex}', () async {
-        final v = await _choose<int>('Giriş seç', [for (var i = 1; i <= 4; i++) (i, 'I$i')]);
-        if (v != null) setState(() => condition.inputIndex = v);
+      _token(condition.isStartup ? 'BAŞLANGIÇ' : 'I${condition.inputIndex}', () async {
+        final v = await _choose<int>('Giriş seç', [
+          for (var i = 1; i <= 4; i++) (i, 'I$i'),
+          if (_canSelectStartup(rule)) (InputCondition.startupInputIndex, 'BAŞLANGIÇ'),
+        ]);
+        if (v == null || !mounted) return;
+        setState(() {
+          final wasStartup = condition.isStartup;
+          condition.inputIndex = v;
+          if (condition.isStartup) {
+            rule.runPolicy = RuleRunPolicy.once;
+            condition.trigger = ConditionTrigger.risingEdge;
+            condition.expectedState = true;
+            condition.negated = false;
+            rule.logicOperator = LogicOperator.and;
+            rule.conditionOperators.clear();
+            rule.groupOperators.clear();
+            // Store startup as a single ungrouped condition.
+            rule.conditionGroups.clear();
+            rule.conditions..clear()..add(condition);
+          } else if (wasStartup) {
+            condition.trigger = ConditionTrigger.highLevel;
+            condition.expectedState = true;
+          }
+        });
       }, color: Colors.blue),
+      if (!condition.isStartup)
       _token(_triggerName(condition.trigger), () async {
         final edgeOnly = rule.actions.any((a) =>
     a.type == ControlActionType.edgeWipingRelay ||
@@ -1579,6 +1625,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
     ),
   ],
 
+  if (!_hasStartup(rule))
   TextButton.icon(
     onPressed: () {
   setState(() {
@@ -1602,6 +1649,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
           ]),
         ),
       ],
+      if (!_hasStartup(rule))
       TextButton.icon(
   onPressed: () {
     setState(() {
@@ -1958,23 +2006,26 @@ if (!_collapsedConditions.contains(rule.id)) ...[
 										)
 										                  ]),
                 ),
-              ),              
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _token('Koşul ekle', () {
-                    setState(() {
+              ),
+            ],
+            if (!_hasStartup(rule)) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _token('Koşul ekle', () {
+                  setState(() {
+                    if (rule.conditions.isNotEmpty) {
                       rule.conditionOperators.add(rule.logicOperator);
-                      rule.conditions.add(InputCondition(inputIndex: 1));
-                    });
-                  }),
-                ),
-							
-							
-            if (rule.conditions.isEmpty)
-              _token('Koşul ekle', () => setState(() =>
-                rule.conditions.add(InputCondition(inputIndex: 1)))),
+                    }
+                    rule.conditions.add(InputCondition(inputIndex: 1));
+                    _collapsedConditions.remove(rule.id);
+                  });
+                }),
+              ),
               TextButton.icon(
-                onPressed: () => _enableConditionGroups(rule),
+                onPressed: () {
+                  _enableConditionGroups(rule);
+                  setState(() => _collapsedConditions.remove(rule.id));
+                },
                 icon: const Icon(Icons.account_tree_outlined),
                 label: const Text('Koşulları gruplandır'),
               ),
@@ -1987,7 +2038,8 @@ if (!_collapsedConditions.contains(rule.id)) ...[
             Divider(height: 1, color: primary.withValues(alpha: 0.7)),
             const SizedBox(height: 6),
             _ruleSection('İSE', !rule.actions.any(_expandedActions.contains), [
-            if (rule.actions.any((a) => a.type == ControlActionType.delay))
+            if (!_hasStartup(rule) &&
+                rule.actions.any((a) => a.type == ControlActionType.delay))
               _token(rule.runPolicy == RuleRunPolicy.once ? '1 KEZ ÇALIŞ' : 'TEKRARLA', () async {
                 final policy = await _choose<RuleRunPolicy>('Çalışma şekli', [
                   (RuleRunPolicy.once, '1 KEZ ÇALIŞ'),
@@ -2140,6 +2192,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                           ? (v) => _setFunctionHelpPreference(v ?? true)
                           : null,
                     ),
+                    if (!_hasStartup(rule)) ...[
                     _quickFunctionHeading('ZAMAN FONKSİYONLARI'),
                     _quickFunctionGrid(2, [
                       for (final name in _timerFunctions)
@@ -2158,6 +2211,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                               quickCategory: 'counters', quickSelection: item.$1)),
                     ]),
                     const Divider(height: 10),
+                    ],
                     _quickFunctionHeading('ÇIKIŞ KONTROLÜ'),
                     _quickFunctionGrid(3, [
                       for (final item in <(String, String)>[
@@ -2201,7 +2255,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
   }
 
   String _summaryCondition(InputCondition c) =>
-      'I${c.inputIndex} ${_triggerName(c.trigger)}';
+      c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${_triggerName(c.trigger)}';
 
   String _summaryOperator(LogicOperator op) => switch (op) {
   LogicOperator.and => 'VE',

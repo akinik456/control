@@ -164,6 +164,14 @@ void destroyEngine(Pointer<Void> engine) {
   destroy(engine);
 }
 
+bool signalStartup(Pointer<Void> engine) {
+  final signal = _library.lookupFunction<
+      Bool Function(Pointer<Void>),
+      bool Function(Pointer<Void>)
+  >('lynra_plc_signal_startup');
+  return signal(engine);
+}
+
 bool scan(
   Pointer<Void> engine,
   int nowMs,

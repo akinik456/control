@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../core/theme/app_preferences.dart';
+import '../services/cloud_device_service.dart';
 
 import '../models/control_program.dart';
 import '../services/lynra_ble_service.dart';
@@ -23,6 +26,59 @@ const BleConnectionPage({
 
 class _BleConnectionPageState extends State<BleConnectionPage> {
   final LynraBleService _ble = LynraBleService();
+
+  bool _pairing = false;
+
+  String tr(String turkish, String english) =>
+      AppPreferences.instance.isTurkish ? turkish : english;
+
+  Future<void> _pairCurrentDevice() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (_pairing || !_ble.isConnected || _ble.commandBusy ||
+        _ble.connecting || _ble.pendingAck != null) return;
+    if (uid == null) {
+      _message(tr('Önce hesabınıza giriş yapın.', 'Please sign in to your account first.'));
+      return;
+    }
+    final device = _ble.connectedDevice;
+    bool valid() => mounted && _ble.isConnected &&
+        _ble.connectedDevice == device && FirebaseAuth.instance.currentUser?.uid == uid;
+    setState(() => _pairing = true);
+    try {
+      final licensed = await _ble.readWifiLicense();
+      if (!valid()) return;
+      if (!licensed) {
+        _message(tr('Wi-Fi lisansı aktif değil.', 'Wi-Fi license is inactive.'));
+        return;
+      }
+      final state = await _ble.readWifiState();
+      if (!valid()) return;
+      if (state != 5) {
+        _message(tr('Bulut bağlantısı aktif değil.', 'Cloud connection is not active.'));
+        return;
+      }
+      final deviceId = await _ble.readDeviceId();
+      if (!valid()) return;
+      final code = await _ble.readPairingCode();
+      if (!valid()) return;
+      final pairedId = await CloudDeviceService.instance.pairDevice(code);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      if (pairedId != deviceId) throw StateError('DEVICE_ID_MISMATCH');
+      _message(tr('Cihaz hesabınıza eklendi.', 'Device added to your account.'));
+    } catch (e) {
+      if (mounted && FirebaseAuth.instance.currentUser?.uid == uid) {
+        _message(tr('İşlem doğrulanamadı. Cihazlarım listesini kontrol edin.',
+            'Unable to confirm. Check your device list.'));
+      }
+    } finally {
+      if (mounted) setState(() => _pairing = false);
+    }
+  }
+
+  void _message(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   void initState() {
@@ -79,7 +135,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = _ble.connecting || _ble.commandBusy || _ble.pendingAck != null;
+    final busy = _pairing || _ble.connecting || _ble.commandBusy || _ble.pendingAck != null;
     final canCommand = _ble.isConnected && !busy;
     return Scaffold(
       appBar: AppBar(title: const Text('LynraControl BLE')),
@@ -145,6 +201,17 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
 									onPressed: canCommand ? _readPairingCode : null,
 									child: const Text('Pairing Code Oku'),
 								),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: canCommand ? _pairCurrentDevice : null,
+                  icon: _pairing
+                      ? const SizedBox(width: 18, height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.cloud_outlined),
+                  label: Text(_pairing
+                      ? tr('Ekleniyor...', 'Adding...')
+                      : tr('Hesabıma Ekle', 'Add to My Account')),
+                ),
 								if (!widget.connectionOnly) ...[
                 const SizedBox(height: 8),
                 FilledButton(

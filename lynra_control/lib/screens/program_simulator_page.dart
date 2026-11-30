@@ -40,6 +40,7 @@ void dispose() {
   _nowMs = 0;
   for (var i = 1; i <= 4; i++) _inputs[i] = false;
   _samples.clear();
+  _engine!.signalStartup();
   _scan();
 }
 

@@ -43,6 +43,11 @@ class LynraNativeEngine {
     }
   }
 
+  bool signalStartup() {
+    if (_disposed) throw StateError('PLC engine disposed');
+    return _plc.signalStartup(_engine);
+  }
+
   void scan({required int nowMs, required Map<int, bool> inputs}) {
     if (_disposed) throw StateError('PLC engine disposed');
 

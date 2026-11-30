@@ -21,7 +21,11 @@ class LynraPlcConverter {
   }
 
   static void writeCondition(InputCondition source, LynraCondition target) {
-    if (source.inputIndex < 1 || source.inputIndex > 32) {
+    if (source.isStartup) {
+      if (source.trigger != ConditionTrigger.risingEdge || source.negated) {
+        throw StateError('Startup requires a rising edge');
+      }
+    } else if (source.inputIndex < 1 || source.inputIndex > 32) {
       throw RangeError('Input index must be 1..32');
     }
     target.inputIndex = source.inputIndex;
@@ -230,6 +234,35 @@ target.thresholdOff =
 
   static void writeRule(ControlConditionGroup source, LynraRule target, int ruleId) {
 		
+    final allConditions = [
+      ...source.conditions,
+      for (final group in source.conditionGroups) ...group.conditions,
+    ];
+    if (allConditions.any((c) => c.isStartup)) {
+      if (allConditions.length != 1 ||
+          allConditions.single.trigger != ConditionTrigger.risingEdge ||
+          allConditions.single.negated ||
+          source.logicOperator != LogicOperator.and ||
+          source.conditionOperators.isNotEmpty ||
+          source.groupOperators.isNotEmpty ||
+          (source.conditionGroups.isNotEmpty &&
+              (source.conditionGroups.length != 1 ||
+               source.conditionGroups.single.logicOperator != LogicOperator.and ||
+               source.conditionGroups.single.negated ||
+               source.conditionGroups.single.conditionOperators.isNotEmpty))) {
+        throw StateError('Startup must be a standalone rising-edge condition');
+      }
+      if (source.actions.any((a) => !const {
+        ControlActionType.setOutput,
+        ControlActionType.setLatch,
+        ControlActionType.resetLatch,
+        ControlActionType.toggleOutput,
+        ControlActionType.delay,
+      }.contains(a.type))) {
+        throw StateError('Startup cannot use predefined functions');
+      }
+    }
+
     final conditionCount = source.conditionGroups.isNotEmpty
     ? source.conditionGroups.fold<int>(
         0,
