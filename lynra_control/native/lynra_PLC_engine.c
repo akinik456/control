@@ -1,7 +1,9 @@
 #include "lynra_PLC_engine.h"
 #include <string.h>
+#include <stdlib.h>
 
 typedef struct { 
+bool event_phase;
 bool started; 
 bool prev_match; 
 bool output_on; 
@@ -31,12 +33,14 @@ bool threshold_prev_input;
  bool physical_taken_over;
 } TimerState;
 struct LynraPlcEngine {
+ LynraEventCallback event_callback;
+ void *event_context;
  bool in_use, has_last_scan;
  bool startup_issued, startup_pending;
  uint64_t last_scan;
  uint32_t outputs, previous_inputs, random_state;
  size_t count;
- LynraRule rules[LYNRA_PLC_MAX_RULES];
+ LynraRule *rules;
  bool rule_prev_active[LYNRA_PLC_MAX_RULES];
   uint8_t cmd_pc[LYNRA_PLC_MAX_RULES];
   bool cmd_running[LYNRA_PLC_MAX_RULES];
@@ -47,33 +51,39 @@ struct LynraPlcEngine {
   uint32_t cmd_follow_mask[LYNRA_PLC_MAX_RULES];
  uint32_t output_control_mask;
  uint32_t output_control_values;
- TimerState timers[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_ACTIONS];
+ TimerState *timers[LYNRA_PLC_MAX_RULES];
+ TimerState *timer_storage;
+ size_t timer_count;
 };
-#if defined(ESP_PLATFORM) || defined(ARDUINO_ARCH_ESP32)
-#include "esp_heap_caps.h"
-static LynraPlcEngine *instance = NULL;
-LynraPlcEngine *lynra_plc_create(void) {
- if (instance) return NULL;
- instance = heap_caps_calloc(1, sizeof(*instance), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
- if (!instance) return NULL;
- instance->in_use = true;
- return instance;
-}
-void lynra_plc_destroy(LynraPlcEngine *e) {
- if (e && e == instance) { heap_caps_free(e); instance = NULL; }
-}
-#else
+/* One engine instance; program storage is allocated only on load. */
 static LynraPlcEngine instance;
 LynraPlcEngine *lynra_plc_create(void) {
  if (instance.in_use) return NULL;
- memset(&instance, 0, sizeof(instance)); instance.in_use = true; return &instance;
+ memset(&instance, 0, sizeof(instance));
+ instance.in_use = true;
+ return &instance;
 }
-void lynra_plc_destroy(LynraPlcEngine *e) { if (e == &instance) memset(e, 0, sizeof(*e)); }
-#endif
+void lynra_plc_destroy(LynraPlcEngine *e) {
+ if (e != &instance || !e->in_use) return;
+ free(e->rules);
+ free(e->timer_storage);
+ memset(e, 0, sizeof(*e));
+}
+void lynra_plc_set_event_callback(LynraPlcEngine *e, LynraEventCallback callback, void *context) {
+ if (!e || !e->in_use) return;
+ e->event_callback = callback;
+ e->event_context = context;
+}
+static void emit_event(LynraPlcEngine *e, uint64_t now, size_t r, unsigned a, LynraEventType type, int64_t value) {
+ if (!e->event_callback) return;
+ const LynraEvent event = {now, value, (uint8_t)r, (uint8_t)a, type};
+ e->event_callback(e->event_context, &event);
+}
 void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
  e->startup_pending = false;
- memset(e->timers, 0, sizeof(e->timers));
+ if (e->timer_count)
+  memset(e->timer_storage, 0, e->timer_count * sizeof(TimerState));
  for (size_t i = 0; i < e->count; ++i) {
     for (unsigned j = 0; j < e->rules[i].action_count; ++j) {
         const LynraAction *a = &e->rules[i].actions[j];
@@ -239,7 +249,25 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
        (r->actions[a].type == LYNRA_TIMER_ASYNC_PULSE &&
         (r->actions[a].th_ms == 0 || r->actions[a].tl_ms == 0))) return false;
  }
- if (count) memcpy(e->rules, rules, count * sizeof(*rules));
+ /* Allocate before replacing the old program: failure leaves it intact. */
+ size_t timer_count = 0;
+ for (size_t i = 0; i < count; ++i) timer_count += rules[i].action_count;
+ LynraRule *new_rules = count ? malloc(count * sizeof(*new_rules)) : NULL;
+ if (count && !new_rules) return false;
+ TimerState *new_timers = timer_count ? calloc(timer_count, sizeof(*new_timers)) : NULL;
+ if (timer_count && !new_timers) { free(new_rules); return false; }
+ if (count) memcpy(new_rules, rules, count * sizeof(*new_rules));
+ free(e->rules);
+ free(e->timer_storage);
+ e->rules = new_rules;
+ e->timer_storage = new_timers;
+ e->timer_count = timer_count;
+ memset(e->timers, 0, sizeof(e->timers));
+ size_t offset = 0;
+ for (size_t i = 0; i < count; ++i) {
+  e->timers[i] = new_timers + offset;
+  offset += new_rules[i].action_count;
+ }
  e->count = count;
 lynra_plc_reset(e);
 
@@ -317,6 +345,8 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
 
    if (output_sequence(r) && has_wait(r)) {
        if (trigger_event && (!e->cmd_running[i] || r->run_policy == LYNRA_RUN_REPEAT)) {
+           if (e->cmd_waiting[i])
+               emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_CANCEL, 0);
            e->cmd_pc[i] = 0;
            e->cmd_running[i] = true;
            e->cmd_waiting[i] = false;
@@ -353,8 +383,10 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
                if (!e->cmd_waiting[i]) {
                    e->cmd_waiting[i] = true;
                    e->cmd_wait_at[i] = now_ms;
+                    emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_START, a->t_ms);
                }
                if (now_ms - e->cmd_wait_at[i] < a->t_ms) break;
+               emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_DONE, a->t_ms);
                e->cmd_waiting[i] = false;
            } else {
                uint32_t bit = 1u << (a->output_index - 1);
@@ -399,6 +431,8 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
    }
    if (r->actions[0].type >= LYNRA_CMD_WAIT) {
        if (trigger_event && (!e->cmd_running[i] || r->run_policy == LYNRA_RUN_REPEAT)) {
+           if (e->cmd_waiting[i])
+               emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_CANCEL, 0);
            e->cmd_pc[i] = 0;
            e->cmd_running[i] = true;
            e->cmd_waiting[i] = false;
@@ -411,8 +445,10 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
                if (!e->cmd_waiting[i]) {
                    e->cmd_waiting[i] = true;
                    e->cmd_wait_at[i] = now_ms;
+                    emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_START, a->t_ms);
                }
                if (now_ms - e->cmd_wait_at[i] < a->t_ms) break;
+               emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_DONE, a->t_ms);
                e->cmd_waiting[i] = false;
            } else {
                uint32_t bit = 1u << (a->output_index - 1);
@@ -457,8 +493,10 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
      if (a->type == LYNRA_TIMER_ON_OFF_DELAY &&
          a->reset_input_index != 0 &&
          (inputs & (1u << (a->reset_input_index - 1))) != 0) {
-         memset(s, 0, sizeof(*s));
-         s->virtual_started = true;
+                   if (!(e->previous_inputs & (1u << (a->reset_input_index - 1))))
+              emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
+          memset(s, 0, sizeof(*s));
+          s->virtual_started = true;
          s->physical_taken_over = true;
          s->execution_state = LYNRA_EXEC_IDLE;
          continue;
@@ -503,6 +541,7 @@ if (a->reset_input_index != 0) {
           (!a->repeat && !a->retrigger && s->output_on))) {
        /* Retrigger ON: restart TH only while waiting (Q OFF).
           Retrigger OFF: ignore while waiting; restart after Q turns ON. */
+      emit_event(e, now_ms, i, j, s->started ? LYNRA_EVENT_TIMER_RETRIGGER : LYNRA_EVENT_TIMER_START, a->th_ms);
       s->started = true;
       s->started_at = now_ms;
       s->pulse_phase = 0;
@@ -517,6 +556,8 @@ if (a->reset_input_index != 0) {
         s->started_at += a->th_ms;
         s->pulse_phase = 1;
         s->output_on = true;
+        emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PHASE, 1);
+        if (a->tl_ms == 0) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
         if (a->tl_ms == 0) {
           s->started = false;
           s->execution_state = LYNRA_EXEC_COMPLETED;
@@ -526,6 +567,8 @@ if (a->reset_input_index != 0) {
         if (now_ms - s->started_at < a->tl_ms) break;
         s->started_at += a->tl_ms;
         s->output_on = false;
+        emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PHASE, 0);
+        emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
         if (a->repeat) {
           s->pulse_phase = 0;
           s->execution_state = LYNRA_EXEC_RUNNING;
@@ -539,7 +582,9 @@ if (a->reset_input_index != 0) {
    }
    else if (a->type == LYNRA_TIMER_ON_OFF_DELAY) {
     // Each input transition restarts its own delay; opposite transitions cancel it.
-    if (active != s->prev_match || !s->started) {
+    const bool new_delay = active != s->prev_match || !s->started;
+    if (new_delay) {
+     if (s->execution_state == LYNRA_EXEC_RUNNING) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
      s->started = true;
      s->started_at = now_ms;
      uint32_t upper = active ? a->th_ms : a->tl_ms;
@@ -547,7 +592,11 @@ if (a->reset_input_index != 0) {
       s->transition_delay_ms = random_mode ? random_delay(e, upper) : upper;
     }
     uint32_t delay = s->transition_delay_ms;
-    if (now_ms - s->started_at >= delay) s->output_on = active;
+    if (new_delay) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, delay);
+    if (now_ms - s->started_at >= delay) {
+     if (new_delay || s->execution_state == LYNRA_EXEC_RUNNING) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
+     s->output_on = active;
+    }
     on = s->output_on;
     s->execution_state = now_ms - s->started_at >= delay ?
       LYNRA_EXEC_COMPLETED : LYNRA_EXEC_RUNNING;
@@ -556,14 +605,17 @@ if (a->reset_input_index != 0) {
     // Rising edge starts one pulse; a falling edge ends it immediately.
     // Holding the trigger HIGH cannot restart an expired pulse.
     if (!active) {
+     if (s->started) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
      s->started = false;
      s->output_on = false;
     } else if (!s->prev_match) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, a->t_ms);
      s->started = true;
      s->started_at = now_ms;
      s->output_on = true;
     }
     if (s->started && now_ms - s->started_at >= a->t_ms) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
      s->started = false;
      s->output_on = false;
     }
@@ -576,10 +628,12 @@ if (a->reset_input_index != 0) {
    if (a->type == LYNRA_TIMER_EDGE_WIPING_RELAY) {
     /* Phase 0 = TL (OFF), phase 1 = TH (ON). Each phase draws once. */
     if (reset_rising) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
      s->started = false;
      s->output_on = false;
      s->execution_state = LYNRA_EXEC_IDLE;
     } else if (trigger_event && (!s->started || a->retrigger)) {
+     emit_event(e, now_ms, i, j, s->started ? LYNRA_EVENT_TIMER_RETRIGGER : LYNRA_EVENT_TIMER_START, 0);
      s->started = true;
      s->started_at = now_ms;
      s->pulse_phase = 0; /* number of completed ON pulses */
@@ -596,10 +650,13 @@ if (a->reset_input_index != 0) {
       s->started_at += s->edge_phase_delay_ms;
       if (!s->output_on) {
        s->output_on = true;
+       emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PHASE, 1);
        s->edge_phase_delay_ms = a->th_random ? random_delay(e, a->th_ms) : a->th_ms;
       } else {
        s->pulse_phase++;
+       emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PHASE, 0);
        if (a->n != 0 && s->pulse_phase >= a->n) {
+        emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
         if (a->repeat) {
          s->pulse_phase = 0;
         } else {
@@ -623,10 +680,12 @@ if (a->reset_input_index != 0) {
     // En HIGH: start with an ON phase, then repeat TH ON / TL OFF.
     // En LOW: stop immediately; the next activation starts a fresh ON phase.
     if (!active) {
+      if (s->started) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
      s->started = false;
      on = false;
     } else {
      if (!s->started) {
+       emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, a->th_ms);
       s->started = true;
       s->started_at = now_ms;
      }
@@ -634,20 +693,25 @@ if (a->reset_input_index != 0) {
      uint64_t period = (uint64_t)a->th_ms + a->tl_ms;
      on = (elapsed % period) < a->th_ms;
     }
-    s->execution_state = active ? LYNRA_EXEC_RUNNING : LYNRA_EXEC_IDLE;
+    if (active && on != s->event_phase) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PHASE, on);
+     s->event_phase = on;
+     s->execution_state = active ? LYNRA_EXEC_RUNNING : LYNRA_EXEC_IDLE;
    }
    if (a->type == LYNRA_TIMER_RANDOM_GENERATOR) {
     // LOGO random generator: each En transition is delayed randomly.
     // TH bounds ON delay; TL bounds OFF delay. Not a free-running oscillator.
     if (active != s->prev_match) {
+     if (s->random_pending) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
      s->random_pending = true;
      s->random_target = active;
      uint32_t upper = active ? a->th_ms : a->tl_ms;
      uint64_t delay = random_delay(e, upper);
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, (int64_t)delay);
      s->random_due_ms = UINT64_MAX - now_ms < delay ? UINT64_MAX : now_ms + delay;
     }
     // Reversing En before expiry cancels the old transition.
     if (s->random_pending && now_ms >= s->random_due_ms) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
      s->output_on = s->random_target;
      s->random_pending = false;
     }
@@ -660,6 +724,7 @@ if (a->reset_input_index != 0) {
     // LOGO stairway: rising Trg sets Q; falling Trg starts countdown T.
     // A new rising edge while timing retriggers the stairway cycle.
     if (reset_rising) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
     s->started = false;
     s->output_on = false;
     s->stairway_suppress_release = false;
@@ -668,6 +733,7 @@ if (a->reset_input_index != 0) {
 		
 		if (!reset_rising && active && !s->prev_match) {
     if (!s->output_on || !s->started || a->retrigger) {
+       if (s->started) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
       s->output_on = true;
       s->started = false;
       s->stairway_suppress_release = false;
@@ -680,6 +746,7 @@ if (a->reset_input_index != 0) {
      if (s->stairway_suppress_release) {
       s->stairway_suppress_release = false;
      } else if (s->output_on) {
+       emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, a->t_ms);
       s->started = true;
       s->started_at = now_ms;
      }
@@ -688,6 +755,7 @@ if (a->reset_input_index != 0) {
     if (s->started && !reset_rising) {
      uint64_t elapsed = now_ms - s->started_at;
      if (elapsed >= a->t_ms) {
+     emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
     s->started = false;
     s->output_on = false;
     on = false;
@@ -705,7 +773,8 @@ if (a->reset_input_index != 0) {
    if (a->type == LYNRA_TIMER_MULTI_FUNCTION) {
     // Short press: timed output, T begins on release.
     // Long press (TL): permanent ON. Next press switches OFF.
-    bool rising = active && !s->prev_match;
+    const bool was_permanent = s->multi_permanent;
+     bool rising = active && !s->prev_match;
     bool falling = !active && s->prev_match;
     if (rising) {
 				if (s->output_on) {
@@ -723,6 +792,7 @@ if (a->reset_input_index != 0) {
 				 s->multi_permanent = true;
 				if (falling) {
 				if (s->multi_cancel_press) {
+                        emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_CANCEL, 0);
 						s->output_on = false;
 						s->started = false;
 						s->multi_permanent = false;
@@ -731,15 +801,18 @@ if (a->reset_input_index != 0) {
 						if (now_ms - s->started_at >= a->tl_ms) {
 								s->multi_permanent = true;
 						} else {
-								s->started = true;
+								emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_START, a->t_ms);
+                                s->started = true;
 								s->started_at = now_ms;
 						}
 				}
 		}
-    on = s->output_on;
+    if (!was_permanent && s->multi_permanent) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PERMANENT, 1);
+     on = s->output_on;
     if (s->started && s->output_on) {
      uint64_t elapsed = now_ms - s->started_at;
      if (elapsed >= a->t_ms) {
+       emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
       s->started = false; s->output_on = false; on = false;
      } else if (a->warning_before_ms && a->warning_off_ms) {
       uint64_t warning_start = (uint64_t)a->t_ms - a->warning_before_ms;
@@ -756,6 +829,7 @@ if (a->reset_input_index != 0) {
         with a fresh elapsed time; subsequent EN cycles retain pause/resume. */
      if (a->virtual_start && !s->physical_taken_over) {
          if (physical_active) {
+              if (s->started || s->elapsed_ms || s->output_on) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
              s->physical_taken_over = true;
              s->virtual_started = true;
              s->started = false;
@@ -771,12 +845,14 @@ if (a->reset_input_index != 0) {
         (inputs & (1u << (a->reset_input_index - 1))) != 0;
 
     if (reset) {
+         if (reset_rising) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
         s->started = false;
         s->elapsed_ms = 0;
         s->output_on = false;
     } else {
         if (stopwatch_en) {
             if (!s->started) {
+                 emit_event(e, now_ms, i, j, s->elapsed_ms ? LYNRA_EVENT_TIMER_RESUME : LYNRA_EVENT_TIMER_START, 0);
                 s->started = true;
                 s->started_at = now_ms;
             }
@@ -787,6 +863,7 @@ if (a->reset_input_index != 0) {
                     ? UINT64_MAX
                     : s->elapsed_ms + delta;
             s->started = false;
+             emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_PAUSE, 0);
         }
 
         uint64_t total = s->elapsed_ms;
@@ -798,8 +875,10 @@ if (a->reset_input_index != 0) {
                 : total + delta;
         }
 
-        if (total >= a->t_ms)
+        if (total >= a->t_ms) {
+            if (!s->output_on) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
             s->output_on = true;
+        }
     }
 
     on = s->output_on;
@@ -811,6 +890,7 @@ if (a->reset_input_index != 0) {
             : LYNRA_EXEC_IDLE;
 }
    if (a->type == LYNRA_COUNTER_UP_DOWN) {
+    const int32_t previous_counter = s->counter_value;
     uint32_t cnt_mask = 1u << (a->counter_input_index - 1);
     bool cnt = (inputs & cnt_mask) != 0;
 
@@ -847,6 +927,8 @@ if (a->reset_input_index != 0) {
     }
 }
 
+    if (s->counter_value != previous_counter)
+        emit_event(e, now_ms, i, j, LYNRA_EVENT_COUNTER_CHANGED, s->counter_value);
     s->counter_prev_cnt = cnt;
     on = s->output_on;
 
@@ -867,7 +949,11 @@ if (a->type == LYNRA_COUNTER_HOURS) {
     uint64_t delta = e->has_last_scan
         ? now_ms - e->last_scan : 0;
 
+    const bool was_on = s->output_on;
+    const bool was_en = a->hours_enable_input_index && (e->previous_inputs & (1u << (a->hours_enable_input_index - 1)));
+    if (en != was_en) emit_event(e, now_ms, i, j, en ? LYNRA_EVENT_TIMER_RESUME : LYNRA_EVENT_TIMER_PAUSE, 0);
     if (reset_all) {
+        if (!(e->previous_inputs & (1u << (a->hours_reset_all_input_index - 1)))) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 1);
         s->hours_elapsed_ms = 0;
         s->hours_total_ms = 0;
         s->output_on = false;
@@ -889,6 +975,7 @@ if (en && previous_en) {
 }
 
         if (reset) {
+            if (reset_rising) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
             s->hours_elapsed_ms = 0;
             s->output_on = false;
         } else if (s->hours_elapsed_ms >= a->hours_target_ms) {
@@ -896,6 +983,7 @@ if (en && previous_en) {
         }
     }
 
+    if (!was_on && s->output_on) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_DONE, 0);
     on = s->output_on;
 
     s->execution_state = on
@@ -925,6 +1013,7 @@ if (en && previous_en) {
 			// Birden fazla ölçüm penceresi kaçırılmışsa
 // ölçümü geçersiz say, Q durumunu koru.
 if (now_ms - s->threshold_window_start_ms >= 2 * gate_ms) {
+    emit_event(e, now_ms, i, j, LYNRA_EVENT_THRESHOLD_INVALID, 0);
     s->threshold_count = 0;
     s->threshold_last_count = 0;
     s->threshold_window_start_ms = now_ms;
@@ -938,6 +1027,7 @@ if (now_ms - s->threshold_window_start_ms >= 2 * gate_ms) {
     goto threshold_done;
 }
         uint32_t fa = s->threshold_count;
+        if (fa != s->threshold_last_count) emit_event(e, now_ms, i, j, LYNRA_EVENT_THRESHOLD_CHANGED, fa);
         s->threshold_last_count = fa;
         s->threshold_count = 0;
         s->threshold_window_start_ms = now_ms;
