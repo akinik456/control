@@ -1,5 +1,7 @@
 #include <esp_ota_ops.h>
 #include <Arduino.h>
+#include <esp_heap_caps.h>
+#include <LittleFS.h>
 #include <ArduinoJson.h>
 #include <stdlib.h>
 #include "plc_manager.h"
@@ -23,6 +25,31 @@ bool plcRunAtBoot(); // Boot-only entry point in plc_manager.cpp
 // Temporary heap buffer: avoid both static DRAM overflow and task stack overflow.
 namespace
 {
+
+  void printHeapStats(const char *name, uint32_t caps)
+  {
+    multi_heap_info_t info = {};
+    heap_caps_get_info(&info, caps);
+    Serial.printf("[MEM] %s TOTAL=%u USED=%u FREE=%u MIN_FREE=%u LARGEST=%u bytes\n",
+                  name, (unsigned)(info.total_allocated_bytes + info.total_free_bytes),
+                  (unsigned)info.total_allocated_bytes, (unsigned)info.total_free_bytes,
+                  (unsigned)info.minimum_free_bytes, (unsigned)info.largest_free_block);
+  }
+
+  void printMemoryStats()
+  {
+    Serial.printf("\n[MEM] UPTIME=%lu ms\n", (unsigned long)millis());
+    printHeapStats("INTERNAL", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    printHeapStats("PSRAM", MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    Serial.printf("[MEM] FLASH CHIP=%u APP=%u bytes\n",
+                  (unsigned)ESP.getFlashChipSize(), (unsigned)ESP.getSketchSize());
+    const size_t total = LittleFS.totalBytes();
+    if (total != 0)
+      Serial.printf("[MEM] LITTLEFS TOTAL=%u USED=%u bytes\n",
+                    (unsigned)total, (unsigned)LittleFS.usedBytes());
+    else
+      Serial.println("[MEM] LITTLEFS unavailable");
+  }
 
   void restoreProgramFromFlash()
   {
@@ -175,5 +202,12 @@ void loop()
   plcLoop();
   bleLoop();
   serialInterfaceLoop();
+  static uint32_t lastMemoryReport = 0;
+  const uint32_t now = millis();
+  if (now - lastMemoryReport >= 5000)
+  {
+    lastMemoryReport = now;
+    printMemoryStats();
+  }
   delay(1);
 }
