@@ -51,13 +51,13 @@ void FirebaseActionPublisher_Poll()
 
     uint32_t revisionBefore = 0;
     uint32_t revisionAfter = 0;
-		
-		char programIdBefore[ProgramIdentity::kIdSize] = {};
-char programIdAfter[ProgramIdentity::kIdSize] = {};
 
-if (!DeviceApi::readActiveProgramId(
-        programIdBefore, sizeof(programIdBefore)))
-    return;
+    char programIdBefore[ProgramIdentity::kIdSize] = {};
+    char programIdAfter[ProgramIdentity::kIdSize] = {};
+
+    if (!DeviceApi::readActiveProgramId(
+            programIdBefore, sizeof(programIdBefore)))
+        return;
 
     if (!DeviceApi::readProgramRevision(revisionBefore))
         return;
@@ -72,7 +72,7 @@ if (!DeviceApi::readActiveProgramId(
     JsonDocument doc;
 
     doc["revision"] = revisionBefore;
-		doc["programId"] = programIdBefore;
+    doc["programId"] = programIdBefore;
     doc["ruleCount"] = ruleCount;
     doc["lastSeen"][".sv"] = "timestamp";
 
@@ -115,14 +115,14 @@ if (!DeviceApi::readActiveProgramId(
     }
 
     if (!DeviceApi::readActiveProgramId(
-        programIdAfter, sizeof(programIdAfter)))
-    return;
+            programIdAfter, sizeof(programIdAfter)))
+        return;
 
-if (!DeviceApi::readProgramRevision(revisionAfter))
-    return;
+    if (!DeviceApi::readProgramRevision(revisionAfter))
+        return;
 
-if (revisionBefore != revisionAfter ||
-    strcmp(programIdBefore, programIdAfter) != 0)
+    if (revisionBefore != revisionAfter ||
+        strcmp(programIdBefore, programIdAfter) != 0)
     {
         Serial.println(
             "[ACTION CLOUD] PROGRAM CHANGED");

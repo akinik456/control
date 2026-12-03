@@ -1,0 +1,31 @@
+idf_component_register(
+    SRCS
+        "ble_interface.cpp"
+        "device_access.cpp"
+        "device_api.cpp"
+        "device_config.cpp"
+        "device_identity.cpp"
+        "device_license.cpp"
+        "firebase_action_publisher.cpp"
+        "firebase_device_registry.cpp"
+        "firebase_live_publisher.cpp"
+        "firebase_monitor_config.cpp"
+        "firebase_program_publisher.cpp"
+        "firebase_session.cpp"
+        "firmware_update.cpp"
+        "lynra_protocol.cpp"
+        "main.cpp"
+        "plc_adapter.cpp"
+        "plc_manager.cpp"
+        "plc_program_store.cpp"
+        "program_identity.cpp"
+        "serial_interface.cpp"
+        "wifi_config_store.cpp"
+        "wifi_interface.cpp"
+        "models/control_program.cpp"
+        "plc_native/lynra_PLC_engine.c"
+    INCLUDE_DIRS "." "../include" "models" "plc_native"
+)
+target_compile_options(${COMPONENT_LIB} PRIVATE
+    -Wno-error=misleading-indentation
+)

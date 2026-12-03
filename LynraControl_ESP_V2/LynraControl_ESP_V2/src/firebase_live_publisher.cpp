@@ -21,12 +21,12 @@ void logHttpHeap(const char* phase) {
 namespace
 {
     uint32_t lastPublish = 0;
-		bool publishSuccess = false;
-uint32_t lastSuccess = 0;
+    bool publishSuccess = false;
+    uint32_t lastSuccess = 0;
 }
 
 void FirebaseLivePublisher_Poll()
-{    
+{
     if (!FirebaseMonitorConfig_IsEnabled())
     {
         FirebaseLivePublisher_ResetStatus();
@@ -63,7 +63,7 @@ void FirebaseLivePublisher_Poll()
 
     DeviceApi::LiveSnapshot snapshot{};
 
-    
+
     if (!DeviceApi::readLiveSnapshot(snapshot))
         return;
 
@@ -80,9 +80,9 @@ void FirebaseLivePublisher_Poll()
     serializeJson(doc, body);
 
     String url =
-    String(FIREBASE_RTDB_URL) +
-    "/devices/" + deviceId +
-    "/live.json?auth=" + token;
+        String(FIREBASE_RTDB_URL) +
+        "/devices/" + deviceId +
+        "/live.json?auth=" + token;
 
     WiFiClientSecure client;
     client.setInsecure(); // Gecici test
@@ -90,10 +90,10 @@ void FirebaseLivePublisher_Poll()
     HTTPClient http;
 
     if (!http.begin(client, url))
-{
-    publishSuccess = false;
-    return;
-}
+    {
+        publishSuccess = false;
+        return;
+    }
 
     http.setConnectTimeout(5000);
     http.setTimeout(5000);
@@ -103,10 +103,10 @@ void FirebaseLivePublisher_Poll()
     logHttpHeap("BEFORE REQUEST");
     const int httpCode = http.PATCH(body);
     logHttpHeap("AFTER REQUEST");
-		publishSuccess = (httpCode == 200);
+    publishSuccess = (httpCode == 200);
 
-if (publishSuccess)
-    lastSuccess = millis();
+    if (publishSuccess)
+        lastSuccess = millis();
 
     Serial.printf(
         "[LIVE CLOUD] HTTP=%d STATE=%u IN=%08lX OUT=%08lX\n",
