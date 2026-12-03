@@ -7,10 +7,23 @@
 #include "wifi_interface.h"
 
 
+#include "sdkconfig.h"
+#if defined(CONFIG_BT_NIMBLE_ENABLED)
+#include "esp_nimble_hci.h"
+#include "nimble/nimble_port.h"
+#include "nimble/nimble_port_freertos.h"
+#include "host/ble_hs.h"
+#include "host/ble_gap.h"
+#include "host/ble_gatt.h"
+#include "services/gap/ble_svc_gap.h"
+#include "services/gatt/ble_svc_gatt.h"
+#include "os/os_mbuf.h"
+#else
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#endif
 #include "firmware_update.h"
 #include <esp_ota_ops.h>
 
@@ -18,7 +31,33 @@
 #define WRITE_UUID "8d21a101-64c2-4c3a-9d1e-123456789abc"
 #define NOTIFY_UUID "8d21a102-64c2-4c3a-9d1e-123456789abc"
 
+#if defined(CONFIG_BT_NIMBLE_ENABLED)
+static uint16_t notifyHandle = 0;
+static std::atomic<uint16_t> connHandle{BLE_HS_CONN_HANDLE_NONE};
+// Adapter preserves the existing protocol's setValue/notify interface.
+class NativeNotify {
+    uint8_t buffer[244];
+    size_t length = 0;
+public:
+    void setValue(const uint8_t* data, size_t n) {
+        length = n <= sizeof(buffer) ? n : 0;
+        if (length) memcpy(buffer, data, length);
+    }
+    void setValue(const char* data) { setValue(reinterpret_cast<const uint8_t*>(data), strlen(data)); }
+    void notify() {
+        const uint16_t handle = connHandle.load();
+        if (!length || handle == BLE_HS_CONN_HANDLE_NONE) return;
+        auto* om = ble_hs_mbuf_from_flat(buffer, length);
+        if (!om) return;
+        int rc = ble_gattc_notify_custom(handle, notifyHandle, om);
+        if (rc) Serial.printf("NimBLE notify rc=%d\n", rc);
+    }
+};
+static NativeNotify nativeTx;
+static NativeNotify* tx = nullptr;
+#else
 static BLECharacteristic *tx = nullptr;
+#endif
 static bool accessReady = false;
 static uint8_t lastReportedPlcState = 0xFF;
 using DeviceAccess::Channel;
@@ -61,6 +100,7 @@ static TaskHandle_t bleWorker = nullptr;
 static std::atomic<bool> connected{false};
 static std::atomic<bool> disconnectPending{false};
 
+#if !defined(CONFIG_BT_NIMBLE_ENABLED)
 class ServerCallbacks : public BLEServerCallbacks
 {
     void onConnect(BLEServer *server, esp_ble_gatts_cb_param_t *param) override
@@ -79,6 +119,7 @@ class ServerCallbacks : public BLEServerCallbacks
 				xTaskNotifyGive(bleWorker);
 		}
 };
+#endif
 #include "lynra_protocol.h"
 
 static void sendAck(uint32_t seq)
@@ -643,6 +684,121 @@ if (type == 0x6A)
     unlockAccess();
 }
 
+#if defined(CONFIG_BT_NIMBLE_ENABLED)
+static uint8_t ownAddrType;
+static std::atomic<bool> hostSynced{false};
+static const ble_uuid128_t serviceUuid = {{BLE_UUID_TYPE_128}, {0xbc,0x9a,0x78,0x56,0x34,0x12,0x1e,0x9d,0x3a,0x4c,0xc2,0x64,0x00,0xa1,0x21,0x8d}};
+static const ble_uuid128_t writeUuid = {{BLE_UUID_TYPE_128}, {0xbc,0x9a,0x78,0x56,0x34,0x12,0x1e,0x9d,0x3a,0x4c,0xc2,0x64,0x01,0xa1,0x21,0x8d}};
+static const ble_uuid128_t notifyUuid = {{BLE_UUID_TYPE_128}, {0xbc,0x9a,0x78,0x56,0x34,0x12,0x1e,0x9d,0x3a,0x4c,0xc2,0x64,0x02,0xa1,0x21,0x8d}};
+static int nativeAccess(uint16_t, uint16_t, struct ble_gatt_access_ctxt* ctxt, void*) {
+    if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return BLE_ATT_ERR_READ_NOT_PERMITTED;
+    if (!connected.load() || disconnectPending.load()) return BLE_ATT_ERR_UNLIKELY;
+    BleRxPacket packet{};
+    const uint16_t n = OS_MBUF_PKTLEN(ctxt->om);
+    if (n > sizeof(packet.data)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    if (os_mbuf_copydata(ctxt->om, 0, n, packet.data)) return BLE_ATT_ERR_UNLIKELY;
+    packet.length = n;
+    if (xQueueSend(rxQueue, &packet, 0) != pdPASS) return BLE_ATT_ERR_INSUFFICIENT_RES;
+    xTaskNotifyGive(bleWorker);
+    return 0;
+}
+static ble_gatt_chr_def nativeChars[3] = {};
+static ble_gatt_svc_def nativeServices[2] = {};
+static void startNativeAdvertising();
+static int nativeGap(struct ble_gap_event* event, void*) {
+    switch (event->type) {
+    case BLE_GAP_EVENT_CONNECT:
+        if (event->connect.status == 0) {
+            connHandle.store(event->connect.conn_handle);
+            connected.store(true);
+            Serial.println("BLE CLIENT CONNECTED");
+            struct ble_gap_upd_params params{};
+            params.itvl_min=6; params.itvl_max=12; params.latency=0; params.supervision_timeout=400;
+            int rc=ble_gap_update_params(event->connect.conn_handle, &params);
+            Serial.printf("BLE FAST INTERVAL REQUEST rc=%d\n",rc);
+        } else startNativeAdvertising();
+        break;
+    case BLE_GAP_EVENT_DISCONNECT:
+        connected.store(false);
+        connHandle.store(BLE_HS_CONN_HANDLE_NONE);
+        disconnectPending.store(true);
+        xTaskNotifyGive(bleWorker);
+        break;
+    case BLE_GAP_EVENT_ADV_COMPLETE:
+        if (!connected.load() && !disconnectPending.load()) startNativeAdvertising();
+        break;
+    default: break;
+    }
+    return 0;
+}
+static void startNativeAdvertising() {
+    if (!hostSynced.load() || connected.load() || disconnectPending.load()) return;
+    struct ble_hs_adv_fields fields{};
+    fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
+    fields.uuids128 = &serviceUuid;
+    fields.num_uuids128 = 1;
+    fields.uuids128_is_complete = 1;
+    int rc=ble_gap_adv_set_fields(&fields);
+    if (rc) { Serial.printf("NimBLE adv fields rc=%d\n",rc); return; }
+    struct ble_hs_adv_fields response{};
+    const char* name=ble_svc_gap_device_name();
+    response.name=reinterpret_cast<const uint8_t*>(name);
+    response.name_len=strlen(name);
+    response.name_is_complete=1;
+    rc=ble_gap_adv_rsp_set_fields(&response);
+    if (rc) { Serial.printf("NimBLE scan response rc=%d\n",rc); return; }
+    struct ble_gap_adv_params params{};
+    params.conn_mode=BLE_GAP_CONN_MODE_UND;
+    params.disc_mode=BLE_GAP_DISC_MODE_GEN;
+    rc=ble_gap_adv_start(ownAddrType, nullptr, BLE_HS_FOREVER, &params, nativeGap, nullptr);
+    Serial.printf("NimBLE advertising rc=%d\n",rc);
+}
+static void nativeSync() {
+    int rc=ble_hs_id_infer_auto(0, &ownAddrType);
+    if (rc) { Serial.printf("NimBLE address rc=%d\n",rc); return; }
+    hostSynced.store(true);
+    startNativeAdvertising();
+}
+static void nativeReset(int reason) {
+    hostSynced.store(false);
+    connHandle.store(BLE_HS_CONN_HANDLE_NONE);
+    if (connected.exchange(false)) {
+        disconnectPending.store(true);
+        xTaskNotifyGive(bleWorker);
+    }
+    Serial.printf("NimBLE reset reason=%d\n",reason);
+}
+static void nativeHostTask(void*) {
+    nimble_port_run();
+    nimble_port_freertos_deinit();
+}
+static bool initNativeBle() {
+    esp_err_t err=esp_nimble_hci_and_controller_init();
+    if (err != ESP_OK) { Serial.printf("NimBLE controller err=%s\n",esp_err_to_name(err)); return false; }
+    nimble_port_init();
+    ble_hs_cfg.sync_cb=nativeSync;
+    ble_hs_cfg.reset_cb=nativeReset;
+    ble_svc_gap_init();
+    ble_svc_gatt_init();
+    if (ble_svc_gap_device_name_set("LynraControl")) return false;
+    nativeChars[0].uuid=&writeUuid.u;
+    nativeChars[0].access_cb=nativeAccess;
+    nativeChars[0].flags=BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP;
+    nativeChars[1].uuid=&notifyUuid.u;
+    nativeChars[1].access_cb=nativeAccess;
+    nativeChars[1].flags=BLE_GATT_CHR_F_NOTIFY;
+    nativeChars[1].val_handle=&notifyHandle;
+    nativeServices[0].type=BLE_GATT_SVC_TYPE_PRIMARY;
+    nativeServices[0].uuid=&serviceUuid.u;
+    nativeServices[0].characteristics=nativeChars;
+    int rc=ble_gatts_count_cfg(nativeServices);
+    if (!rc) rc=ble_gatts_add_svcs(nativeServices);
+    if (rc) { Serial.printf("NimBLE GATT rc=%d\n",rc); return false; }
+    tx=&nativeTx;
+    nimble_port_freertos_init(nativeHostTask);
+    return true;
+}
+#else
 class ReceiveCallbacks : public BLECharacteristicCallbacks
 {
     void onWrite(BLECharacteristic *characteristic) override
@@ -658,6 +814,8 @@ class ReceiveCallbacks : public BLECharacteristicCallbacks
             xTaskNotifyGive(bleWorker);
     }
 };
+
+#endif
 
 static void bleWorkerTask(void*)
 {
@@ -681,7 +839,11 @@ static void bleWorkerTask(void*)
                 wifiInterfaceResume();
                 transferPause = false;
                 disconnectPending.store(false);
+#if defined(CONFIG_BT_NIMBLE_ENABLED)
+                startNativeAdvertising();
+#else
                 BLEDevice::startAdvertising();
+#endif
                 Serial.println("BLE ADVERTISING RESTARTED");
             }
             if (xQueueReceive(rxQueue, &packet, 0) != pdPASS) break;
@@ -707,6 +869,9 @@ bool bleInit()
         rxQueue = nullptr;
         return false;
     }
+#if defined(CONFIG_BT_NIMBLE_ENABLED)
+    if (!initNativeBle()) return false;
+#else
     BLEDevice::init("LynraControl");
     BLEServer *server = BLEDevice::createServer();
     if (server == nullptr)
@@ -733,6 +898,7 @@ bool bleInit()
     BLEAdvertising *advertising = BLEDevice::getAdvertising();
     advertising->addServiceUUID(SERVICE_UUID);
     advertising->start();
+#endif
 
     Serial.println("LynraControl BLE ready");
     return true;
