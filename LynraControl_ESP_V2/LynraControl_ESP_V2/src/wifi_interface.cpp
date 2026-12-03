@@ -217,7 +217,7 @@ wifiState = WifiState::Connecting;
     if (xTaskCreate(
             wifiTask,
             "wifiTask",
-            16384,
+            12288,
             nullptr,
             1,
             nullptr) != pdPASS)

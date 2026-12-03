@@ -34,6 +34,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
             return false;
         }
 
+        parsedBlocks.reserve(blocks.size());
         for (JsonObjectConst blockJson : blocks)
         {
             if (!blockJson["id"].is<const char *>())
@@ -41,7 +42,8 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                 return false;
             }
 
-            ControlBlock block;
+            parsedBlocks.emplace_back();
+            auto &block = parsedBlocks.back();
             block.id = blockJson["id"].as<String>();
             JsonArrayConst groups = blockJson["groups"].as<JsonArrayConst>();
 
@@ -50,6 +52,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                 return false;
             }
 
+            block.groups.reserve(groups.size());
             for (JsonObjectConst groupJson : groups)
             {
                 if (!groupJson["id"].is<const char *>())
@@ -57,7 +60,8 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     return false;
                 }
 
-                ControlConditionGroup group;
+                block.groups.emplace_back();
+                auto &group = block.groups.back();
                 group.id = groupJson["id"].as<String>();
                 auto parseEnum = [](JsonVariantConst value,
                                     const char *const *names,
@@ -82,32 +86,32 @@ bool ControlProgram::fromJson(JsonVariantConst json)
 
                 int parsed = 0;
 
-                const char *logicNames[] = {"and", "or", "xor", "nand", "nor", "not"};
+                static const char *const logicNames[] = {"and", "or", "xor", "nand", "nor", "not"};
                 if (!groupJson["logicOperator"].isNull() && !parseEnum(groupJson["logicOperator"], logicNames, 6, parsed))
                     return false;
                 group.logicOperator = static_cast<LogicOperator>(parsed);
 
-                const char *behaviorNames[] = {"followCondition", "latch"};
+                static const char *const behaviorNames[] = {"followCondition", "latch"};
                 if (!parseEnum(groupJson["outputBehavior"], behaviorNames, 2, parsed))
                     return false;
                 group.outputBehavior = static_cast<OutputBehavior>(parsed);
 
-                const char *policyNames[] = {"once", "repeat"};
+                static const char *const policyNames[] = {"once", "repeat"};
                 if (!parseEnum(groupJson["runPolicy"], policyNames, 2, parsed))
                     return false;
                 group.runPolicy = static_cast<RuleRunPolicy>(parsed);
 
-                const char *modeNames[] = {"continuous", "triggered"};
+                static const char *const modeNames[] = {"continuous", "triggered"};
                 if (!parseEnum(groupJson["executionMode"], modeNames, 2, parsed))
                     return false;
                 group.executionMode = static_cast<RuleExecutionMode>(parsed);
 
-                const char *retriggerNames[] = {"ignore", "restart"};
+                static const char *const retriggerNames[] = {"ignore", "restart"};
                 if (!parseEnum(groupJson["retriggerBehavior"], retriggerNames, 2, parsed))
                     return false;
                 group.retriggerBehavior = static_cast<RetriggerBehavior>(parsed);
 
-                const char *lostNames[] = {"continueRunning", "cancel"};
+                static const char *const lostNames[] = {"continueRunning", "cancel"};
                 if (!parseEnum(groupJson["conditionLostBehavior"], lostNames, 2, parsed))
                     return false;
                 group.conditionLostBehavior = static_cast<ConditionLostBehavior>(parsed);
@@ -116,12 +120,13 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                 group.offDelayMs = groupJson["offDelayMs"] | 0;
 
                 auto readConditions = [&](JsonArrayConst conditions, std::vector<InputCondition>& dest)->bool {
-                const char *triggerNames[] = {
+                static const char *const triggerNames[] = {
                     "highLevel",
                     "lowLevel",
                     "risingEdge",
                     "fallingEdge"};
 
+                dest.reserve(conditions.size());
                 for (JsonObjectConst conditionJson : conditions)
                 {
                     if (!conditionJson["inputIndex"].is<int>())
@@ -129,7 +134,8 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                         return false;
                     }
 
-                    InputCondition condition;
+                    dest.emplace_back();
+                    auto &condition = dest.back();
                     condition.inputIndex = conditionJson["inputIndex"].as<int>();
 
                     if (condition.inputIndex < 1)
@@ -163,21 +169,25 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                             static_cast<ConditionTrigger>(triggerIndex);
                     }
 
-                    dest.push_back(condition);
+
                 }
 
                     return true;
                 };
                 auto readOps = [&](JsonVariantConst value, std::vector<LogicOperator>& dest)->bool {
+                    dest.reserve(value.as<JsonArrayConst>().size());
                     for (JsonVariantConst v : value.as<JsonArrayConst>()) { int n; if (!parseEnum(v, logicNames, 6, n)) return false; dest.push_back(static_cast<LogicOperator>(n)); } return true;
                 };
                 if (!readConditions(groupJson["conditions"].as<JsonArrayConst>(), group.conditions) || !readOps(groupJson["conditionOperators"], group.conditionOperators) || !readOps(groupJson["groupOperators"], group.groupOperators)) return false;
                 if (!groupJson["groupsOperator"].isNull()) { if (!parseEnum(groupJson["groupsOperator"], logicNames, 6, parsed)) return false; group.groupsOperator = static_cast<LogicOperator>(parsed); }
-                for (JsonObjectConst j : groupJson["conditionGroups"].as<JsonArrayConst>()) {
-                    ConditionSubgroup sub;
+                const auto subgroups = groupJson["conditionGroups"].as<JsonArrayConst>();
+                group.conditionGroups.reserve(subgroups.size());
+                for (JsonObjectConst j : subgroups) {
+                    group.conditionGroups.emplace_back();
+                    auto &sub = group.conditionGroups.back();
                     if (!j["logicOperator"].isNull()) { if (!parseEnum(j["logicOperator"], logicNames, 6, parsed)) return false; sub.logicOperator = static_cast<LogicOperator>(parsed); }
                     if (!readConditions(j["conditions"].as<JsonArrayConst>(), sub.conditions) || !readOps(j["conditionOperators"], sub.conditionOperators)) return false;
-                    group.conditionGroups.push_back(sub);
+
                 }
                 JsonArrayConst actions = groupJson["actions"].as<JsonArrayConst>();
 
@@ -186,7 +196,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     return false;
                 }
 
-                const char *actionNames[] = {
+                static const char *const actionNames[] = {
                     "setOutput",
                     "delay",
                     "setLatch",
@@ -194,6 +204,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     "toggleOutput",
                     "blinkOutput", "onDelay", "offDelay", "onOffDelay", "wipingRelay", "edgeWipingRelay", "asynchronousPulse", "randomGenerator", "stairwayTimer", "multipleFunctionTimer", "stopwatchTimer", "upDownCounter", "hoursCounter", "thresholdTrigger"};
 
+                group.actions.reserve(actions.size());
                 for (JsonObjectConst actionJson : actions)
                 {
                     int actionType = 0;
@@ -207,7 +218,8 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                         return false;
                     }
 
-                    ControlAction action;
+                    group.actions.emplace_back();
+                    auto &action = group.actions.back();
                     action.type = static_cast<ControlActionType>(actionType);
 
                     if (action.type == ControlActionType::Delay)
@@ -259,13 +271,13 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     action.stopwatchTimeBase = actionJson["stopwatchTimeBase"] | "seconds";
                     if (action.type == ControlActionType::UpDownCounter || action.type == ControlActionType::HoursCounter || action.type == ControlActionType::ThresholdTrigger) action.resetInputIndex = actionJson["resetInputIndex"] | 3;
                     if (action.type == ControlActionType::OnDelay || action.type == ControlActionType::OffDelay) { action.timerTHMs = action.type == ControlActionType::OnDelay ? action.timerTMs : 0; action.timerTLMs = action.type == ControlActionType::OffDelay ? action.timerTMs : 0; action.timerTMs = 0; action.type = ControlActionType::OnOffDelay; }
-                    group.actions.push_back(action);
+
                 }
 
-                block.groups.push_back(group);
+
             }
 
-            parsedBlocks.push_back(block);
+
         }
     }
     // Bu aşamada yalnızca üst seviye alanları doğruluyoruz.

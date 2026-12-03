@@ -702,7 +702,7 @@ bool bleInit()
     }
     rxQueue = xQueueCreate(8, sizeof(BleRxPacket));
     if (!rxQueue) return false;
-    if (xTaskCreate(bleWorkerTask, "bleWorker", 16384, nullptr, 1, &bleWorker) != pdPASS) {
+    if (xTaskCreate(bleWorkerTask, "bleWorker", 12288, nullptr, 1, &bleWorker) != pdPASS) {
         vQueueDelete(rxQueue);
         rxQueue = nullptr;
         return false;

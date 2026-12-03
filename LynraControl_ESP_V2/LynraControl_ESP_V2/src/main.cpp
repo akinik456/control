@@ -1,5 +1,8 @@
 #include <esp_ota_ops.h>
 #include <Arduino.h>
+#include "sdkconfig.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <esp_heap_caps.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
@@ -34,6 +37,24 @@ namespace
                   name, (unsigned)(info.total_allocated_bytes + info.total_free_bytes),
                   (unsigned)info.total_allocated_bytes, (unsigned)info.total_free_bytes,
                   (unsigned)info.minimum_free_bytes, (unsigned)info.largest_free_block);
+  }
+
+  void printTaskStackStats()
+  {
+#if defined(CONFIG_FREERTOS_USE_TRACE_FACILITY) && CONFIG_FREERTOS_USE_TRACE_FACILITY
+    const UBaseType_t capacity = uxTaskGetNumberOfTasks() + 4;
+    TaskStatus_t *tasks = static_cast<TaskStatus_t *>(calloc(capacity, sizeof(TaskStatus_t)));
+    if (!tasks) { Serial.println("[STACK] SNAPSHOT ALLOC FAILED"); return; }
+    const UBaseType_t count = uxTaskGetSystemState(tasks, capacity, nullptr);
+    Serial.printf("[STACK] TASKS=%u (minimum unused stack, bytes)\n", (unsigned)count);
+    for (UBaseType_t i = 0; i < count; ++i)
+      Serial.printf("[STACK] %-16s FREE_MIN=%u PRIO=%u\n",
+                    tasks[i].pcTaskName, (unsigned)tasks[i].usStackHighWaterMark,
+                    (unsigned)tasks[i].uxCurrentPriority);
+    free(tasks);
+#else
+    Serial.println("[STACK] TRACE FACILITY DISABLED");
+#endif
   }
 
   void printMemoryStats()
@@ -208,6 +229,12 @@ void loop()
   {
     lastMemoryReport = now;
     printMemoryStats();
+    static uint32_t lastStackReport = 0;
+    if (now - lastStackReport >= 30000)
+    {
+      lastStackReport = now;
+      printTaskStackStats();
+    }
   }
   delay(1);
 }

@@ -164,7 +164,8 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
             error = "Invalid rule: " + g.id;
             if (rules.size() >= LYNRA_PLC_MAX_RULES || g.actions.empty() || g.actions.size() > LYNRA_PLC_MAX_ACTIONS || g.outputBehavior != OutputBehavior::FollowCondition || g.onDelayMs || g.offDelayMs)
                 return false;
-            LynraRule r = {};
+            rules.emplace_back();
+            LynraRule &r = rules.back();
             r.id = rules.size() + 1;
             r.run_policy = g.runPolicy == RuleRunPolicy::Once ? LYNRA_RUN_ONCE : LYNRA_RUN_REPEAT;
             switch (g.logicOperator)
@@ -227,7 +228,7 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
                 }
                 ++r.action_count;
             }
-            rules.push_back(r);
+
         }
     error = "";
     return true;
