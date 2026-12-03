@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 class LynraPlcConverter {
   static List<ControlConditionGroup> collectRules(ControlProgram program) {
     final rules = [for (final block in program.controlBlocks) ...block.groups];
-    if (rules.length > 64) {
-      throw StateError('Maximum 64 rules supported; found ${rules.length}');
+    if (rules.length > ControlProgramLimits.maxRules) {
+      throw StateError('Maximum ${ControlProgramLimits.maxRules} rules supported; found ${rules.length}');
     }
     return rules;
   }
@@ -270,11 +270,11 @@ target.thresholdOff =
       )
     : source.conditions.length;
 
-if (conditionCount < 1 || conditionCount > 8) {
-  throw StateError('Rule ${source.id}: 1..8 conditions required');
+if (conditionCount < 1 || conditionCount > ControlProgramLimits.maxConditions) {
+  throw StateError('Rule ${source.id}: 1..${ControlProgramLimits.maxConditions} conditions required');
 }
-    if (source.actions.isEmpty || source.actions.length > 16) {
-      throw StateError('Rule ${source.id}: 1..16 actions required');
+    if (source.actions.isEmpty || source.actions.length > ControlProgramLimits.maxActions) {
+      throw StateError('Rule ${source.id}: 1..${ControlProgramLimits.maxActions} actions required');
     }
     if (source.outputBehavior != OutputBehavior.followCondition ||
         source.onDelayMs != 0 || source.offDelayMs != 0) {
@@ -338,8 +338,8 @@ if (source.conditionGroups.isNotEmpty) {
   var conditionIndex = 0;
 
   void addToken(int op, [int index = 0]) {
-    if (tokenIndex >= 32) {
-      throw StateError('RPN expression exceeds 32 tokens');
+    if (tokenIndex >= ControlProgramLimits.maxExpressionTokens) {
+      throw StateError('RPN expression exceeds ${ControlProgramLimits.maxExpressionTokens} tokens');
     }
 
     final token = target.expression.elements[tokenIndex++];
@@ -407,6 +407,9 @@ if (source.conditionGroups.isEmpty &&
   var tokenIndex = 0;
 
   void addToken(int op, [int conditionIndex = 0]) {
+    if (tokenIndex >= ControlProgramLimits.maxExpressionTokens) {
+      throw StateError('RPN expression exceeds ${ControlProgramLimits.maxExpressionTokens} tokens');
+    }
     final token = target.expression.elements[tokenIndex++];
     token.op = op;
     token.conditionIndex = conditionIndex;

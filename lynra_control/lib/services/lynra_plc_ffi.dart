@@ -118,19 +118,19 @@ final class LynraRule extends Struct {
   @Uint8()
   external int conditionCount;
 
-  @Array(8)
+  @Array(4)
   external Array<LynraCondition> conditions;
 
   @Uint8()
   external int expressionCount;
 
-  @Array(32)
+  @Array(16)
   external Array<LynraExprToken> expression;
 
   @Uint8()
   external int actionCount;
 
-  @Array(16)
+  @Array(8)
   external Array<LynraAction> actions;
 }
 

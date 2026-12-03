@@ -1,6 +1,17 @@
 #include "lynra_PLC_engine.h"
 #include <string.h>
 #include <stdlib.h>
+#ifdef ESP_PLATFORM
+#include <stdio.h>
+#include "esp_heap_caps.h"
+static void load_diag(const char *stage, size_t bytes) {
+    printf("[PLC MEM] %s bytes=%u free=%u largest=%u\n", stage, (unsigned)bytes,
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+}
+#else
+#define load_diag(stage, bytes) ((void)0)
+#endif
 
 typedef struct { 
 bool event_phase;
@@ -252,10 +263,18 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
  /* Allocate before replacing the old program: failure leaves it intact. */
  size_t timer_count = 0;
  for (size_t i = 0; i < count; ++i) timer_count += rules[i].action_count;
+#ifdef ESP_PLATFORM
+ printf("[PLC MEM] rule=%u action=%u timer=%u old_rules=%u old_timers=%u new_rules=%u new_timers=%u\n",
+        (unsigned)sizeof(LynraRule), (unsigned)sizeof(LynraAction), (unsigned)sizeof(TimerState),
+        (unsigned)e->count, (unsigned)e->timer_count, (unsigned)count, (unsigned)timer_count);
+#endif
+ load_diag("RULE ALLOC BEFORE", count * sizeof(LynraRule));
  LynraRule *new_rules = count ? malloc(count * sizeof(*new_rules)) : NULL;
- if (count && !new_rules) return false;
+ if (count && !new_rules) { load_diag("RULE ALLOC FAILED", count * sizeof(LynraRule)); return false; }
+ load_diag("TIMER ALLOC BEFORE", timer_count * sizeof(TimerState));
  TimerState *new_timers = timer_count ? calloc(timer_count, sizeof(*new_timers)) : NULL;
- if (timer_count && !new_timers) { free(new_rules); return false; }
+ if (timer_count && !new_timers) { load_diag("TIMER ALLOC FAILED", timer_count * sizeof(TimerState)); free(new_rules); return false; }
+ load_diag("ALLOC OK", 0);
  if (count) memcpy(new_rules, rules, count * sizeof(*new_rules));
  free(e->rules);
  free(e->timer_storage);
@@ -270,6 +289,7 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
  }
  e->count = count;
 lynra_plc_reset(e);
+ load_diag("OLD PROGRAM RELEASED", 0);
 
 return true;
 }

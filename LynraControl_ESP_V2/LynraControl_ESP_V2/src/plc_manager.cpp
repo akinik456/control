@@ -22,8 +22,13 @@ static PlcState plcState = PlcState::Stop;
 static bool programLoaded = false;
 static uint32_t programRevision = 0;
 
+#if defined(CONFIG_IDF_TARGET_ESP32)
+static constexpr uint8_t INPUT_PINS[4] = {25, 26, 27, 32};
+static constexpr uint8_t OUTPUT_PINS[4] = {18, 19, 21, 22};
+#else
 static constexpr uint8_t INPUT_PINS[4] = {4, 5, 6, 7};
 static constexpr uint8_t OUTPUT_PINS[4] = {8, 9, 10, 11};
+#endif
 
 static bool functionCapture = false;
 static constexpr uint32_t SYSTEM_EVENT_CAPACITY = 64;
@@ -372,11 +377,14 @@ bool plcLoadProgram(const ControlProgram &program)
     String error;
     std::vector<LynraRule> rules;
 
+    Serial.printf("[PLC MEM] CONVERT BEFORE free=%u largest=%u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     if (!plcConvertProgram(program, rules, error))
     {
         Serial.printf("PLC ADAPTER ERROR: %s\n", error.c_str());
         return false;
     }
+
+    Serial.printf("[PLC MEM] CONVERT OK rules=%u vector_bytes=%u free=%u largest=%u\n", (unsigned)rules.size(), (unsigned)(rules.capacity()*sizeof(LynraRule)), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
     if (plcMutex == nullptr)
         return false;

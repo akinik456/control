@@ -1,6 +1,13 @@
 // Unified EGER-ISE PLC program model.
 // This first revision preserves the current editor API; execution comes next.
 
+class ControlProgramLimits {
+  static const maxRules = 32;
+  static const maxActions = 8;
+  static const maxConditions = 4;
+  static const maxExpressionTokens = 16;
+}
+
 enum LogicOperator {
   and,
   or,
@@ -482,6 +489,9 @@ class ControlConditionGroup {
   final List<InputCondition> conditions;
   // Optional grouped expression. Empty means use the existing conditions.
   final List<ConditionSubgroup> conditionGroups;
+  int get effectiveConditionCount => conditionGroups.isEmpty
+      ? conditions.length
+      : conditionGroups.fold<int>(0, (sum, group) => sum + group.conditions.length);
   LogicOperator groupsOperator;
   final List<ControlAction> actions;
 	final List<LogicOperator> groupOperators;

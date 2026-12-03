@@ -84,6 +84,13 @@ bool Firebase_RefreshSession()
     }
   }
 
+  if (httpCode >= 400)
+  {
+    Serial.print("Firebase Refresh error body: ");
+    http.writeToStream(&Serial);
+    Serial.println();
+  }
+
   http.end();
   return success;
 }

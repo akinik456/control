@@ -243,6 +243,21 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   List<ControlConditionGroup> get _rules => _program.controlBlocks.first.groups;
 
+  bool _allowAddition(int count, int limit, String label) {
+    if (count < limit) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('En fazla $limit $label eklenebilir.')),
+    );
+    return false;
+  }
+
+  bool _allowAction(ControlConditionGroup rule, ControlAction? replace) =>
+      replace != null || _allowAddition(rule.actions.length, ControlProgramLimits.maxActions, 'işlem');
+
+  bool _allowCondition(ControlConditionGroup rule) =>
+      _allowAddition(rule.effectiveConditionCount, ControlProgramLimits.maxConditions, 'koşul');
+
+
   Future<T?> _choose<T>(String title, List<(T, String)> choices) =>
       showModalBottomSheet<T>(
         context: context,
@@ -382,6 +397,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   Future<void> _selectTimerWithHelp(ControlConditionGroup rule, String name,
       {ControlAction? replace}) async {
+    if (!_allowAction(rule, replace)) return;
     if (_hasStartup(rule)) { _startupWarning(); return; }
     final type = _timerType(name);
     if (_showFunctionHelp) {
@@ -405,6 +421,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   void _selectTimer(ControlConditionGroup rule, String name,
       {ControlAction? replace}) {
+    if (!_allowAction(rule, replace)) return;
     setState(() {
       final action = ControlAction.timer(_timerType(name),
           outputIndex: replace?.outputIndex ?? 1);
@@ -699,6 +716,7 @@ Future<void> _chooseFunction(
   String? quickCategory,
   String? quickSelection,
 }) async {
+  if (!_allowAction(rule, replace)) return;
   final category = quickCategory ?? await _choose<String>('Fonksiyon grubu', [
     if (!_hasStartup(rule)) ...[
       ('timers', 'ZAMAN FONKSİYONLARI'),
@@ -836,7 +854,9 @@ if (selected == 'threshold') {
     if (name != null && mounted) await _selectTimerWithHelp(rule, name, replace: replace);
   }
 
-  void _addAction(ControlConditionGroup rule, ControlActionType type) => setState(() {
+  void _addAction(ControlConditionGroup rule, ControlActionType type) {
+    if (!_allowAction(rule, null)) return;
+    setState(() {
     if (type == ControlActionType.stopwatchOutput) {
       rule.conditions
         ..clear()
@@ -849,6 +869,7 @@ if (selected == 'threshold') {
       rule.actions.add(_makeAction(type));
     }
   });
+  }
 
   Widget _quickFunctionHeading(String label) => Padding(
     padding: const EdgeInsets.only(top: 2, bottom: 3),
@@ -1628,6 +1649,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
   if (!_hasStartup(rule))
   TextButton.icon(
     onPressed: () {
+  if (!_allowCondition(rule)) return;
   setState(() {
     final group = rule.conditionGroups[g];
 
@@ -1652,6 +1674,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
       if (!_hasStartup(rule))
       TextButton.icon(
   onPressed: () {
+    if (!_allowCondition(rule)) return;
     setState(() {
       // Eksik operatörleri tamamla.
       while (rule.groupOperators.length <
@@ -2012,6 +2035,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
               Align(
                 alignment: Alignment.centerLeft,
                 child: _token('Koşul ekle', () {
+                  if (!_allowCondition(rule)) return;
                   setState(() {
                     if (rule.conditions.isNotEmpty) {
                       rule.conditionOperators.add(rule.logicOperator);
@@ -3653,7 +3677,11 @@ const SizedBox(height: 6),
             padding: const EdgeInsets.symmetric(vertical: 15),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
-          onPressed: () => setState(() => _rules.add(_makeRule())),
+          onPressed: () {
+            final count = _program.controlBlocks.fold<int>(0, (sum, block) => sum + block.groups.length);
+            if (!_allowAddition(count, ControlProgramLimits.maxRules, 'kural')) return;
+            setState(() => _rules.add(_makeRule()));
+          },
           icon: const Icon(Icons.add), label: const Text('Yeni kural ekle'),
         ),
         const SizedBox(height: 24),

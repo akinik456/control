@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <string.h>
+#include "sdkconfig.h"
 
 namespace PlcProgramStore {
 namespace {
@@ -74,7 +75,6 @@ bool begin() {
   mounted = LittleFS.begin(false);
   return mounted;
 }
-
 bool hasProgram() { return latest().found; }
 
 bool programSize(size_t& length) {
