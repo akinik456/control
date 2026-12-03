@@ -13,6 +13,8 @@
 #include "firebase_program_publisher.h"
 namespace
 {
+std::atomic<bool> pauseRequested{false};
+std::atomic<bool> pauseReady{false};
 std::atomic<bool> wifiTaskStarted{false};
 std::atomic<bool> wifiConfigChanged{false};
 std::atomic<WifiState> wifiState{WifiState::Disabled};
@@ -41,7 +43,29 @@ WiFi.begin(config.ssid, config.password);
 
         for (;;)
         {
-					if (wifiConfigChanged.exchange(false))
+					if (pauseRequested.load()) {
+        if (!pauseReady.load()) {
+            WiFi.setAutoReconnect(false);
+            if (WiFi.mode(WIFI_OFF)) {
+                wifiState = WifiState::Connecting;
+                FirebaseLivePublisher_ResetStatus();
+                FirebaseMonitorConfig_Reset();
+                Serial.printf("[WIFI] TRANSFER OFF heap=%u largest=%u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+                pauseReady = true;
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+        continue;
+    }
+    if (pauseReady.exchange(false)) {
+        WiFi.mode(WIFI_STA);
+        WiFi.setAutoReconnect(true);
+        WiFi.begin(config.ssid, config.password);
+        wasConnected = false;
+        lastRetry = millis();
+        Serial.println("[WIFI] TRANSFER RESUME");
+    }
+    if (wifiConfigChanged.exchange(false))
 {
     WifiConfig newConfig{};
 
@@ -123,12 +147,12 @@ FirebaseMonitorConfig_Reset();
     else
         wifiState = WifiState::Connected;
 
-    FirebaseSession_Poll();
-		FirebaseDeviceRegistry_Poll();
-		FirebaseMonitorConfig_Poll();
-		FirebaseLivePublisher_Poll();
-		FirebaseActionPublisher_Poll();
-		FirebaseProgramPublisher_Poll();
+    if (!pauseRequested.load()) FirebaseSession_Poll();
+		if (!pauseRequested.load()) FirebaseDeviceRegistry_Poll();
+		if (!pauseRequested.load()) FirebaseMonitorConfig_Poll();
+		if (!pauseRequested.load()) FirebaseLivePublisher_Poll();
+		if (!pauseRequested.load()) FirebaseActionPublisher_Poll();
+		if (!pauseRequested.load()) FirebaseProgramPublisher_Poll();
 
     if (WiFi.status() != WL_CONNECTED)
     {
@@ -213,3 +237,6 @@ WifiState wifiInterfaceGetState()
 {
     return wifiState.load();
 }
+void wifiInterfaceRequestPause() { pauseRequested = true; }
+bool wifiInterfacePauseReady() { return !wifiTaskStarted.load() || pauseReady.load(); }
+void wifiInterfaceResume() { pauseRequested = false; }

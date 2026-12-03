@@ -1,5 +1,6 @@
 #include "lynra_PLC_engine.h"
 #include <string.h>
+#include <stdlib.h>
 
 typedef struct { 
 bool event_phase;
@@ -39,7 +40,7 @@ struct LynraPlcEngine {
  uint64_t last_scan;
  uint32_t outputs, previous_inputs, random_state;
  size_t count;
- LynraRule rules[LYNRA_PLC_MAX_RULES];
+ LynraRule *rules;
  bool rule_prev_active[LYNRA_PLC_MAX_RULES];
   uint8_t cmd_pc[LYNRA_PLC_MAX_RULES];
   bool cmd_running[LYNRA_PLC_MAX_RULES];
@@ -50,29 +51,24 @@ struct LynraPlcEngine {
   uint32_t cmd_follow_mask[LYNRA_PLC_MAX_RULES];
  uint32_t output_control_mask;
  uint32_t output_control_values;
- TimerState timers[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_ACTIONS];
+ TimerState *timers[LYNRA_PLC_MAX_RULES];
+ TimerState *timer_storage;
+ size_t timer_count;
 };
-#if defined(ESP_PLATFORM) || defined(ARDUINO_ARCH_ESP32)
-#include "esp_heap_caps.h"
-static LynraPlcEngine *instance = NULL;
-LynraPlcEngine *lynra_plc_create(void) {
- if (instance) return NULL;
- instance = heap_caps_calloc(1, sizeof(*instance), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
- if (!instance) return NULL;
- instance->in_use = true;
- return instance;
-}
-void lynra_plc_destroy(LynraPlcEngine *e) {
- if (e && e == instance) { heap_caps_free(e); instance = NULL; }
-}
-#else
+/* One engine instance; program storage is allocated only on load. */
 static LynraPlcEngine instance;
 LynraPlcEngine *lynra_plc_create(void) {
  if (instance.in_use) return NULL;
- memset(&instance, 0, sizeof(instance)); instance.in_use = true; return &instance;
+ memset(&instance, 0, sizeof(instance));
+ instance.in_use = true;
+ return &instance;
 }
-void lynra_plc_destroy(LynraPlcEngine *e) { if (e == &instance) memset(e, 0, sizeof(*e)); }
-#endif
+void lynra_plc_destroy(LynraPlcEngine *e) {
+ if (e != &instance || !e->in_use) return;
+ free(e->rules);
+ free(e->timer_storage);
+ memset(e, 0, sizeof(*e));
+}
 void lynra_plc_set_event_callback(LynraPlcEngine *e, LynraEventCallback callback, void *context) {
  if (!e || !e->in_use) return;
  e->event_callback = callback;
@@ -86,7 +82,8 @@ static void emit_event(LynraPlcEngine *e, uint64_t now, size_t r, unsigned a, Ly
 void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
  e->startup_pending = false;
- memset(e->timers, 0, sizeof(e->timers));
+ if (e->timer_count)
+  memset(e->timer_storage, 0, e->timer_count * sizeof(TimerState));
  for (size_t i = 0; i < e->count; ++i) {
     for (unsigned j = 0; j < e->rules[i].action_count; ++j) {
         const LynraAction *a = &e->rules[i].actions[j];
@@ -252,7 +249,25 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
        (r->actions[a].type == LYNRA_TIMER_ASYNC_PULSE &&
         (r->actions[a].th_ms == 0 || r->actions[a].tl_ms == 0))) return false;
  }
- if (count) memcpy(e->rules, rules, count * sizeof(*rules));
+ /* Allocate before replacing the old program: failure leaves it intact. */
+ size_t timer_count = 0;
+ for (size_t i = 0; i < count; ++i) timer_count += rules[i].action_count;
+ LynraRule *new_rules = count ? malloc(count * sizeof(*new_rules)) : NULL;
+ if (count && !new_rules) return false;
+ TimerState *new_timers = timer_count ? calloc(timer_count, sizeof(*new_timers)) : NULL;
+ if (timer_count && !new_timers) { free(new_rules); return false; }
+ if (count) memcpy(new_rules, rules, count * sizeof(*new_rules));
+ free(e->rules);
+ free(e->timer_storage);
+ e->rules = new_rules;
+ e->timer_storage = new_timers;
+ e->timer_count = timer_count;
+ memset(e->timers, 0, sizeof(e->timers));
+ size_t offset = 0;
+ for (size_t i = 0; i < count; ++i) {
+  e->timers[i] = new_timers + offset;
+  offset += new_rules[i].action_count;
+ }
  e->count = count;
 lynra_plc_reset(e);
 

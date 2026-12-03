@@ -7,6 +7,7 @@
 #include "lynra_protocol.h"
 #include <ArduinoJson.h>
 #include <string.h>
+#include <stdlib.h>
 #include "device_identity.h"
 #include "device_license.h"
 #include "wifi_config_store.h"
@@ -198,15 +199,22 @@ return true;
 
     namespace
     {
-        uint8_t programBuffer[PlcProgramStore::kMaxProgramSize];
+        uint8_t* programBuffer = nullptr;
+        void releaseBuffer()
+        {
+            free(programBuffer);
+            programBuffer = nullptr;
+        }
 				char activeProgramId[ProgramIdentity::kIdSize] = {};
         Channel uploadOwner = Channel::None, readOwner = Channel::None;
         uint32_t expectedSize = 0, expectedCRC = 0, received = 0, lastSeq = 0, lastMs = 0;
         size_t readSize = 0;
+        uint32_t readLastMs = 0;
         bool hasSeq = false;
         void abortLocked()
         {
             plcAbortProgramming();
+            releaseBuffer();
             uploadOwner = Channel::None;
             hasSeq = false;
             DeviceAccess::setLock(DeviceAccess::Lock::None, Channel::None);
@@ -217,14 +225,26 @@ return true;
         Guard g;
         return !g.held || uploadOwner != Channel::None;
     }
+    bool programTransferOwned(Channel channel)
+    {
+        Guard g;
+        return !g.held || uploadOwner == channel || readOwner == channel;
+    }
     bool beginProgram(Channel channel, uint32_t size, uint32_t crc)
     {
         Guard g;
-        if (!g.held || channel == Channel::None || !size || size > sizeof(programBuffer) ||
+        if (!g.held || channel == Channel::None || !size || size > PlcProgramStore::kMaxProgramSize ||
             (DeviceAccess::currentLock() != DeviceAccess::Lock::None && uploadOwner != channel))
             return false;
-        if (!plcBeginProgramming())
+        // Allocate before changing PLC state; preserve an existing transfer on failure.
+        uint8_t* next = static_cast<uint8_t*>(malloc(size));
+        if (!next) return false;
+        if (!plcBeginProgramming()) {
+            free(next);
             return false;
+        }
+        releaseBuffer();
+        programBuffer = next;
         readOwner = Channel::None;
         readSize = 0;
         uploadOwner = channel;
@@ -269,12 +289,14 @@ return true;
             if (received != expectedSize || LynraProtocol::calculateCRC32(programBuffer, received) != expectedCRC)
                 break;
             Serial.println("PROGRAM_END: CRC OK");
-            JsonDocument doc;
-            if (deserializeJson(doc, programBuffer, received))
-                break;
             ControlProgram program;
-            if (!program.fromJson(doc.as<JsonVariantConst>()))
-                break;
+            {
+                JsonDocument doc;
+                if (deserializeJson(doc, programBuffer, received))
+                    break;
+                if (!program.fromJson(doc.as<JsonVariantConst>()))
+                    break;
+            } // Release JSON document before native conversion.
             String error;
             if (!program.validate(error))
                 break;
@@ -296,6 +318,7 @@ return true;
             if (!plcPreflightProgram(program) || !PlcProgramStore::prepare(programBuffer, received) || !PlcProgramStore::commit())
                 break;
             Serial.println("PROGRAM FLASH COMMIT OK");
+            releaseBuffer(); // Raw JSON is no longer needed after commit.
             ok = plcLoadProgram(program) && plcFinishProgramming();
 						if (ok)
 {
@@ -317,6 +340,7 @@ else
         }
         else
         {
+            releaseBuffer();
             uploadOwner = Channel::None;
             hasSeq = false;
             DeviceAccess::setLock(DeviceAccess::Lock::None, Channel::None);
@@ -338,12 +362,17 @@ else
             abortLocked();
             Serial.println("PROGRAM TRANSFER TIMEOUT");
         }
+        if (g.held && readOwner == Channel::Ble && uint32_t(millis()-readLastMs) >= 3000) {
+            clearProgramRead(Channel::Ble);
+            Serial.println("PROGRAM READ TIMEOUT/CLOSED");
+        }
     }
     void clearProgramRead(Channel channel)
     {
         Guard g;
-        if (g.held && readOwner == channel)
+        if (g.held && channel != Channel::None && readOwner == channel)
         {
+            releaseBuffer();
             readOwner = Channel::None;
             readSize = 0;
         }
@@ -354,13 +383,22 @@ else
         size = crc = 0;
         if (!g.held || channel == Channel::None || DeviceAccess::currentLock() != DeviceAccess::Lock::None)
             return false;
-        readOwner = channel;
+        releaseBuffer();
+        readOwner = Channel::None;
         readSize = 0;
-        if (PlcProgramStore::load(programBuffer, sizeof(programBuffer), readSize))
-        {
-            size = readSize;
-            crc = LynraProtocol::calculateCRC32(programBuffer, readSize);
+        size_t length = 0;
+        if (!PlcProgramStore::programSize(length)) return true;
+        programBuffer = static_cast<uint8_t*>(malloc(length));
+        if (!programBuffer) return false;
+        if (!PlcProgramStore::load(programBuffer, length, readSize)) {
+            releaseBuffer();
+            readSize = 0;
+            return true;
         }
+        readOwner = channel;
+        readLastMs = millis();
+        size = readSize;
+        crc = LynraProtocol::calculateCRC32(programBuffer, readSize);
         return true;
     }
     size_t programChunk(Channel channel, uint32_t offset, uint8_t *dest, size_t capacity)
@@ -372,6 +410,7 @@ else
         if (n > capacity)
             n = capacity;
         memcpy(dest, programBuffer + offset, n);
+        readLastMs = millis();
         return n;
     }
 		

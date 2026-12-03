@@ -13,6 +13,14 @@
 #include <string.h>
 
 
+
+namespace {
+void logHttpHeap(const char* phase) {
+    Serial.printf("[HEAP ACTION] %s t=%lu free=%u largest=%u min=%u\n",
+        phase, (unsigned long)millis(), ESP.getFreeHeap(),
+        ESP.getMaxAllocHeap(), ESP.getMinFreeHeap());
+}
+}
 namespace
 {
     uint32_t lastPublish = 0;
@@ -162,7 +170,9 @@ if (revisionBefore != revisionAfter ||
     http.addHeader(
         "Content-Type", "application/json");
 
+    logHttpHeap("BEFORE REQUEST");
     const int httpCode = http.PUT(body);
+    logHttpHeap("AFTER REQUEST");
 
     Serial.printf(
         "[ACTION CLOUD] HTTP=%d REV=%lu RULES=%u ACTIONS=%u BYTES=%u\n",
@@ -172,5 +182,7 @@ if (revisionBefore != revisionAfter ||
         (unsigned)actionCount,
         (unsigned)body.length());
 
+    logHttpHeap("BEFORE END");
     http.end();
+    logHttpHeap("AFTER END");
 }

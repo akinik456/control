@@ -6,6 +6,7 @@
 #include "plc_adapter.h"
 #include <vector>
 #include <string.h>
+#include <stdlib.h>
 
 static LynraPlcEngine *nativeEngine = nullptr;
 static SemaphoreHandle_t plcMutex = nullptr;
@@ -26,7 +27,7 @@ static constexpr uint8_t OUTPUT_PINS[4] = {8, 9, 10, 11};
 
 static bool functionCapture = false;
 static constexpr uint32_t SYSTEM_EVENT_CAPACITY = 64;
-static PlcSystemEvent systemRing[SYSTEM_EVENT_CAPACITY];
+static PlcSystemEvent *systemRing = nullptr;
 static uint64_t systemNext = 1;
 static uint32_t systemCount = 0;
 
@@ -132,14 +133,16 @@ bool plcReadEvents(uint32_t cursor, DeviceData::IoEventBatch &batch)
 
 // Function events: callback runs synchronously under plcMutex during scan.
 static constexpr uint32_t FUNCTION_EVENT_CAPACITY = 256;
-static PlcFunctionEvent functionRing[FUNCTION_EVENT_CAPACITY];
+static PlcFunctionEvent *functionRing = nullptr;
 static uint64_t functionNext = 1;
 static uint32_t functionCount = 0;
 // Per-action capture limit; zero means no event recorded yet (time + 1).
-static uint64_t functionLast[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_ACTIONS] = {};
+using FunctionLastRow = uint64_t[LYNRA_PLC_MAX_ACTIONS];
+static FunctionLastRow *functionLast = nullptr;
 
 static void recordFunctionEvent(void *, const LynraEvent *event)
 {
+    if (!functionCapture || !functionLast || !functionRing || !event) return;
     if (event->rule_index >= LYNRA_PLC_MAX_RULES || event->action_index >= LYNRA_PLC_MAX_ACTIONS) return;
     auto &last = functionLast[event->rule_index][event->action_index];
     const uint64_t now = event->time_ms + 1;
@@ -155,13 +158,38 @@ static void recordFunctionEvent(void *, const LynraEvent *event)
 bool plcSetFunctionEventCapture(bool enabled)
 {
     if (!plcMutex || xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE) return false;
-    const bool ok = nativeEngine != nullptr;
+    bool ok = nativeEngine != nullptr;
     if (ok && enabled != functionCapture) {
-        functionCount = 0;
-        memset(functionLast, 0, sizeof(functionLast));
-        systemCount = 0;
-        functionCapture = enabled;
-        lynra_plc_set_event_callback(nativeEngine, enabled ? recordFunctionEvent : nullptr, nullptr);
+        if (enabled) {
+            auto *newRing = static_cast<PlcFunctionEvent *>(malloc(FUNCTION_EVENT_CAPACITY * sizeof(PlcFunctionEvent)));
+            auto *newLast = static_cast<FunctionLastRow *>(calloc(LYNRA_PLC_MAX_RULES, sizeof(FunctionLastRow)));
+            auto *newSystem = static_cast<PlcSystemEvent *>(malloc(SYSTEM_EVENT_CAPACITY * sizeof(PlcSystemEvent)));
+            if (!newRing || !newLast || !newSystem) {
+                free(newRing);
+                free(newLast);
+                free(newSystem);
+                ok = false;
+            } else {
+                functionRing = newRing;
+                functionLast = newLast;
+                systemRing = newSystem;
+                functionCount = 0;
+                systemCount = 0;
+                functionCapture = true;
+                lynra_plc_set_event_callback(nativeEngine, recordFunctionEvent, nullptr);
+            }
+        } else {
+            lynra_plc_set_event_callback(nativeEngine, nullptr, nullptr);
+            functionCapture = false;
+            functionCount = 0;
+            systemCount = 0;
+            free(functionRing);
+            free(functionLast);
+            free(systemRing);
+            functionRing = nullptr;
+            functionLast = nullptr;
+            systemRing = nullptr;
+        }
     }
     xSemaphoreGive(plcMutex);
     return ok;
@@ -370,7 +398,8 @@ bool plcLoadProgram(const ControlProgram &program)
         {
             programLoaded = true;
 						++programRevision;
-            memset(functionLast, 0, sizeof(functionLast));
+            if (functionLast)
+                memset(functionLast, 0, LYNRA_PLC_MAX_RULES * sizeof(FunctionLastRow));
             recordSystemLocked(PlcSystemEventType::ProgramRevision, programRevision);
 
             Serial.printf("PLC PROGRAM LOADED: %u rules\n",

@@ -10,6 +10,14 @@
 #include "device_api.h"
 #include "firebase_monitor_config.h"
 
+
+namespace {
+void logHttpHeap(const char* phase) {
+    Serial.printf("[HEAP LIVE] %s t=%lu free=%u largest=%u min=%u\n",
+        phase, (unsigned long)millis(), ESP.getFreeHeap(),
+        ESP.getMaxAllocHeap(), ESP.getMinFreeHeap());
+}
+}
 namespace
 {
     uint32_t lastPublish = 0;
@@ -92,7 +100,9 @@ void FirebaseLivePublisher_Poll()
 
     http.addHeader("Content-Type", "application/json");
 
+    logHttpHeap("BEFORE REQUEST");
     const int httpCode = http.PATCH(body);
+    logHttpHeap("AFTER REQUEST");
 		publishSuccess = (httpCode == 200);
 
 if (publishSuccess)
@@ -105,7 +115,9 @@ if (publishSuccess)
         (unsigned long)snapshot.inputs,
         (unsigned long)snapshot.outputs);
 
+    logHttpHeap("BEFORE END");
     http.end();
+    logHttpHeap("AFTER END");
 }
 bool FirebaseLivePublisher_IsHealthy()
 {

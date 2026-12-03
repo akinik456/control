@@ -17,3 +17,6 @@ enum class WifiState : uint8_t
 };
 
 WifiState wifiInterfaceGetState();
+void wifiInterfaceRequestPause();
+bool wifiInterfacePauseReady();
+void wifiInterfaceResume();

@@ -63,6 +63,14 @@ static bool convertAction(const ControlAction& a, LynraAction& d) {
 }
 bool plcConvertProgram(const ControlProgram& program, std::vector<LynraRule>& rules, String& error) {
  rules.clear(); if(!program.validate(error)) return false;
+ size_t total = 0;
+ for (const auto& block : program.controlBlocks) {
+  if (block.groups.size() > LYNRA_PLC_MAX_RULES - total) {
+   error = "Too many rules"; return false;
+  }
+  total += block.groups.size();
+ }
+ rules.reserve(total); // Avoid repeated vector growth and copying.
  for(const auto& block:program.controlBlocks) for(const auto& g:block.groups) {
  error="Invalid rule: "+g.id;
  if(rules.size()>=LYNRA_PLC_MAX_RULES||g.actions.empty()||g.actions.size()>LYNRA_PLC_MAX_ACTIONS||g.outputBehavior!=OutputBehavior::FollowCondition||g.onDelayMs||g.offDelayMs) return false;

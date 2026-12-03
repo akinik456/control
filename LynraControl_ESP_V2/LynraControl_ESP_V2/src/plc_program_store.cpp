@@ -77,6 +77,14 @@ bool begin() {
 
 bool hasProgram() { return latest().found; }
 
+bool programSize(size_t& length) {
+  length = 0;
+  const Selected selected = latest();
+  if (!selected.found) return false;
+  length = selected.header.length;
+  return true;
+}
+
 bool prepare(const uint8_t* data, size_t length) {
   prepared = false;
   if (!mounted || !data || length == 0 || length > kMaxProgramSize) return false;
@@ -135,5 +143,28 @@ bool load(uint8_t* destination, size_t capacity, size_t& length) {
     return false;
   length = read;
   return true;
+}
+bool openSnapshot(Snapshot& snapshot) {
+  snapshot = {};
+  const Selected selected = latest();
+  if (!selected.found) return false;
+  snapshot.generation = selected.header.generation;
+  snapshot.length = selected.header.length;
+  snapshot.slot = strcmp(selected.path, kSlotA) == 0 ? 0 : 1;
+  return true;
+}
+
+bool readSnapshot(const Snapshot& snapshot, size_t offset, uint8_t* dest, size_t count) {
+  if (!mounted || !dest || snapshot.slot > 1 || !snapshot.generation ||
+      offset > snapshot.length || count > snapshot.length - offset) return false;
+  File f = LittleFS.open(snapshot.slot == 0 ? kSlotA : kSlotB, "r");
+  if (!f) return false;
+  Header h{};
+  const bool ok = f.read(reinterpret_cast<uint8_t*>(&h), sizeof(h)) == sizeof(h) &&
+      h.magic == kMagic && h.format == kFormat && h.generation == snapshot.generation &&
+      h.length == snapshot.length && f.size() == sizeof(h) + h.length &&
+      f.seek(sizeof(h) + offset) && f.read(dest, count) == count;
+  f.close();
+  return ok;
 }
 }

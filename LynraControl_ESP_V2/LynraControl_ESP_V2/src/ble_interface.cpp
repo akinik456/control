@@ -4,6 +4,7 @@
 #include <atomic>
 #include "device_api.h"
 #include "ble_interface.h"
+#include "wifi_interface.h"
 
 
 #include <BLEDevice.h>
@@ -298,11 +299,34 @@ static void handleFirmware(uint8_t type, uint32_t seq, const uint8_t* p, uint16_
     fwReply(type,seq,err,value);
 }
 
+static bool transferPause = false; // BLE worker only
+static void releaseIdlePause() {
+    if (transferPause && !DeviceApi::programTransferOwned(BLE_CHANNEL)) {
+        wifiInterfaceResume();
+        transferPause = false;
+    }
+}
 static void processPacket(const std::string& value)
 {
     if (!accessReady)
         return;
 
+    const auto* raw = reinterpret_cast<const uint8_t*>(value.data());
+    if (LynraProtocol::verifyFrame(raw, value.size()) &&
+        ((raw[16] == 0x10 && value.size() == 35) ||
+         (raw[16] == 0x40 && value.size() == 27))) {
+        wifiInterfaceRequestPause();
+        transferPause = true;
+        const uint32_t started = millis();
+        while (!wifiInterfacePauseReady() && connected.load() &&
+               uint32_t(millis()-started) < 20000) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        if (!connected.load() || !wifiInterfacePauseReady()) {
+            Serial.println("[WIFI] TRANSFER PAUSE FAILED");
+            return; // no ACK; phone can retry
+        }
+    }
     if (!DeviceAccess::take(pdMS_TO_TICKS(1000)))
     {
         Serial.println("BLE RX: MUTEX TIMEOUT");
@@ -581,7 +605,9 @@ if (type == 0x6A)
                 Serial.println("PLC STATE: STOP (BLE)");
             }
             else if (type == 0x10) {
-                if (value.size()==35) DeviceApi::beginProgram(BLE_CHANNEL,fwU32(data+23),fwU32(data+27));
+                if (value.size()!=35 || !DeviceApi::beginProgram(BLE_CHANNEL,fwU32(data+23),fwU32(data+27))) {
+                    unlockAccess(); return;
+                }
             } else if (type == 0x11) {
                 DeviceApi::appendProgram(BLE_CHANNEL,seq,data+23,value.size()-27);
             } else if (type == 0x12) {
@@ -637,7 +663,8 @@ static void bleWorkerTask(void*)
 {
     BleRxPacket packet;
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
+        releaseIdlePause();
         for (;;) {
             if (disconnectPending.load()) {
                 xQueueReset(rxQueue);
@@ -651,6 +678,8 @@ static void bleWorkerTask(void*)
                 DeviceApi::abortProgram(BLE_CHANNEL);
                 DeviceApi::releaseManual(BLE_CHANNEL);
                 unlockAccess();
+                wifiInterfaceResume();
+                transferPause = false;
                 disconnectPending.store(false);
                 BLEDevice::startAdvertising();
                 Serial.println("BLE ADVERTISING RESTARTED");
@@ -658,6 +687,7 @@ static void bleWorkerTask(void*)
             if (xQueueReceive(rxQueue, &packet, 0) != pdPASS) break;
             if (connected.load() && !disconnectPending.load())
                 processPacket(std::string(reinterpret_cast<const char*>(packet.data), packet.length));
+            releaseIdlePause();
         }
     }
 }

@@ -321,7 +321,11 @@ class LynraBleService extends ChangeNotifier {
         await rx.write(frame);
         debugPrint('PHONE TX: SEQ=$seq ATTEMPT=$attempt');
         try {
-          await ack.future.timeout(const Duration(seconds: 2));
+          await ack.future.timeout(
+            frame[16] == 0x10
+                ? const Duration(seconds: 30)
+                : const Duration(seconds: 2),
+          );
           debugPrint('ACK CONFIRMED SEQ=$seq');
           return true;
         } on TimeoutException {
@@ -598,7 +602,11 @@ for (final s in services) {
       _readResponse = response;
       try {
         await rx.write(buildFrame(type, seq, payload));
-        return await response.future.timeout(const Duration(seconds: 2));
+        return await response.future.timeout(
+          type == 0x40
+              ? const Duration(seconds: 30)
+              : const Duration(seconds: 2),
+        );
       } on TimeoutException {
         debugPrint('PROGRAM READ TIMEOUT: $seq');
       } finally {
