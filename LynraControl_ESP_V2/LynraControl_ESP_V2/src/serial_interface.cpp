@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "sdkconfig.h"
 #include <string.h>
 #include "serial_interface.h"
 #include "device_api.h"
@@ -414,7 +415,11 @@ void handleCommand() {
 }
 
 void serialInterfaceInit() {
+#if defined(CONFIG_IDF_TARGET_ESP32)
+    Serial2.begin(115200, SERIAL_8N1, 16, 17);
+#else
     Serial2.begin(115200, SERIAL_8N1, 17, 18);
+#endif
     syncEventStream();
 }
 
