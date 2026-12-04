@@ -363,6 +363,41 @@ Future<String> readDeviceId() async {
       .join()
       .toUpperCase();
 }
+Future<String> readPairingCode() async {
+  final data = await request(0x60, 0x61, []);
+  final code = ascii.decode(data);
+  if (!RegExp(r'^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$').hasMatch(code)) throw StateError('Geçersiz pairing code.');
+  return code;
+}
+
+Future<bool> readProductionStatus() async {
+  if (!isConnected) throw StateError('Cihaz bağlı değil.');
+  final data = await request(0x72, 0x73, []);
+  if (data.length != 1 || data[0] > 1) {
+    throw const FormatException('Geçersiz üretim durumu.');
+  }
+  return data[0] == 1;
+}
+
+// Caller must persist the production record on the server before sending.
+Future<bool> activateProduction(List<int> record) async {
+  if (!isConnected) throw StateError('Cihaz bağlı değil.');
+  if (record.length != 80 || record.any((b) => b < 0 || b > 255)) {
+    throw const FormatException('Geçersiz üretim kaydı.');
+  }
+  final data = await request(0x74, 0x75, record);
+  if (data.length != 1 || data[0] > 1) {
+    throw const FormatException('Geçersiz üretim cevabı.');
+  }
+  return data[0] == 1;
+}
+
+Future<void> restartDevice() async {
+  if (!isConnected) throw StateError('Cihaz bağlı değil.');
+  final data = await request(0x38, 0x02, []);
+  if (data.isNotEmpty) throw const FormatException('Geçersiz restart cevabı.');
+}
+
 Future<bool> readWifiLicense() async {
   if (!isConnected) {
     throw StateError('Cihaz bağlı değil.');

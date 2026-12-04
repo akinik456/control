@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'package:pointycastle/export.dart'
     show ECPrivateKey, ECPublicKey;
 import 'services/license_service.dart';
+import 'services/production_service.dart';
 import 'services/factory_ble_service.dart';
 
 Future<void> main() async {
@@ -274,6 +275,7 @@ void _generateActivationCode() {
 }
   Timer? _wifiTimer;
   int? _wifiState;
+  bool? _productionActive;
   bool _polling = false;
   bool _reading = false;
   int _connectionGeneration = 0;
@@ -283,7 +285,7 @@ void _generateActivationCode() {
     if (_wasConnected != _ble.isConnected) {
       _wasConnected = _ble.isConnected;
       _connectionGeneration++;
-      if (mounted) setState(() => _wifiState = null);
+      if (mounted) setState(() { _wifiState = null; _productionActive = null; });
     }
   }
 
@@ -382,6 +384,16 @@ void _generateActivationCode() {
                       FilledButton(onPressed: canRead ? _readWifiLicense : null, child: const Text('Wi-Fi Lisans Durumunu Oku')),
                     ]),
                     const Divider(height: 12),
+                    const Text('Üretim Aktivasyonu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(_productionActive == null ? 'Üretim durumu okunmadı' :
+                        _productionActive! ? 'Üretim aktivasyonu AKTİF' : 'Üretim aktivasyonu YOK'),
+                    Align(alignment: Alignment.centerLeft, child: FilledButton(
+                      onPressed: canRead ? _readProductionStatus : null,
+                      child: const Text('Üretim Durumunu Oku'),
+                    )),
+                    FilledButton(onPressed: canRead ? _produce : null, child: const Text('Üretim Aktivasyonu / Tamamla')),
+                    const Text('Aktivasyon sonrası yeniden bağlanıp aynı butona basın.'),
+                    const Divider(height: 12),
                     Align(alignment: Alignment.centerLeft, child: FilledButton(
                       onPressed: ready || _activating ? null : _generateKeys,
                       child: const Text('Anahtar Çifti Oluştur'),
@@ -453,6 +465,57 @@ Future<void> _readDeviceId() async {
     if (mounted) setState(() => _reading = false);
   }
 }	
+Future<void> _produce() async {
+  if (_reading || _polling || _activating || _savingWifiConfig || _ble.busy || !_ble.isConnected) return;
+  final generation = _connectionGeneration;
+  setState(() { _activating = true; _status = 'Üretim kaydı kontrol ediliyor...'; });
+  void checkConnection() {
+    if (!mounted || !_ble.isConnected || generation != _connectionGeneration) throw StateError('BLE bağlantısı değişti.');
+  }
+  try {
+    final id = await _ble.readDeviceId();
+    final active = await _ble.readProductionStatus();
+    final data = await ProductionService.call('prepareProduction', {'deviceId': id});
+    checkConnection();
+    if (active) {
+      final code = await _ble.readPairingCode();
+      checkConnection();
+      final result = await ProductionService.call('completeProduction', {'deviceId': id, 'pairingCode': code});
+      if (result['status'] != 'ACTIVE') throw StateError('Üretim kaydı tamamlanmadı.');
+      if (mounted) setState(() { _productionActive = true; _status = 'Üretim aktivasyonu ve Firestore kaydı ACTIVE.'; });
+    } else {
+      if (data['status'] != 'PENDING') throw StateError('Sunucu kaydı ile cihaz durumu uyuşmuyor.');
+      final record = ProductionService.sign(id, data['uniqueCode'] as String);
+      if (!await _ble.activateProduction(record)) throw StateError('Üretim imzası veya kayıt reddedildi.');
+      checkConnection();
+      await _ble.restartDevice();
+      if (mounted) setState(() => _status = 'NVS kayıt OK. Yeniden bağlanıp Üretim Aktivasyonu / Tamamla butonuna basın.');
+    }
+  } catch (e) {
+    if (mounted) setState(() => _status = 'Üretim tamamlanamadı. Bağlantıyı kontrol edip tekrar deneyin. (${e.runtimeType})');
+  } finally {
+    if (mounted) setState(() => _activating = false);
+  }
+}
+
+Future<void> _readProductionStatus() async {
+  if (_reading || _polling || _ble.busy || !_ble.isConnected) return;
+  final generation = _connectionGeneration;
+  setState(() { _reading = true; _productionActive = null; });
+  try {
+    final active = await _ble.readProductionStatus();
+    if (mounted && generation == _connectionGeneration && _ble.isConnected) {
+      setState(() => _productionActive = active);
+    }
+  } catch (_) {
+    if (mounted && generation == _connectionGeneration) {
+      setState(() => _status = 'Üretim durumu okunamadı.');
+    }
+  } finally {
+    if (mounted) setState(() => _reading = false);
+  }
+}
+
 Future<void> _readWifiLicense() async {
   if (_reading || _polling || _ble.busy) return;
   setState(() => _reading = true);

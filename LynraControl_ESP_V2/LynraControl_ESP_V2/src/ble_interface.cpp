@@ -3,6 +3,7 @@
 #include <freertos/task.h>
 #include <atomic>
 #include "device_api.h"
+#include "device_identity.h"
 #include "device_config.h"
 #include "ble_interface.h"
 #include "wifi_interface.h"
@@ -589,6 +590,29 @@ if (type == 0x6A)
                 Serial.printf("BLE TX: FW_VERSION=%s SEQ=%lu\n",
                               DeviceConfig::kFirmwareVersion, (unsigned long)seq);
             }
+            unlockAccess();
+            return;
+        }
+
+        // Production status: active identity is available after reboot.
+        if (type == 0x72) {
+            if (value.size() == 27 && !DeviceApi::programActive()) {
+                const uint8_t status = DeviceIdentity_IsActivated() ? 1 : 0;
+                sendReadFrame(0x73, seq, &status, 1);
+            }
+            unlockAccess();
+            return;
+        }
+
+        // Signed production record: 16-byte unique code + 64-byte R||S.
+        // No secret is returned or logged. Reboot is a separate 0x38 command.
+        if (type == 0x74) {
+            uint8_t result = 0;
+            if (value.size() == 107 && data[21] == 80 && data[22] == 0 &&
+                !DeviceApi::programActive()) {
+                result = DeviceIdentity_Activate(data + 23, 80) ? 1 : 0;
+            }
+            sendReadFrame(0x75, seq, &result, 1);
             unlockAccess();
             return;
         }

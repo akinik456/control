@@ -41,6 +41,16 @@ service cloud.firestore {
 				allow list, write: if false;
 		}
 
+    match /manufacturedDevices/{deviceId} {
+      allow read, write: if false;
+    }
+    match /productionUniqueCodes/{codeHash} {
+      allow read, write: if false;
+    }
+    match /productionPairingCodes/{codeHash} {
+      allow read, write: if false;
+    }
+
     match /sharedPrograms/{shareId} {
 
       allow create: if request.auth != null

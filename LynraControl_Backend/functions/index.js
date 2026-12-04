@@ -5,7 +5,7 @@ const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, Timestamp, FieldValue} = require('firebase-admin/firestore');
 const {getDatabaseWithUrl} = require('firebase-admin/database');
-const {randomInt, randomBytes, createHash} = require('node:crypto');
+const {randomInt, randomBytes, createHash, createHmac} = require('node:crypto');
 const {verifyWifiLicense} = require('./license');
 const {onDocumentUpdated} = require('firebase-functions/v2/firestore');
 initializeApp();
@@ -590,4 +590,84 @@ exports.syncDeviceProgram = endpoint(async req => {
 
   });
 
+});
+
+// Factory inventory only. No client SDK access.
+async function factoryUid(req) {
+  const m = /^Bearer (\S+)$/.exec(req.get('Authorization') || '');
+  if (!m) throw new Failure(401, 'Authentication required');
+  let token;
+  try { token = await getAuth().verifyIdToken(m[1], true); }
+  catch { throw new Failure(401, 'Invalid authentication'); }
+  if (token.factoryAdmin !== true) throw new Failure(403, 'Factory access required');
+  return token.uid;
+}
+function productionId(req) {
+  const id = req.body.deviceId;
+  if (typeof id !== 'string' || !/^[A-F0-9]{12}$/.test(id))
+    throw new Failure(400, 'Invalid device ID');
+  return id;
+}
+function productionPairing(id, uniqueCode) {
+  const digest = createHmac('sha256', Buffer.from(uniqueCode, 'hex'))
+    .update(`LYNRACONTROL|V1|${id}|PAIRING`).digest();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 16; i++) {
+    if (i && i % 4 === 0) code += '-';
+    let v = 0;
+    for (let j = 0; j < 5; j++) {
+      const b = i * 5 + j;
+      v = (v << 1) | ((digest[b >> 3] >> (7 - b % 8)) & 1);
+    }
+    code += alphabet[v];
+  }
+  return code;
+}
+exports.prepareProduction = endpoint(async req => {
+  const admin = await factoryUid(req);
+  const deviceId = productionId(req);
+  await limit('prepareProduction:' + admin, 60, 60000);
+  const ref = db.collection('manufacturedDevices').doc(deviceId);
+  return db.runTransaction(async t => {
+    const snap = await t.get(ref);
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.status === 'ACTIVE') return {ok:true, deviceId, status:'ACTIVE'};
+      if (d.status !== 'PENDING' || !/^[A-F0-9]{32}$/.test(d.uniqueCode))
+        throw new Failure(409, 'Invalid production record');
+      return {ok:true, deviceId, status:'PENDING', uniqueCode:d.uniqueCode};
+    }
+    const uniqueCode = randomBytes(16).toString('hex').toUpperCase();
+    const pairingHash = hash(productionPairing(deviceId, uniqueCode));
+    const uniqueRef = db.collection('productionUniqueCodes').doc(hash(uniqueCode));
+    const pairRef = db.collection('productionPairingCodes').doc(pairingHash);
+    const legacyRef = db.collection('deviceByPairingCode').doc(pairingHash);
+    const [u,p,l] = await Promise.all([t.get(uniqueRef),t.get(pairRef),t.get(legacyRef)]);
+    if (u.exists || p.exists || l.exists) throw new Failure(409, 'Code collision; retry');
+    t.create(uniqueRef,{deviceId});
+    t.create(pairRef,{deviceId});
+    t.create(ref,{deviceId,uniqueCode,pairingHash,status:'PENDING',schemaVersion:1,
+      createdBy:admin,createdAt:FieldValue.serverTimestamp()});
+    return {ok:true,deviceId,status:'PENDING',uniqueCode};
+  });
+});
+exports.completeProduction = endpoint(async req => {
+  const admin = await factoryUid(req);
+  const deviceId = productionId(req);
+  const pairingCode = req.body.pairingCode;
+  if (typeof pairingCode !== 'string' || !/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(pairingCode))
+    throw new Failure(400,'Invalid pairing code');
+  await limit('completeProduction:' + admin,60,60000);
+  const ref = db.collection('manufacturedDevices').doc(deviceId);
+  return db.runTransaction(async t => {
+    const snap = await t.get(ref);
+    if (!snap.exists) throw new Failure(404,'Production record not found');
+    const d = snap.data();
+    if (d.pairingHash !== hash(pairingCode)) throw new Failure(403,'Pairing mismatch');
+    if (d.status === 'ACTIVE') return {ok:true,deviceId,status:'ACTIVE'};
+    if (d.status !== 'PENDING') throw new Failure(409,'Invalid production status');
+    t.update(ref,{status:'ACTIVE',activatedBy:admin,activatedAt:FieldValue.serverTimestamp()});
+    return {ok:true,deviceId,status:'ACTIVE'};
+  });
 });
