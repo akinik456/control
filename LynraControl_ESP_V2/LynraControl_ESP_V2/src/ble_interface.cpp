@@ -3,6 +3,7 @@
 #include <freertos/task.h>
 #include <atomic>
 #include "device_api.h"
+#include "device_config.h"
 #include "ble_interface.h"
 #include "wifi_interface.h"
 
@@ -573,6 +574,21 @@ if (type == 0x6A)
                 result = DeviceApi::setRs232Events(BLE_CHANNEL, data[23] != 0) ? 1 : 0;
             }
             sendReadFrame(0x6F, seq, &result, 1);
+            unlockAccess();
+            return;
+        }
+
+        // Read-only firmware version: uint32 little-endian (0x00MMmmpp).
+        if (type == 0x70) {
+            if (value.size() == 27 && !DeviceApi::programActive()) {
+                const uint32_t version = DeviceConfig::kFirmwareVersionCode;
+                uint8_t payload[4] = {};
+                for (int i = 0; i < 4; ++i)
+                    payload[i] = uint8_t(version >> (8 * i));
+                sendReadFrame(0x71, seq, payload, sizeof(payload));
+                Serial.printf("BLE TX: FW_VERSION=%s SEQ=%lu\n",
+                              DeviceConfig::kFirmwareVersion, (unsigned long)seq);
+            }
             unlockAccess();
             return;
         }

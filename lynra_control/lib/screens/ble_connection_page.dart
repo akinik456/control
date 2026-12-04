@@ -150,6 +150,13 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
             child: Text('PLC: ${_ble.plcStatus}',
               style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
+          if (_ble.isConnected)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'Firmware: ${_ble.firmwareVersion ?? tr('Bilinmiyor', 'Unknown')}',
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: FilledButton.icon(

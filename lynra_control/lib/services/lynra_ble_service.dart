@@ -57,6 +57,12 @@ class LynraBleService extends ChangeNotifier {
   Completer<int>? pendingStatus;
   String status = 'Disconnected';
   String plcStatus = 'Unknown';
+  int? firmwareVersionCode;
+  String? get firmwareVersion {
+    final code = firmwareVersionCode;
+    if (code == null) return null;
+    return '${(code >> 16) & 255}.${(code >> 8) & 255}.${code & 255}';
+  }
 
   bool? manualMode;
   int? inputMask;
@@ -229,7 +235,8 @@ class LynraBleService extends ChangeNotifier {
     type == 0x69 ||
     type == 0x6B ||
     type == 0x6D ||
-    type == 0x6F) {
+    type == 0x6F ||
+    type == 0x71) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -391,6 +398,7 @@ class LynraBleService extends ChangeNotifier {
     if (connecting || isConnected) return;
     _update(() {
       connecting = true;
+      firmwareVersionCode = null;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       status = 'Connecting...';
       plcStatus = 'Unknown';
@@ -440,6 +448,7 @@ for (final s in services) {
           debugPrint('ESP32 DISCONNECTED');
           connectedDevice = null;
           connectedRx = null;
+          firmwareVersionCode = null;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -462,8 +471,27 @@ for (final s in services) {
         connectedDevice = device;
         connectedRx = rx;
         isConnected = true;
+        commandBusy = true;
         status = 'Connected';
       });
+      // Query once during connection setup, before normal polling starts.
+      try {
+        final data = await _requestProgramPacket(rx, 0x70, []);
+        if (data.length != 4 || data[3] != 0) {
+          throw const FormatException('Invalid firmware version response');
+        }
+        final code = ByteData.sublistView(Uint8List.fromList(data))
+            .getUint32(0, Endian.little);
+        if (!_disposed && isConnected && connectedRx == rx) {
+          _update(() => firmwareVersionCode = code);
+          debugPrint('FW VERSION: $firmwareVersion (CODE=$code)');
+        }
+      } catch (e) {
+        // Older firmware may not support this query. Keep BLE usable.
+        debugPrint('FW VERSION: unavailable ($e)');
+      } finally {
+        _update(() => commandBusy = false);
+      }
     } catch (e) {
       debugPrint('BLE connection error: $e');
       try {
@@ -477,6 +505,7 @@ for (final s in services) {
         _update(() {
           connectedDevice = null;
           connectedRx = null;
+          firmwareVersionCode = null;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -504,6 +533,7 @@ for (final s in services) {
       connectionSubscription = null;
       connectedDevice = null;
       connectedRx = null;
+      firmwareVersionCode = null;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       _resetEvents();
       isConnected = false;

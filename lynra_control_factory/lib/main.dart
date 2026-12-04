@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
 import 'package:pointycastle/export.dart'
     show ECPrivateKey, ECPublicKey;
 import 'services/license_service.dart';
 import 'services/factory_ble_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const FactoryApp());
 }
 
@@ -24,13 +30,133 @@ class FactoryApp extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      home: const FactoryPage(),
+      home: const FactoryLoginPage(),
+    );
+  }
+}
+
+class FactoryLoginPage extends StatefulWidget {
+  const FactoryLoginPage({super.key});
+
+  @override
+  State<FactoryLoginPage> createState() => _FactoryLoginPageState();
+}
+
+class _FactoryLoginPageState extends State<FactoryLoginPage> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+  bool _authorized = false;
+  String _message = '';
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    if (_busy) return;
+    setState(() { _busy = true; _message = ''; });
+    final auth = FirebaseAuth.instance;
+    try {
+      final result = await auth.signInWithEmailAndPassword(
+        email: _email.text.trim(), password: _password.text,
+      );
+      debugPrint('FACTORY AUTH: sign-in OK; project=${Firebase.app().options.projectId}; uid=${result.user!.uid}');
+      final token = await result.user!.getIdTokenResult(true);
+      final rawToken = token.token;
+      if (rawToken == null || rawToken.isEmpty) {
+        throw StateError('Firebase ID token alınamadı.');
+      }
+      final parts = rawToken.split('.');
+      if (parts.length != 3) {
+        throw StateError('Geçersiz ID token biçimi.');
+      }
+      final payload = jsonDecode(utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      )) as Map<String, dynamic>;
+      // Windows SDK may omit custom claims from IdTokenResult.claims.
+      // This is a UI gate only; backend must verify the signed ID token.
+      final claim = payload['factoryAdmin'];
+      if (claim is! bool || !claim) {
+        throw StateError('Factory yetkisi yok.');
+      }
+      debugPrint('FACTORY AUTH: authorized');
+      if (!mounted) return;
+      _password.clear();
+      setState(() => _authorized = true);
+    } catch (e) {
+      final message = e is FirebaseAuthException ? '${e.code}: ${e.message}' : e.toString();
+      debugPrint('FACTORY AUTH ERROR: $message');
+      try { await auth.signOut(); } catch (_) {}
+      if (mounted) setState(() => _message = message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    setState(() { _authorized = false; _busy = true; });
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Oturum kapatma hatası.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_authorized) {
+      return StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.data == null) {
+            return Scaffold(body: Center(child: FilledButton(
+              onPressed: _logout, child: const Text('Giriş ekranına dön'),
+            )));
+          }
+          return FactoryPage(onLogout: _logout);
+        },
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('LynraControl Factory')),
+      body: Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: SizedBox(width: 360, child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Factory yönetici girişi', style: TextStyle(fontSize: 20)),
+            const SizedBox(height: 16),
+            TextField(controller: _email, enabled: !_busy,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'E-posta', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            TextField(controller: _password, enabled: !_busy, obscureText: true,
+              onSubmitted: (_) => _login(),
+              decoration: const InputDecoration(labelText: 'Parola', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _busy ? null : _login,
+              child: Text(_busy ? 'Bekleyiniz...' : 'Giriş yap')),
+            if (_message.isNotEmpty) Text(_message),
+          ],
+        )),
+      )),
     );
   }
 }
 
 class FactoryPage extends StatefulWidget {
-  const FactoryPage({super.key});
+  const FactoryPage({super.key, required this.onLogout});
+  final Future<void> Function() onLogout;
 
   @override
   State<FactoryPage> createState() => _FactoryPageState();
@@ -204,7 +330,8 @@ void _generateActivationCode() {
   Widget build(BuildContext context) {
     final ready = _privateKey != null && _publicKey != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('LynraControl Factory'), toolbarHeight: 48),
+      appBar: AppBar(title: const Text('LynraControl Factory'), toolbarHeight: 48,
+        actions: [TextButton(onPressed: widget.onLogout, child: const Text('Çıkış'))]),
       body: Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
