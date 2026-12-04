@@ -200,7 +200,9 @@ void initState() {
   super.initState();
   _loadKeys();
   _ble.addListener(_connectionChanged);
-  _wifiTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollWifi());
+  _wifiTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+    if (!_polling) _wifiPollFuture = _pollWifi();
+  });
 }
 
 void _loadKeys() {
@@ -277,6 +279,19 @@ void _generateActivationCode() {
   int? _wifiState;
   bool? _productionActive;
   bool _polling = false;
+  Future<void>? _wifiPollFuture;
+  bool _waitingForPoll = false;
+
+  Future<void> _afterWifiPoll(Future<void> Function() action) async {
+    if (_waitingForPoll) return;
+    _waitingForPoll = true;
+    try {
+      await _wifiPollFuture;
+      if (mounted) await action();
+    } finally {
+      _waitingForPoll = false;
+    }
+  }
   bool _reading = false;
   int _connectionGeneration = 0;
   bool _wasConnected = false;
@@ -291,20 +306,20 @@ void _generateActivationCode() {
 
   Future<void> _pollWifi() async {
     if (!mounted || !_ble.isConnected || _ble.connecting ||
-        _ble.busy || _polling || _reading || _activating || _savingWifiConfig) return;
+        _ble.busy || _polling || _waitingForPoll || _reading || _activating || _savingWifiConfig) return;
     final generation = _connectionGeneration;
-    setState(() => _polling = true);
+    _polling = true;
+    int? value;
     try {
-      final value = await _ble.readWifiState();
-      if (mounted && generation == _connectionGeneration && _ble.isConnected) {
+      value = await _ble.readWifiState();
+    } catch (_) {
+      value = null;
+    } finally {
+      _polling = false;
+      if (mounted && generation == _connectionGeneration &&
+          _ble.isConnected && _wifiState != value) {
         setState(() => _wifiState = value);
       }
-    } catch (_) {
-      if (mounted && generation == _connectionGeneration) {
-        setState(() => _wifiState = null);
-      }
-    } finally {
-      if (mounted) setState(() => _polling = false);
     }
   }
 
@@ -343,7 +358,7 @@ void _generateActivationCode() {
             child: ListenableBuilder(
               listenable: _ble,
               builder: (context, child) {
-                final idle = !_polling && !_reading && !_activating && !_savingWifiConfig && !_ble.busy;
+                final idle = !_reading && !_activating && !_savingWifiConfig && (!_ble.busy || _polling);
                 final canRead = _ble.isConnected && !_ble.connecting && idle;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,8 +370,8 @@ void _generateActivationCode() {
                         label: Text(_ble.scanning ? 'Taranıyor...' : 'Cihazları Tara'),
                       ),
                       FilledButton.icon(
-                        onPressed: _ble.scanning || _ble.connecting || _ble.selectedDevice == null || !idle
-                          ? null : _ble.isConnected ? _ble.disconnect : _ble.connect,
+                        onPressed: _ble.connecting || _ble.selectedDevice == null || !idle
+                          ? null : () => _afterWifiPoll(_ble.isConnected ? _ble.disconnect : _ble.connect),
                         icon: Icon(_ble.isConnected ? Icons.bluetooth_disabled : Icons.bluetooth_connected),
                         label: Text(_ble.connecting ? 'Bekleyiniz...' : _ble.isConnected ? 'Bağlantıyı Kes' : 'Bağlan'),
                       ),
@@ -380,18 +395,19 @@ void _generateActivationCode() {
                     }),
                     Text(_ble.status),
                     Wrap(spacing: 8, runSpacing: 4, children: [
-                      FilledButton(onPressed: canRead ? _readDeviceId : null, child: const Text('Cihaz Kimliğini Oku')),
-                      FilledButton(onPressed: canRead ? _readWifiLicense : null, child: const Text('Wi-Fi Lisans Durumunu Oku')),
+                      FilledButton(onPressed: canRead ? () => _afterWifiPoll(_readDeviceId) : null, child: const Text('Cihaz Kimliğini Oku')),
+                      FilledButton(onPressed: canRead ? () => _afterWifiPoll(_readWifiLicense) : null, child: const Text('Wi-Fi Lisans Durumunu Oku')),
                     ]),
                     const Divider(height: 12),
                     const Text('Üretim Aktivasyonu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     Text(_productionActive == null ? 'Üretim durumu okunmadı' :
                         _productionActive! ? 'Üretim aktivasyonu AKTİF' : 'Üretim aktivasyonu YOK'),
                     Align(alignment: Alignment.centerLeft, child: FilledButton(
-                      onPressed: canRead ? _readProductionStatus : null,
+                      onPressed: canRead ? () => _afterWifiPoll(_readProductionStatus) : null,
                       child: const Text('Üretim Durumunu Oku'),
                     )),
-                    FilledButton(onPressed: canRead ? _produce : null, child: const Text('Üretim Aktivasyonu / Tamamla')),
+                    const SizedBox(height: 8),
+                    FilledButton(onPressed: canRead ? () => _afterWifiPoll(_produce) : null, child: const Text('Üretim Aktivasyonu / Tamamla')),
                     const Text('Aktivasyon sonrası yeniden bağlanıp aynı butona basın.'),
                     const Divider(height: 12),
                     Align(alignment: Alignment.centerLeft, child: FilledButton(
@@ -409,7 +425,7 @@ void _generateActivationCode() {
                     Wrap(spacing: 8, runSpacing: 4, children: [
                       FilledButton(onPressed: ready && !_activating ? _generateActivationCode : null,
                         child: const Text('Aktivasyon Kodu Üret')),
-                      FilledButton(onPressed: canRead && _activationCode.isNotEmpty ? _activateWifiLicense : null,
+                      FilledButton(onPressed: canRead && _activationCode.isNotEmpty ? () => _afterWifiPoll(_activateWifiLicense) : null,
                         child: Text(_activating ? 'Aktivasyon yapılıyor...' : 'Wi-Fi Lisansını Aktive Et')),
                     ]),
                     if (_activationCode.isNotEmpty) SelectableText(_activationCode),
@@ -421,7 +437,7 @@ void _generateActivationCode() {
                     TextField(controller: _passwordController, obscureText: true, decoration: _field('Wi-Fi Şifresi')),
                     const SizedBox(height: 4),
                     Align(alignment: Alignment.centerLeft, child: FilledButton(
-                      onPressed: canRead ? _saveWifiConfig : null,
+                      onPressed: canRead ? () => _afterWifiPoll(_saveWifiConfig) : null,
                       child: Text(_savingWifiConfig ? 'Kaydediliyor...' : 'Wi-Fi Bilgilerini Kaydet'),
                     )),
                     Row(children: [

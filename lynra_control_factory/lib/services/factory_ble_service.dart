@@ -27,6 +27,8 @@ class FactoryBleService extends ChangeNotifier {
 
   int _nextSeq = 1;
 bool scanning = false;
+Completer<void>? _scanStarted;
+Completer<void>? _scanFinished;
 bool connecting = false;
 bool isConnected = false;
 StreamSubscription<List<int>>? _notifySubscription;
@@ -50,6 +52,8 @@ Future<void> scan() async {
   if (scanning || connecting || isConnected) return;
 
   scanning = true;
+  final started = _scanStarted = Completer<void>();
+  final finished = _scanFinished = Completer<void>();
   devices.clear();
   selectedDevice = null;
   status = 'Scanning...';
@@ -72,18 +76,25 @@ Future<void> scan() async {
       timeout: const Duration(seconds: 8),
     );
 
+    started.complete();
     await FlutterBluePlus.isScanning
         .where((v) => !v)
         .first;
 
-    status = '${devices.length} device(s) found';
+    if (!connecting) status = '${devices.length} device(s) found';
   } catch (e) {
-    status = 'Scan error: $e';
+    if (!connecting) status = 'Scan error: $e';
   } finally {
-    await subscription.cancel();
-
-    scanning = false;
-    notifyListeners();
+    if (!started.isCompleted) started.complete();
+    try {
+      await subscription.cancel();
+    } finally {
+      scanning = false;
+      finished.complete();
+      _scanStarted = null;
+      _scanFinished = null;
+      notifyListeners();
+    }
   }
 }
 
@@ -223,7 +234,6 @@ Future<void> connect() async {
   final device = selectedDevice;
 
   if (device == null ||
-      scanning ||
       connecting ||
       isConnected ||
       _disposed) return;
@@ -233,6 +243,14 @@ Future<void> connect() async {
   notifyListeners();
 
   try {
+    final started = _scanStarted;
+    final finished = _scanFinished;
+    if (started != null && finished != null) {
+      await started.future;
+      if (scanning) await FlutterBluePlus.stopScan();
+      await finished.future;
+    }
+    if (_disposed) return;
     connectedDevice = device;
 
     await device.connect(
