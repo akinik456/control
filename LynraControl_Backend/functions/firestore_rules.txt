@@ -49,6 +49,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /firmwareCatalog/{firmwareId} {
+      allow get, list: if resource.data.published == true;
+      allow create, update, delete: if false;
+    }
+
     match /sharedPrograms/{shareId} {
 
       allow create: if request.auth != null

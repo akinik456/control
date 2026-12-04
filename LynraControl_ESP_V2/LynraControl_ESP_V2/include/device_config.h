@@ -3,7 +3,7 @@
 
 // Single source of truth for firmware version (decimal, 0..255).
 #define LYNRA_FW_MAJOR 0
-#define LYNRA_FW_MINOR 1
+#define LYNRA_FW_MINOR 2
 #define LYNRA_FW_PATCH 0
 #define LYNRA_FW_STR_IMPL(x) #x
 #define LYNRA_FW_STR(x) LYNRA_FW_STR_IMPL(x)

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
+import 'firmware_publish_page.dart';
 import 'package:pointycastle/export.dart'
     show ECPrivateKey, ECPublicKey;
 import 'services/license_service.dart';
@@ -348,7 +349,7 @@ void _generateActivationCode() {
     final ready = _privateKey != null && _publicKey != null;
     return Scaffold(
       appBar: AppBar(title: const Text('LynraControl Factory'), toolbarHeight: 48,
-        actions: [TextButton(onPressed: widget.onLogout, child: const Text('Çıkış'))]),
+        actions: [TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FirmwarePublishPage())), child: const Text('Firmware Yayınla')), TextButton(onPressed: widget.onLogout, child: const Text('Çıkış'))]),
       body: Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(

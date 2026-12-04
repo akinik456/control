@@ -300,17 +300,19 @@ static void handleFirmware(uint8_t type, uint32_t seq, const uint8_t* p, uint16_
         const auto* target=esp_ota_get_next_update_partition(nullptr);
         err=target ? ESP_OK : ESP_ERR_NOT_FOUND;
         value=target ? target->size : 0;
-    } else if (type==0x51 && n==4) {
+    } else if (type==0x51 && n==FirmwareUpdate::kManifestSize) {
         uint32_t size=fwU32(p);
         const auto* target=esp_ota_get_next_update_partition(nullptr);
         if (DeviceApi::programActive() || fwReady) err=ESP_ERR_INVALID_STATE;
         else if (FirmwareUpdate::active()) {
-            err=(size==fwSize && FirmwareUpdate::received()==0) ? ESP_OK : ESP_ERR_INVALID_STATE;
+            err=(FirmwareUpdate::matchesManifest(p,n) && FirmwareUpdate::received()==0) ? ESP_OK : ESP_ERR_INVALID_STATE;
         } else if (!target || !size || size>target->size) err=ESP_ERR_INVALID_SIZE;
         else {
-            DeviceApi::stop(BLE_CHANNEL);
-            DeviceApi::setManualMode(BLE_CHANNEL, false);
-            err=FirmwareUpdate::begin(size);
+            err=FirmwareUpdate::begin(p,n);
+            if (err==ESP_OK) {
+                DeviceApi::stop(BLE_CHANNEL);
+                DeviceApi::setManualMode(BLE_CHANNEL, false);
+            }
             if (err==ESP_OK) { fwSize=size; fwLastLength=0; DeviceApi::clearProgramRead(BLE_CHANNEL); }
         }
         value=FirmwareUpdate::received();

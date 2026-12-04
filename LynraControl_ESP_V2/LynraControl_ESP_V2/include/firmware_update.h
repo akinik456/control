@@ -4,7 +4,11 @@
 #include <esp_err.h>
 
 namespace FirmwareUpdate {
-esp_err_t begin(size_t imageSize);
+// Manifest: size LE32, version LE32, target byte, model[32], hardware[32], SHA256[32], R||S[64].
+constexpr size_t kManifestSize = 169;
+esp_err_t validateManifest(const uint8_t* manifest, size_t length);
+esp_err_t begin(const uint8_t* manifest, size_t length);
+bool matchesManifest(const uint8_t* manifest, size_t length);
 esp_err_t write(size_t offset, const uint8_t* data, size_t length);
 esp_err_t finish();
 void abort();

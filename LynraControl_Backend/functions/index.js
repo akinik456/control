@@ -624,3 +624,62 @@ exports.completeProduction = endpoint(async req => {
     return {ok:true,deviceId,status:'ACTIVE'};
   });
 });
+
+// Dedicated authenticated firmware publishing endpoint. Existing JSON limits unchanged.
+const {getStorage} = require('firebase-admin/storage');
+const {createPublicKey, verify} = require('node:crypto');
+const firmwareKey = createPublicKey({format:'jwk', key:{kty:'EC',crv:'P-256',
+  x:Buffer.from('9c83621bdb5bb1d7ce97233d4c0028d3054cc065163f3bc058d6159eb00bbc17','hex').toString('base64url'),
+  y:Buffer.from('c1f5f0bd5c029d246da3435b9e3f1b887307c6d2046725d69eb510424104690f','hex').toString('base64url')}});
+exports.publishFirmware = onRequest({...options, timeoutSeconds:120, memory:'512MiB', concurrency:1}, async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  try {
+    if(req.method!=='POST') throw new Failure(405,'POST required');
+    const admin=await factoryUid(req);
+    await limit('publishFirmware:'+admin,10,60000);
+    if(!req.is('application/json')) throw new Failure(415,'JSON required');
+    const {image,manifest}=req.body||{};
+    const decode=(s,max)=>{
+      if(typeof s!=='string'||s.length>Math.ceil(max/3)*4) throw new Failure(400,'Invalid payload size');
+      const b=Buffer.from(s,'base64');
+      if(b.length>max||b.toString('base64')!==s) throw new Failure(400,'Invalid base64');
+      return b;
+    };
+    const bin=decode(image,4194304), m=decode(manifest,169);
+    if(m.length!==169||bin.length<24||m.readUInt32LE(0)!==bin.length||bin[0]!==0xe9) throw new Failure(400,'Invalid image or manifest');
+    const field=(offset)=>{
+      const b=m.subarray(offset,offset+32), n=b.indexOf(0);
+      if(n<1||b.subarray(n).some(x=>x!==0)) throw new Failure(400,'Invalid identity');
+      const s=b.subarray(0,n).toString('latin1');
+      if(!/^[A-Za-z0-9_-]{1,31}$/.test(s)) throw new Failure(400,'Invalid identity');
+      return s;
+    };
+    const model=field(9), hardwareVersion=field(41), target=({1:'ESP32',2:'ESP32-S3'})[m[8]];
+    if(!target||bin.readUInt16LE(12)!==(m[8]===1?0:9)) throw new Failure(400,'Target mismatch');
+    const versionCode=m.readUInt32LE(4);
+    if(!versionCode||versionCode>0xffffff) throw new Failure(400,'Invalid version');
+    const version=[versionCode>>>16,(versionCode>>>8)&255,versionCode&255].join('.');
+    const sha256=hash(bin);
+    if(sha256!==m.subarray(73,105).toString('hex')) throw new Failure(400,'SHA-256 mismatch');
+    if(!verify('sha256',Buffer.concat([Buffer.from('LYNRACONTROL|FW|V1|'),m.subarray(0,105)]),{key:firmwareKey,dsaEncoding:'ieee-p1363'},m.subarray(105))) throw new Failure(403,'Invalid firmware signature');
+    const firmwareId=hash(JSON.stringify([model,target,hardwareVersion,version]));
+    const storagePath=`firmware/${model}/${target}/${version}/${hardwareVersion}.bin`;
+    const ref=db.collection('firmwareCatalog').doc(firmwareId);
+    const manifest64=m.toString('base64');
+    const existing=await ref.get();
+    if(existing.exists){
+      if(existing.data().sha256!==sha256||existing.data().manifest!==manifest64) throw new Failure(409,'Version already published with different content');
+      return res.json({ok:true,firmwareId,alreadyPublished:true});
+    }
+    const file=getStorage().bucket('lynracontrol.firebasestorage.app').file(storagePath);
+    // Create only; retries after an interrupted publish must match the original bytes.
+    try {await file.save(bin,{resumable:false,preconditionOpts:{ifGenerationMatch:0},metadata:{contentType:'application/octet-stream',metadata:{published:'true',sha256,manifest:manifest64}}});}
+    catch(e){if(Number(e.code)!==412) throw e; const [meta]=await file.getMetadata(); const [bytes]=await file.download(); if(hash(bytes)!==sha256||meta.metadata?.manifest!==manifest64||meta.metadata?.published!=='true') throw new Failure(409,'Storage version conflict');}
+    await db.runTransaction(async t=>{
+      const s=await t.get(ref);
+      if(s.exists){if(s.data().sha256!==sha256||s.data().manifest!==manifest64) throw new Failure(409,'Catalog version conflict');return;}
+      t.create(ref,{model,target,hardwareVersion,version,versionCode,size:bin.length,sha256,signature:m.subarray(105).toString('base64'),manifest:manifest64,storagePath,published:true,publishedAt:FieldValue.serverTimestamp(),publishedBy:admin,schemaVersion:1});
+    });
+    res.json({ok:true,firmwareId,alreadyPublished:false});
+  } catch(e){if(!e.status) console.error('Firmware publish error',e.code||e.name);res.status(e.status||500).json({error:e.status?e.message:'Server error'});}
+});
