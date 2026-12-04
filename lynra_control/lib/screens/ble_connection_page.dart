@@ -57,6 +57,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
       }
       final pairedId = await CloudDeviceService.instance.pairDevice(
         code, deviceId: deviceId, firmwareVersion: version,
+        model: _ble.deviceModel, target: _ble.deviceTarget, hardwareVersion: _ble.hardwareVersion,
       );
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
       if (pairedId != deviceId) throw StateError('DEVICE_ID_MISMATCH');

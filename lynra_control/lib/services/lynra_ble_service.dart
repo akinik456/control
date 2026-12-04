@@ -57,6 +57,9 @@ class LynraBleService extends ChangeNotifier {
   Completer<int>? pendingStatus;
   String status = 'Disconnected';
   String plcStatus = 'Unknown';
+  String? deviceModel;
+  String? deviceTarget;
+  String? hardwareVersion;
   int? firmwareVersionCode;
   String? get firmwareVersion {
     final code = firmwareVersionCode;
@@ -236,7 +239,8 @@ class LynraBleService extends ChangeNotifier {
     type == 0x6B ||
     type == 0x6D ||
     type == 0x6F ||
-    type == 0x71) {
+    type == 0x71 ||
+    type == 0x77) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -399,6 +403,9 @@ class LynraBleService extends ChangeNotifier {
     _update(() {
       connecting = true;
       firmwareVersionCode = null;
+      deviceModel = null;
+      deviceTarget = null;
+      hardwareVersion = null;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       status = 'Connecting...';
       plcStatus = 'Unknown';
@@ -449,6 +456,9 @@ for (final s in services) {
           connectedDevice = null;
           connectedRx = null;
           firmwareVersionCode = null;
+          deviceModel = null;
+          deviceTarget = null;
+          hardwareVersion = null;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -489,6 +499,37 @@ for (final s in services) {
       } catch (e) {
         // Older firmware may not support this query. Keep BLE usable.
         debugPrint('FW VERSION: unavailable ($e)');
+      }
+      try {
+        final data = await _requestProgramPacket(rx, 0x76, []);
+        if (data.length != 65 || (data[0] != 1 && data[0] != 2)) {
+          throw const FormatException('Invalid hardware info response');
+        }
+        String field(int offset) {
+          final bytes = data.sublist(offset, offset + 32);
+          final end = bytes.indexOf(0);
+          if (end <= 0 || bytes.skip(end).any((b) => b != 0)) {
+            throw const FormatException('Invalid hardware info field');
+          }
+          final text = ascii.decode(bytes.take(end).toList());
+          if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(text)) {
+            throw const FormatException('Invalid hardware info text');
+          }
+          return text;
+        }
+        final model = field(1);
+        final hardware = field(33);
+        final target = data[0] == 1 ? 'ESP32' : 'ESP32-S3';
+        if (!_disposed && isConnected && connectedRx == rx) {
+          _update(() {
+            deviceModel = model;
+            deviceTarget = target;
+            hardwareVersion = hardware;
+          });
+          debugPrint('HW INFO: MODEL=$model TARGET=$target HW=$hardware');
+        }
+      } catch (e) {
+        debugPrint('HW INFO: unavailable ($e)');
       } finally {
         _update(() => commandBusy = false);
       }
@@ -506,6 +547,9 @@ for (final s in services) {
           connectedDevice = null;
           connectedRx = null;
           firmwareVersionCode = null;
+          deviceModel = null;
+          deviceTarget = null;
+          hardwareVersion = null;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -534,6 +578,9 @@ for (final s in services) {
       connectedDevice = null;
       connectedRx = null;
       firmwareVersionCode = null;
+      deviceModel = null;
+      deviceTarget = null;
+      hardwareVersion = null;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       _resetEvents();
       isConnected = false;

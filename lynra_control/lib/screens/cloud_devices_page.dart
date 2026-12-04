@@ -16,6 +16,7 @@ class CloudDevicesPage extends StatefulWidget {
 
 class _CloudDevicesPageState extends State<CloudDevicesPage> {
   bool _busy = false;
+  late final _catalogStream = CloudDeviceService.instance.watchFirmwareCatalog();
 	
 	String _errorText(Object error, bool tr) {
   final message = error.toString();
@@ -423,12 +424,18 @@ Future<void> _removeDevice(
                 );
               }
 
-              return ListView.builder(
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _catalogStream,
+                builder: (context, catalogSnapshot) {
+                  final catalog = catalogSnapshot.hasError ? null : catalogSnapshot.data;
+                  return ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: devices.length,
                 itemBuilder: (context, index) {
                   final device = devices[index];
                   final data = device.data();
+                  final update = catalog == null ? null :
+                      CloudDeviceService.latestFirmware(data, catalog.docs);
                   final permissions = data['permissions'];
                   final canMonitor = permissions is Map && permissions['monitor'] == true;
 
@@ -444,6 +451,12 @@ Future<void> _removeDevice(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
     Text(device.id),
+    Text('Firmware: ${data["firmwareVersion"] ?? (tr ? "Bilinmiyor" : "Unknown")}'),
+    if (update != null)
+      Text('${tr ? "Güncelle" : "Update"} (${update["version"]})',
+        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))
+    else if (catalogSnapshot.hasError)
+      Text(tr ? 'Güncelleme kontrolü yapılamadı' : 'Update check unavailable'),
     if (canMonitor) _CloudDeviceStatus(
       key: ValueKey('${user.uid}/${device.id}'),
       deviceId: device.id,
@@ -495,6 +508,8 @@ Future<void> _removeDevice(
 ),
                     ),
                   );
+                },
+              );
                 },
               );
             },

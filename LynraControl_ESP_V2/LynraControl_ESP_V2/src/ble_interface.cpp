@@ -596,6 +596,32 @@ if (type == 0x6A)
             return;
         }
 
+        // Read-only hardware identity, compatible with signed OTA target IDs.
+        // Payload: target ID (1=ESP32, 2=ESP32-S3), model[32], hardware[32].
+        // ASCII strings are NUL-terminated and zero-padded.
+        if (type == 0x76) {
+            if (value.size() == 27 && !DeviceApi::programActive()) {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+                constexpr uint8_t targetId = 2;
+#elif defined(CONFIG_IDF_TARGET_ESP32)
+                constexpr uint8_t targetId = 1;
+#else
+#error Unsupported firmware target
+#endif
+                static_assert(sizeof(DeviceConfig::kModel) <= 32, "Model too long");
+                static_assert(sizeof(DeviceConfig::kHardwareVersion) <= 32, "Hardware version too long");
+                uint8_t payload[65] = {targetId};
+                memcpy(payload + 1, DeviceConfig::kModel, sizeof(DeviceConfig::kModel));
+                memcpy(payload + 33, DeviceConfig::kHardwareVersion, sizeof(DeviceConfig::kHardwareVersion));
+                sendReadFrame(0x77, seq, payload, sizeof(payload));
+                Serial.printf("BLE TX: HW_INFO MODEL=%s TARGET=%u HW=%s SEQ=%lu\n",
+                              DeviceConfig::kModel, unsigned(targetId),
+                              DeviceConfig::kHardwareVersion, (unsigned long)seq);
+            }
+            unlockAccess();
+            return;
+        }
+
         // Production status: active identity is available after reboot.
         if (type == 0x72) {
             if (value.size() == 27 && !DeviceApi::programActive()) {

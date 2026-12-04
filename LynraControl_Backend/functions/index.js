@@ -208,7 +208,7 @@ exports.registerDevice = endpoint(async req => {
 		});
   return result;
 });
-async function createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion) {
+async function createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion, identity) {
   const deviceRef = db.collection('devices').doc(deviceId);
   const userDeviceRef = db.collection('users').doc(userUid).collection('devices').doc(deviceId);
   const memberRef = deviceRef.collection('members').doc(userUid);
@@ -225,9 +225,11 @@ async function createDevicePairing(userUid, deviceId, pairingCode, firmwareVersi
     const device = deviceSnap.data();
     if (device?.authUid === userUid) throw new Failure(403, 'Invalid user account');
     const monitor = device?.wifiLicensed === true && index.exists && index.data().deviceId === deviceId;
-    const fields = {firmwareVersion, permissions: {monitor}};
+    const parts = firmwareVersion.split('.').map(Number);
+    const firmwareVersionCode = (parts[0]<<16) | (parts[1]<<8) | parts[2];
+    const fields = {firmwareVersion, firmwareVersionCode, ...identity, permissions: {monitor}};
     if (saved.exists) t.update(userDeviceRef, fields);
-    else t.create(userDeviceRef, {...fields, name: device?.model || 'LynraControl', pairedAt: FieldValue.serverTimestamp()});
+    else t.create(userDeviceRef, {...fields, name: identity.model || device?.model || 'LynraControl', pairedAt: FieldValue.serverTimestamp()});
     if (monitor && member.data()?.monitor !== true) {
       t.set(memberRef, {monitor: true});
       t.update(deviceRef, {pairingRevision: FieldValue.increment(1)});
@@ -331,7 +333,17 @@ exports.pairDevice = endpoint(async req => {
       firmwareVersion.split('.').some(v => Number(v) > 255)) {
     throw new Failure(400, 'Invalid firmware version');
   }
-  const result = await createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion);
+  const {model, target, hardwareVersion} = req.body;
+  const identity = {};
+  if ([model, target, hardwareVersion].some(v => v !== undefined)) {
+    if (typeof model !== 'string' || !/^[A-Za-z0-9_-]{1,31}$/.test(model) ||
+        !['ESP32', 'ESP32-S3'].includes(target) ||
+        typeof hardwareVersion !== 'string' || !/^[A-Za-z0-9_-]{1,31}$/.test(hardwareVersion)) {
+      throw new Failure(400, 'Invalid hardware identity');
+    }
+    Object.assign(identity, {model, target, hardwareVersion});
+  }
+  const result = await createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion, identity);
   if (result.sync) await syncDeviceAccess(deviceId);
   return {ok: true, deviceId, alreadyPaired: result.alreadyPaired, monitor: result.monitor};
 });
