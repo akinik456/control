@@ -28,13 +28,23 @@ class CloudDeviceService {
         .collection('devices')
         .snapshots();
   }
-	Future<String> pairDevice(String pairingCode) async {
+	Future<String> pairDevice(String pairingCode, {
+    required String deviceId,
+    required String firmwareVersion,
+  }) async {
   final user = _auth.currentUser;
 
   if (user == null) {
     throw StateError('AUTH_REQUIRED');
   }
 
+  if (!RegExp(r'^[A-F0-9]{12}$').hasMatch(deviceId)) {
+    throw FormatException('INVALID_DEVICE_ID');
+  }
+  if (!RegExp(r'^(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})$').hasMatch(firmwareVersion) ||
+      firmwareVersion.split('.').any((v) => int.parse(v) > 255)) {
+    throw FormatException('INVALID_FIRMWARE_VERSION');
+  }
   final code = pairingCode.trim().toUpperCase();
 
   if (!RegExp(r'^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$')
@@ -65,6 +75,8 @@ class CloudDeviceService {
       },
       body: jsonEncode({
         'pairingCode': code,
+        'deviceId': deviceId,
+        'firmwareVersion': firmwareVersion,
       }),
     ).timeout(const Duration(seconds: 35));
   } on TimeoutException {
@@ -96,7 +108,7 @@ class CloudDeviceService {
 
   if (data is! Map<String, dynamic> ||
       data['ok'] != true ||
-      data['deviceId'] is! String) {
+      data['deviceId'] != deviceId) {
     throw Exception('INVALID_RESPONSE');
   }
 

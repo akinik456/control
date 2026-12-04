@@ -45,23 +45,19 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
         _ble.connectedDevice == device && FirebaseAuth.instance.currentUser?.uid == uid;
     setState(() => _pairing = true);
     try {
-      final licensed = await _ble.readWifiLicense();
-      if (!valid()) return;
-      if (!licensed) {
-        _message(tr('Wi-Fi lisansı aktif değil.', 'Wi-Fi license is inactive.'));
-        return;
-      }
-      final state = await _ble.readWifiState();
-      if (!valid()) return;
-      if (state != 5) {
-        _message(tr('Bulut bağlantısı aktif değil.', 'Cloud connection is not active.'));
-        return;
-      }
       final deviceId = await _ble.readDeviceId();
       if (!valid()) return;
       final code = await _ble.readPairingCode();
       if (!valid()) return;
-      final pairedId = await CloudDeviceService.instance.pairDevice(code);
+      final version = _ble.firmwareVersion;
+      if (version == null || version.isEmpty) {
+        _message(tr('Firmware versiyonu okunamadı. Yeniden bağlanın.',
+            'Firmware version unavailable. Reconnect to the device.'));
+        return;
+      }
+      final pairedId = await CloudDeviceService.instance.pairDevice(
+        code, deviceId: deviceId, firmwareVersion: version,
+      );
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
       if (pairedId != deviceId) throw StateError('DEVICE_ID_MISMATCH');
       _message(tr('Cihaz hesabınıza eklendi.', 'Device added to your account.'));

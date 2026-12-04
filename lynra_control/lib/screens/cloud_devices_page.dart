@@ -20,6 +20,8 @@ class _CloudDevicesPageState extends State<CloudDevicesPage> {
 	String _errorText(Object error, bool tr) {
   final message = error.toString();
 
+  if (message.contains('INVALID_DEVICE_ID')) return tr ? 'Geçersiz cihaz kimliği.' : 'Invalid device ID.';
+  if (message.contains('INVALID_FIRMWARE_VERSION')) return tr ? 'Geçersiz firmware versiyonu.' : 'Invalid firmware version.';
   if (message.contains('INVALID_CODE')) {
     return tr
         ? 'Geçersiz eşleştirme kodu.'
@@ -75,12 +77,30 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
 
   try {
     String code = '';
+    String deviceId = '';
+    String firmwareVersion = '';
 
     final pairingCode = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(tr ? 'Cihaz Ekle' : 'Add Device'),
-        content: TextField(
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              maxLength: 12,
+              onChanged: (value) => deviceId = value,
+              decoration: InputDecoration(labelText: tr ? 'Cihaz Kimliği' : 'Device ID'),
+            ),
+            TextField(
+              autocorrect: false,
+              maxLength: 11,
+              onChanged: (value) => firmwareVersion = value,
+              decoration: const InputDecoration(labelText: 'Firmware', hintText: '0.1.0'),
+            ),
+            TextField(
           autofocus: true,
           textCapitalization: TextCapitalization.characters,
           autocorrect: false,
@@ -91,6 +111,8 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
             hintText: 'XXXX-XXXX-XXXX-XXXX',
           ),
         ),
+          ],
+        )),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -110,7 +132,10 @@ Future<void> _addDevice(BuildContext context, bool tr) async {
       return;
     }
 
-    await CloudDeviceService.instance.pairDevice(pairingCode);
+    await CloudDeviceService.instance.pairDevice(pairingCode,
+      deviceId: deviceId.trim().toUpperCase(),
+      firmwareVersion: firmwareVersion.trim(),
+    );
 
     if (!context.mounted ||
         FirebaseAuth.instance.currentUser?.uid != uid) {
@@ -404,6 +429,8 @@ Future<void> _removeDevice(
                 itemBuilder: (context, index) {
                   final device = devices[index];
                   final data = device.data();
+                  final permissions = data['permissions'];
+                  final canMonitor = permissions is Map && permissions['monitor'] == true;
 
                   return Card(
                     child: ListTile(
@@ -417,10 +444,10 @@ Future<void> _removeDevice(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
     Text(device.id),
-    _CloudDeviceStatus(
+    if (canMonitor) _CloudDeviceStatus(
       key: ValueKey('${user.uid}/${device.id}'),
       deviceId: device.id,
-    ),
+    ) else Text(tr ? 'Uzaktan izleme aktif değil' : 'Remote monitoring inactive'),
   ],
 ),
 											trailing: PopupMenuButton<String>(
@@ -457,7 +484,7 @@ Future<void> _removeDevice(
     ),
   ],
 ),
-											onTap: () => Navigator.push(
+											onTap: !canMonitor ? null : () => Navigator.push(
   context,
   MaterialPageRoute(
     builder: (_) => CloudLiveMonitorPage(

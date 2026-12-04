@@ -107,27 +107,36 @@ exports.registerDevice = endpoint(async req => {
 
   const result = await db.runTransaction(async t => {
 
+    const production = await t.get(db.collection('manufacturedDevices').doc(deviceId));
+    if (!production.exists || production.data().status !== 'ACTIVE' ||
+        production.data().pairingHash !== hash(pairingCode)) {
+      throw new Failure(403, 'Production verification failed');
+    }
     const deviceSnap = await t.get(deviceRef);
     const uidSnap = await t.get(uidRef);
     const pairingSnap = await t.get(pairingRef);
 
     if (deviceSnap.exists &&
         deviceSnap.data().authUid !== authUid) {
-      throw new Failure(409, 'Device already registered');
+      console.warn('[REGISTRY] 409: Device already registered');
+        throw new Failure(409, 'Device already registered');
     }
 
     if (uidSnap.exists &&
         uidSnap.data().deviceId !== deviceId) {
-      throw new Failure(409, 'UID already registered');
+      console.warn('[REGISTRY] 409: UID already registered');
+        throw new Failure(409, 'UID already registered');
     }
 
     if (pairingSnap.exists &&
         pairingSnap.data().deviceId !== deviceId) {
-      throw new Failure(409, 'Pairing code already registered');
+      console.warn('[REGISTRY] 409: Pairing code already registered');
+        throw new Failure(409, 'Pairing code already registered');
     }
 
     if (deviceSnap.exists) {
       if (!uidSnap.exists || !pairingSnap.exists) {
+        console.warn('[REGISTRY] 409: Registration mismatch');
         throw new Failure(409, 'Registration mismatch');
       }
 
@@ -181,7 +190,8 @@ exports.registerDevice = endpoint(async req => {
 		})
 		.then(transaction => {
 			if (!transaction.committed) {
-				throw new Failure(409, 'RTDB ownership mismatch');
+				console.warn('[REGISTRY] 409: RTDB ownership mismatch');
+        throw new Failure(409, 'RTDB ownership mismatch');
 			}
 		});
 
@@ -198,87 +208,37 @@ exports.registerDevice = endpoint(async req => {
 		});
   return result;
 });
-async function resolvePairingCode(pairingCode) {
-
-  if (typeof pairingCode !== 'string') {
-    throw new Failure(400, 'Invalid pairing code');
-  }
-
-  const code = pairingCode.trim().toUpperCase();
-
-  if (!/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(code)) {
-    throw new Failure(400, 'Invalid pairing code');
-  }
-
-  const snap = await db.collection('deviceByPairingCode')
-    .doc(hash(code))
-    .get();
-
-  if (!snap.exists) {
-    throw new Failure(404, 'Device not found');
-  }
-
-  return snap.data().deviceId;
-}
-async function createDevicePairing(userUid, deviceId) {
-
-  const deviceRef = db.collection('devices')
-    .doc(deviceId);
-
-  const userDeviceRef = db.collection('users')
-    .doc(userUid)
-    .collection('devices')
-    .doc(deviceId);
-		
-	const memberRef = deviceRef.collection('members')
-		.doc(userUid);
-	
+async function createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion) {
+  const deviceRef = db.collection('devices').doc(deviceId);
+  const userDeviceRef = db.collection('users').doc(userUid).collection('devices').doc(deviceId);
+  const memberRef = deviceRef.collection('members').doc(userUid);
+  const productionRef = db.collection('manufacturedDevices').doc(deviceId);
+  const indexRef = db.collection('deviceByPairingCode').doc(hash(pairingCode));
   return db.runTransaction(async t => {
-
-    const deviceSnap = await t.get(deviceRef);
-    const pairingSnap = await t.get(userDeviceRef);
-
-    if (!deviceSnap.exists) {
-      throw new Failure(404, 'Device not found');
+    const [production, deviceSnap, saved, member, index] = await Promise.all([
+      t.get(productionRef), t.get(deviceRef), t.get(userDeviceRef), t.get(memberRef), t.get(indexRef)
+    ]);
+    if (!production.exists || production.data().status !== 'ACTIVE' ||
+        production.data().pairingHash !== hash(pairingCode)) {
+      throw new Failure(403, 'Production verification failed');
     }
-
     const device = deviceSnap.data();
-
-    if (device.wifiLicensed !== true) {
-      throw new Failure(403, 'Device not licensed');
+    if (device?.authUid === userUid) throw new Failure(403, 'Invalid user account');
+    const monitor = device?.wifiLicensed === true && index.exists && index.data().deviceId === deviceId;
+    const fields = {firmwareVersion, permissions: {monitor}};
+    if (saved.exists) t.update(userDeviceRef, fields);
+    else t.create(userDeviceRef, {...fields, name: device?.model || 'LynraControl', pairedAt: FieldValue.serverTimestamp()});
+    if (monitor && member.data()?.monitor !== true) {
+      t.set(memberRef, {monitor: true});
+      t.update(deviceRef, {pairingRevision: FieldValue.increment(1)});
+    } else if (!monitor && member.exists) {
+      t.delete(memberRef);
+      if (deviceSnap.exists) t.update(deviceRef, {pairingRevision: FieldValue.increment(1)});
     }
-
-    if (device.authUid === userUid) {
-      throw new Failure(403, 'Invalid user account');
-    }
-
-    if (pairingSnap.exists) {
-      return {
-        alreadyPaired: true
-      };
-    }
-
-    t.create(userDeviceRef, {
-      name: device.model,
-      pairedAt: FieldValue.serverTimestamp(),
-      permissions: {
-        monitor: true
-      }
-    });
-		
-		t.set(memberRef, {
-			monitor: true
-		});
-
-    t.update(deviceRef, {
-      pairingRevision: FieldValue.increment(1)
-    });
-
-    return {
-      alreadyPaired: false
-    };
+    return {alreadyPaired: saved.exists, monitor, sync: monitor || (deviceSnap.exists && member.exists)};
   });
 }
+
 async function syncDeviceAccess(deviceId) {
 
   const deviceRef = db.collection('devices')
@@ -362,22 +322,18 @@ exports.pairDevice = endpoint(async req => {
 
   await limit('pairDevice:' + userUid, 10, 60000);
 
-  const deviceId = await resolvePairingCode(
-    req.body.pairingCode
-  );
-
-  const result = await createDevicePairing(
-    userUid,
-    deviceId
-  );
-
-  await syncDeviceAccess(deviceId);
-
-  return {
-    ok: true,
-    deviceId,
-    alreadyPaired: result.alreadyPaired
-  };
+  const deviceId = productionId(req);
+  const {pairingCode, firmwareVersion} = req.body;
+  if (typeof pairingCode !== 'string' || !/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(pairingCode)) {
+    throw new Failure(400, 'Invalid pairing code');
+  }
+  if (typeof firmwareVersion !== 'string' || !/^(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})$/.test(firmwareVersion) ||
+      firmwareVersion.split('.').some(v => Number(v) > 255)) {
+    throw new Failure(400, 'Invalid firmware version');
+  }
+  const result = await createDevicePairing(userUid, deviceId, pairingCode, firmwareVersion);
+  if (result.sync) await syncDeviceAccess(deviceId);
+  return {ok: true, deviceId, alreadyPaired: result.alreadyPaired, monitor: result.monitor};
 });
 async function removeDevicePairing(userUid, deviceId) {
 
@@ -398,25 +354,22 @@ async function removeDevicePairing(userUid, deviceId) {
     const pairingSnap = await t.get(userDeviceRef);
     const memberSnap = await t.get(memberRef);
 
-    if (!deviceSnap.exists) {
-      throw new Failure(404, 'Device not found');
-    }
 
     if (!pairingSnap.exists && !memberSnap.exists) {
       return {
-        alreadyUnpaired: true
+        alreadyUnpaired: true, sync: deviceSnap.exists && deviceSnap.data().wifiLicensed === true
       };
     }
 
     t.delete(userDeviceRef);
     t.delete(memberRef);
 
-    t.update(deviceRef, {
+    if (deviceSnap.exists && memberSnap.exists) t.update(deviceRef, {
       pairingRevision: FieldValue.increment(1)
     });
 
     return {
-      alreadyUnpaired: false
+      alreadyUnpaired: false, sync: deviceSnap.exists && deviceSnap.data().wifiLicensed === true
     };
   });
 }
@@ -438,7 +391,7 @@ exports.unpairDevice = endpoint(async req => {
     deviceId
   );
 
-  await syncDeviceAccess(deviceId);
+  if (result.sync) await syncDeviceAccess(deviceId);
 
   return {
     ok: true,

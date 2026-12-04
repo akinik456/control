@@ -421,8 +421,7 @@ Future<void> _pairCurrentDevice() async {
   if (_pairing ||
       !_ble.isConnected ||
       _loading ||
-      _wifiLicensed != true ||
-      _wifiState != 5 ||
+
       code == null ||
       deviceId == null) return;
 
@@ -438,11 +437,19 @@ Future<void> _pairCurrentDevice() async {
     return;
   }
 
+  final version = _ble.firmwareVersion;
+  if (version == null || version.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(
+      'Firmware versiyonu okunamadı. Yeniden bağlanın.',
+      'Firmware version unavailable. Reconnect to the device.',
+    ))));
+    return;
+  }
   setState(() => _pairing = true);
 
   try {
     final pairedId = await CloudDeviceService.instance
-        .pairDevice(code);
+        .pairDevice(code, deviceId: deviceId, firmwareVersion: version);
 
     if (!mounted ||
         FirebaseAuth.instance.currentUser?.uid != uid) {
@@ -848,6 +855,8 @@ _wifiStatusTimer?.cancel();
 
                     const Divider(height: 1),
 
+                    _infoRow('Firmware', connected ? _ble.firmwareVersion : null),
+                    const Divider(height: 1),
                     _infoRow(
                       tr('Eşleştirme Kodu', 'Pairing Code'),
                       _pairingCode,
@@ -863,6 +872,7 @@ _wifiLicenseCard(),
 if (_wifiLicensed == true) ...[
   const SizedBox(height: 12),
   _wifiConfigCard(),
+],
 
   const SizedBox(height: 12),
 
@@ -870,7 +880,6 @@ if (_wifiLicensed == true) ...[
     onPressed: connected &&
             !_loading &&
             !_pairing &&
-            _wifiState == 5 &&
             _deviceId != null &&
             _pairingCode != null
         ? _pairCurrentDevice
@@ -890,7 +899,6 @@ if (_wifiLicensed == true) ...[
           : tr('Hesabıma Ekle', 'Add to My Account'),
     ),
   ),
-],
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.all(12),

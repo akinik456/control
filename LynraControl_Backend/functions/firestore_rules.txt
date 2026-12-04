@@ -25,18 +25,16 @@ service cloud.firestore {
 
 				match /devices/{deviceId} {
 					allow get: if request.auth != null
-						&& exists(
-							/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)
-						);
+						&& get(/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)).data.permissions.monitor == true
+                        && get(/databases/$(database)/documents/devices/$(deviceId)/members/$(request.auth.uid)).data.monitor == true;
 
 					allow list, write: if false;
 				}
 				
 				match /devices/{deviceId}/program/current {
 				allow get: if request.auth != null
-						&& exists(
-								/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)
-						);
+						&& get(/databases/$(database)/documents/users/$(request.auth.uid)/devices/$(deviceId)).data.permissions.monitor == true
+                        && get(/databases/$(database)/documents/devices/$(deviceId)/members/$(request.auth.uid)).data.monitor == true;
 
 				allow list, write: if false;
 		}
