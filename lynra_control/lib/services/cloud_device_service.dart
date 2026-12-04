@@ -94,6 +94,32 @@ class CloudDeviceService {
         data['firmwareVersion'] != firmwareVersion || data['firmwareVersionCode'] != code) throw StateError('INVALID_RESPONSE');
   }
 
+  Future<({String url, DateTime expiresAt})> createFirmwareUpdateLink({
+    required String deviceId, required String firmwareVersion,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('AUTH_REQUIRED');
+    if (!RegExp(r'^[A-F0-9]{12}$').hasMatch(deviceId) ||
+        _versionCode(firmwareVersion) == null) throw const FormatException('Invalid device or version');
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty || _auth.currentUser?.uid != user.uid) throw StateError('ACCOUNT_CHANGED');
+    final response = await http.post(
+      Uri.parse('https://europe-west1-lynracontrol.cloudfunctions.net/createFirmwareUpdateLink'),
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'deviceId': deviceId, 'firmwareVersion': firmwareVersion}),
+    ).timeout(const Duration(seconds: 35));
+    if (_auth.currentUser?.uid != user.uid) throw StateError('ACCOUNT_CHANGED');
+    if (response.statusCode != 200) throw StateError('Link HTTP ${response.statusCode}');
+    final data = jsonDecode(response.body);
+    if (data is! Map || data['ok'] != true || data['token'] is! String ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(data['token'] as String) || data['expiresAt'] is! int) {
+      throw StateError('INVALID_RESPONSE');
+    }
+    final expiry = DateTime.fromMillisecondsSinceEpoch(data['expiresAt'] as int);
+    if (!expiry.isAfter(DateTime.now())) throw StateError('LINK_EXPIRED');
+    return (url: Uri.https('lynra.app', '/firmware-update/').replace(fragment: data['token'] as String).toString(), expiresAt: expiry);
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> watchFirmwareCatalog() =>
       _db.collection('firmwareCatalog')
           .where('published', isEqualTo: true).snapshots();

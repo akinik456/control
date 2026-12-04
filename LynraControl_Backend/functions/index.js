@@ -725,3 +725,72 @@ exports.updateDeviceFirmwareVersion = endpoint(async req => {
     return {ok:true,deviceId,firmwareVersion,firmwareVersionCode};
   });
 });
+
+// Firmware update links: bearer capability, stored only as a hash.
+const firmwareLinks = db.collection('firmwareUpdateLinks');
+function firmwareLinkRef(req) {
+  const token=req.body.token;
+  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)) throw new Failure(400,'Invalid link');
+  return firmwareLinks.doc(hash(token));
+}
+function checkLink(d) {
+  if(!d||d.expiresAt.toMillis()<=Date.now()) throw new Failure(404,'Link invalid or expired');
+}
+function checkLinkDevice(d,f) {
+  if(!d||d.model!==f.model||d.target!==f.target||d.hardwareVersion!==f.hardwareVersion||
+     !Number.isInteger(d.firmwareVersionCode)||d.firmwareVersionCode>f.versionCode)
+    throw new Failure(409,'Device or version conflict');
+}
+function checkLinkCatalog(f,l) {
+  if(!f||f.published!==true||f.model!==l.model||f.target!==l.target||f.hardwareVersion!==l.hardwareVersion||f.version!==l.version||f.versionCode!==l.versionCode||f.sha256!==l.sha256)
+    throw new Failure(409,'Firmware unavailable');
+}
+exports.createFirmwareUpdateLink=endpoint(async req=>{
+  const owner=await uid(req), deviceId=productionId(req), version=req.body.firmwareVersion;
+  if(typeof version!=='string'||!/^(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})$/.test(version)||version.split('.').some(v=>Number(v)>255)) throw new Failure(400,'Invalid version');
+  await limit('createFirmwareUpdateLink:'+owner,10,60000);
+  const token=randomBytes(32).toString('hex'), expiresAt=Timestamp.fromMillis(Date.now()+24*3600000);
+  await db.runTransaction(async t=>{
+    const [saved,prod]=await Promise.all([t.get(db.collection('users').doc(owner).collection('devices').doc(deviceId)),t.get(db.collection('manufacturedDevices').doc(deviceId))]);
+    const d=saved.data();
+    if(!d||prod.data()?.status!=='ACTIVE') throw new Failure(403,'Device access denied');
+    const {model,target,hardwareVersion}=d;
+    if(typeof model!=='string'||!/^[A-Za-z0-9_-]{1,31}$/.test(model)||!['ESP32','ESP32-S3'].includes(target)||typeof hardwareVersion!=='string'||!/^[A-Za-z0-9_-]{1,31}$/.test(hardwareVersion)) throw new Failure(409,'Missing hardware identity');
+    const firmwareId=hash(JSON.stringify([model,target,hardwareVersion,version]));
+    const f=(await t.get(db.collection('firmwareCatalog').doc(firmwareId))).data();
+    const [a,b,c]=version.split('.').map(Number), versionCode=(a<<16)|(b<<8)|c;
+    if(!f||f.published!==true||f.model!==model||f.target!==target||f.hardwareVersion!==hardwareVersion||f.version!==version||f.versionCode!==versionCode||!Number.isInteger(d.firmwareVersionCode)||d.firmwareVersionCode>=versionCode) throw new Failure(409,'Firmware unavailable or not newer');
+    t.create(firmwareLinks.doc(hash(token)),{owner,deviceId,firmwareId,model,target,hardwareVersion,version,versionCode,sha256:f.sha256,expiresAt,used:false,createdAt:FieldValue.serverTimestamp()});
+  });
+  return {ok:true,token,expiresAt:expiresAt.toMillis()};
+});
+exports.validateFirmwareUpdateLink=endpoint(async req=>{
+  const ref=firmwareLinkRef(req);
+  await limit('validateFirmwareUpdateLink:'+req.ip,30,60000);
+  return db.runTransaction(async t=>{
+    const l=(await t.get(ref)).data();checkLink(l);
+    if(l.used) throw new Failure(409,'Link already completed');
+    const [saved,prod,fw]=await Promise.all([t.get(db.collection('users').doc(l.owner).collection('devices').doc(l.deviceId)),t.get(db.collection('manufacturedDevices').doc(l.deviceId)),t.get(db.collection('firmwareCatalog').doc(l.firmwareId))]);
+    if(prod.data()?.status!=='ACTIVE') throw new Failure(403,'Device access denied');
+    checkLinkDevice(saved.data(),l);const f=fw.data();checkLinkCatalog(f,l);
+    return {ok:true,deviceId:l.deviceId,expiresAt:l.expiresAt.toMillis(),firmware:{model:f.model,target:f.target,hardwareVersion:f.hardwareVersion,version:f.version,versionCode:f.versionCode,size:f.size,sha256:f.sha256,signature:f.signature,manifest:f.manifest,storagePath:f.storagePath,published:true}};
+  });
+});
+exports.completeFirmwareUpdateLink=endpoint(async req=>{
+  const ref=firmwareLinkRef(req), deviceId=productionId(req), {pairingCode,firmwareVersion}=req.body;
+  if(typeof pairingCode!=='string'||!/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(pairingCode)) throw new Failure(400,'Invalid pairing code');
+  await limit('completeFirmwareUpdateLink:'+req.ip,20,60000);
+  return db.runTransaction(async t=>{
+    const l=(await t.get(ref)).data();checkLink(l);
+    if(l.deviceId!==deviceId||l.version!==firmwareVersion) throw new Failure(409,'Link identity mismatch');
+    const dest=db.collection('users').doc(l.owner).collection('devices').doc(deviceId);
+    const [saved,prod,fw]=await Promise.all([t.get(dest),t.get(db.collection('manufacturedDevices').doc(deviceId)),t.get(db.collection('firmwareCatalog').doc(l.firmwareId))]);
+    if(prod.data()?.status!=='ACTIVE'||prod.data()?.pairingHash!==hash(pairingCode)) throw new Failure(403,'Production verification failed');
+    if(!l.used){
+      checkLinkDevice(saved.data(),l);checkLinkCatalog(fw.data(),l);
+      t.update(dest,{firmwareVersion:l.version,firmwareVersionCode:l.versionCode});
+      t.update(ref,{used:true,completedAt:FieldValue.serverTimestamp()});
+    }
+    return {ok:true,deviceId,firmwareVersion:l.version,firmwareVersionCode:l.versionCode,alreadyCompleted:l.used===true};
+  });
+});

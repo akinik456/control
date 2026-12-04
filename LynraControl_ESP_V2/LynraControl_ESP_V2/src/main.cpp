@@ -57,13 +57,15 @@ namespace
 #endif
   }
 
+  size_t cachedSketchSize = 0;
+
   void printMemoryStats()
   {
     Serial.printf("\n[MEM] UPTIME=%lu ms\n", (unsigned long)millis());
     printHeapStats("INTERNAL", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     printHeapStats("PSRAM", MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     Serial.printf("[MEM] FLASH CHIP=%u APP=%u bytes\n",
-                  (unsigned)ESP.getFlashChipSize(), (unsigned)ESP.getSketchSize());
+                  (unsigned)ESP.getFlashChipSize(), (unsigned)cachedSketchSize);
     const size_t total = LittleFS.totalBytes();
     if (total != 0)
       Serial.printf("[MEM] LITTLEFS TOTAL=%u USED=%u bytes\n",
@@ -157,6 +159,8 @@ else
 void setup()
 {
   Serial.begin(115200);
+  // Read image metadata before BLE and Wi-Fi workers start.
+  cachedSketchSize = ESP.getSketchSize();
 	
 	
 	

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/lynra_ble_service.dart';
 import '../services/cloud_device_service.dart';
@@ -124,6 +125,42 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
       if (mounted) setState(() { _busy = false; _cancellable = false; _progress = null; });
     }
   }
+  Future<void> _createUpdateLink() async {
+    if (_busy || _verified || _needsVerification) return;
+    final tr = AppPreferences.instance.isTurkish;
+    String t(String a, String b) => tr ? a : b;
+    setState(() { _busy = true; _status = t('Link oluşturuluyor...', 'Creating link...'); });
+    try {
+      final result = await CloudDeviceService.instance.createFirmwareUpdateLink(
+        deviceId: widget.deviceId, firmwareVersion: widget.firmware['version'] as String);
+      if (!mounted) return;
+      setState(() => _status = t('Güncelleme linki oluşturuldu.', 'Update link created.'));
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(t('Güncelleme linki', 'Update link')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('24 saat geçerli. Yalnızca güvendiğiniz kişiyle paylaşın.', 'Valid for 24 hours. Share only with someone you trust.')),
+          const SizedBox(height: 12),
+          SelectableText(result.url),
+          const SizedBox(height: 8),
+          Text('${t('Son geçerlilik', 'Expires')}: ${result.expiresAt.toLocal().toString().substring(0, 16)}'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('Kapat', 'Close'))),
+          FilledButton.icon(onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: result.url));
+            if (!mounted || !ctx.mounted) return;
+            Navigator.pop(ctx);
+            setState(() => _status = t('Link kopyalandı. İstediğiniz uygulamada paylaşabilirsiniz.', 'Link copied. Share it in any app.'));
+          }, icon: const Icon(Icons.copy), label: Text(t('Kopyala', 'Copy'))),
+        ],
+      ));
+    } catch (e) {
+      if (mounted) setState(() => _status = '${t('Hata', 'Error')}: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final device = widget.device, deviceId = widget.deviceId, firmware = widget.firmware;
@@ -160,7 +197,7 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
         if (_status.isNotEmpty) SelectableText(_status),
         if (_cancellable) TextButton(onPressed: _cancel ? null : () => setState(() { _cancel = true; _cancellable = false; }), child: Text(t('İptal', 'Cancel'))),
         const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.link),
+        OutlinedButton.icon(onPressed: _busy || _verified || _needsVerification ? null : _createUpdateLink, icon: const Icon(Icons.link),
           label: Text(t('Güncelleme linki oluştur', 'Create update link'))),
       ]),
     ));
