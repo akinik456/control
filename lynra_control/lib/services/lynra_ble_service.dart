@@ -228,7 +228,8 @@ class LynraBleService extends ChangeNotifier {
         (value[18] << 8) |
         (value[19] << 16) |
         (value[20] << 24);
-    if (type == 0x41 ||
+    if (type == 0x56 ||
+    type == 0x41 ||
     type == 0x43 ||
     type == 0x45 ||
     type == 0x61 ||
@@ -352,7 +353,7 @@ class LynraBleService extends ChangeNotifier {
   }
 
   Future<void> scan() async {
-    if (scanning || connecting || isConnected) return;
+    if (scanning || connecting || isConnected || commandBusy) return;
     final permissions = await [
       Permission.bluetoothScan,
       Permission.bluetoothConnect,
@@ -399,7 +400,7 @@ class LynraBleService extends ChangeNotifier {
   }
 
   Future<void> connect(BluetoothDevice device) async {
-    if (connecting || isConnected) return;
+    if (connecting || isConnected || commandBusy) return;
     _update(() {
       connecting = true;
       firmwareVersionCode = null;
@@ -878,6 +879,144 @@ Future<int> readWifiState() async {
     _update(() => commandBusy = false);
   }
 }
+  // Signed OTA transport. The caller must verify the downloaded SHA-256
+  // and obtain explicit user confirmation before calling this method.
+  Future<void> transferFirmware({
+    required String expectedDeviceId,
+    required Uint8List image,
+    required Uint8List manifest,
+    required void Function(int sent, int total) onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    final rx = connectedRx;
+    if (_disposed || !isConnected || connecting || commandBusy ||
+        pendingAck != null || rx == null) {
+      throw StateError('BLE device not ready');
+    }
+    final bytes = Uint8List.fromList(image);
+    final signed = Uint8List.fromList(manifest);
+    if (signed.length != 169 || bytes.isEmpty) {
+      throw const FormatException('Invalid firmware manifest');
+    }
+    final header = ByteData.sublistView(signed);
+    final version = header.getUint32(4, Endian.little);
+    String field(int offset) {
+      final raw = signed.sublist(offset, offset + 32);
+      final end = raw.indexOf(0);
+      if (end <= 0 || raw.skip(end).any((b) => b != 0)) {
+        throw const FormatException('Invalid manifest identity');
+      }
+      return ascii.decode(raw.take(end).toList());
+    }
+    final target = switch (signed[8]) { 1 => 'ESP32', 2 => 'ESP32-S3', _ => null };
+    final current = firmwareVersionCode;
+    if (header.getUint32(0, Endian.little) != bytes.length ||
+        current == null || version <= current || version > 0xffffff ||
+        target == null || target != deviceTarget || field(9) != deviceModel ||
+        field(41) != hardwareVersion ||
+        !RegExp(r'^[A-F0-9]{12}$').hasMatch(expectedDeviceId)) {
+      throw StateError('Firmware/device mismatch');
+    }
+    _update(() => commandBusy = true);
+    bool beginAttempted = false;
+    bool endAttempted = false;
+    void check() {
+      if (_disposed || !isConnected || connectedRx != rx) {
+        throw StateError('BLE disconnected');
+      }
+    }
+    void cancelCheck() {
+      if (isCancelled?.call() == true) throw StateError('OTA cancelled');
+    }
+    try {
+      while (_ioResponse != null) {
+        check();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      check();
+      final id = await _requestProgramPacket(rx, 0x62, []);
+      check();
+      if (id.length != 6 || id.map((b) => b.toRadixString(16).padLeft(2, '0')).join().toUpperCase() != expectedDeviceId) {
+        throw StateError('Wrong BLE device');
+      }
+      cancelCheck();
+      final capacity = await _firmwareRequest(rx, 0x50, []);
+      if (bytes.length > capacity) throw StateError('Firmware exceeds OTA capacity');
+      cancelCheck();
+      beginAttempted = true;
+      if (await _firmwareRequest(rx, 0x51, signed) != 0) {
+        throw StateError('Invalid OTA start offset');
+      }
+      onProgress(0, bytes.length);
+      for (int offset = 0; offset < bytes.length;) {
+        cancelCheck();
+        final end = offset + 200 < bytes.length ? offset + 200 : bytes.length;
+        final received = await _firmwareRequest(rx, 0x52, [
+          for (int i = 0; i < 4; i++) (offset >> (8 * i)) & 255,
+          ...bytes.sublist(offset, end),
+        ]);
+        if (received != end) throw StateError('Invalid OTA offset');
+        offset = end;
+        onProgress(offset, bytes.length);
+      }
+      cancelCheck();
+      endAttempted = true;
+      if (await _firmwareRequest(rx, 0x53, []) != bytes.length) {
+        throw StateError('OTA finish result unknown');
+      }
+      // END selects the boot partition; only reconnect/version verification
+      // can establish that the new firmware actually booted.
+      if (await _firmwareRequest(rx, 0x55, []) != bytes.length) {
+        throw StateError('OTA reboot result unknown');
+      }
+      for (var i = 0; i < 20 && isConnected && connectedRx == rx; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } catch (e) {
+      if (beginAttempted && !endAttempted && !_disposed && isConnected && connectedRx == rx) {
+        try { await _firmwareRequest(rx, 0x54, []); } catch (_) {
+          debugPrint('FW_ABORT result unknown');
+        }
+      }
+      if (endAttempted) throw StateError('OTA final result requires reconnect: $e');
+      rethrow;
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
+
+  Future<int> _firmwareRequest(BluetoothCharacteristic rx, int cmd, List<int> payload) async {
+    final seq = nextSeq++;
+    final frame = buildFrame(cmd, seq, payload);
+    final response = Completer<List<int>>();
+    _readSeq = seq;
+    _readType = 0x56;
+    _readResponse = response;
+    try {
+      for (int attempt = 0; attempt < 3; attempt++) {
+        if (_disposed || !isConnected || connectedRx != rx) throw StateError('BLE disconnected');
+        try {
+          if (!response.isCompleted) {
+            await rx.write(frame, withoutResponse: cmd == 0x52 && rx.properties.writeWithoutResponse);
+          }
+          final data = await response.future.timeout(Duration(seconds: cmd == 0x51 ? 12 : cmd == 0x53 ? 15 : 4));
+          if (data.length != 9 || data[0] != cmd) throw const FormatException('Invalid OTA reply');
+          final reply = ByteData.sublistView(Uint8List.fromList(data));
+          final error = reply.getUint32(1, Endian.little);
+          if (error != 0) throw StateError('FW command 0x${cmd.toRadixString(16)} error 0x${error.toRadixString(16)}');
+          return reply.getUint32(5, Endian.little);
+        } on TimeoutException {
+          debugPrint('FW TIMEOUT: CMD=$cmd SEQ=$seq ATTEMPT=$attempt');
+        }
+      }
+      throw TimeoutException('OTA command $cmd');
+    } finally {
+      _readSeq = null;
+      _readType = null;
+      _readResponse = null;
+    }
+  }
+
   Future<ControlProgram> readProgram() async {
     final rx = connectedRx;
     if (_disposed || !isConnected || rx == null || connecting ||

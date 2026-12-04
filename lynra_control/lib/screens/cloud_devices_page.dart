@@ -5,6 +5,7 @@ import 'dart:async';
 import '../services/cloud_device_service.dart';
 import '../core/theme/app_preferences.dart';
 import 'cloud_live_monitor_page.dart';
+import 'firmware_update_page.dart';
 import 'package:firebase_database/firebase_database.dart';
 class CloudDevicesPage extends StatefulWidget {
   const CloudDevicesPage({super.key});
@@ -453,8 +454,23 @@ Future<void> _removeDevice(
     Text(device.id),
     Text('Firmware: ${data["firmwareVersion"] ?? (tr ? "Bilinmiyor" : "Unknown")}'),
     if (update != null)
-      Text('${tr ? "Güncelle" : "Update"} (${update["version"]})',
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))
+      InkWell(
+        onTap: _busy ? null : () {
+          if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+          Navigator.push(context, MaterialPageRoute(
+            builder: (_) => FirmwareUpdatePage(
+              deviceId: device.id,
+              device: Map<String, dynamic>.unmodifiable(data),
+              firmware: Map<String, dynamic>.unmodifiable(update),
+            ),
+          ));
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text('${tr ? "Güncelle" : "Update"} (${update["version"]})',
+            style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        ),
+      )
     else if (catalogSnapshot.hasError)
       Text(tr ? 'Güncelleme kontrolü yapılamadı' : 'Update check unavailable'),
     if (canMonitor) _CloudDeviceStatus(

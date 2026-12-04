@@ -695,3 +695,33 @@ exports.publishFirmware = onRequest({...options, timeoutSeconds:120, memory:'512
     res.json({ok:true,firmwareId,alreadyPublished:false});
   } catch(e){if(!e.status) console.error('Firmware publish error',e.code||e.name);res.status(e.status||500).json({error:e.status?e.message:'Server error'});}
 });
+
+// Update only the authenticated user's existing device record.
+exports.updateDeviceFirmwareVersion = endpoint(async req => {
+  const userUid = await uid(req);
+  const deviceId = productionId(req);
+  const {pairingCode, firmwareVersion, model, target, hardwareVersion} = req.body;
+  if (typeof pairingCode !== 'string' || !/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/.test(pairingCode) ||
+      typeof firmwareVersion !== 'string' || !/^(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d{0,2})$/.test(firmwareVersion) ||
+      firmwareVersion.split('.').some(v => Number(v)>255) ||
+      typeof model !== 'string' || !/^[A-Za-z0-9_-]{1,31}$/.test(model) ||
+      !['ESP32','ESP32-S3'].includes(target) || typeof hardwareVersion !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,31}$/.test(hardwareVersion)) throw new Failure(400,'Invalid firmware metadata');
+  await limit('updateDeviceFirmwareVersion:'+userUid,10,60000);
+  const [a,b,c]=firmwareVersion.split('.').map(Number);
+  const firmwareVersionCode=(a<<16)|(b<<8)|c;
+  const ref=db.collection('users').doc(userUid).collection('devices').doc(deviceId);
+  const production=db.collection('manufacturedDevices').doc(deviceId);
+  const catalog=db.collection('firmwareCatalog').doc(hash(JSON.stringify([model,target,hardwareVersion,firmwareVersion])));
+  return db.runTransaction(async t=>{
+    const [saved,prod,fw]=await Promise.all([t.get(ref),t.get(production),t.get(catalog)]);
+    if(!saved.exists) throw new Failure(404,'Saved device not found');
+    if(prod.data()?.status!=='ACTIVE'||prod.data()?.pairingHash!==hash(pairingCode)) throw new Failure(403,'Production verification failed');
+    const d=saved.data(), f=fw.data();
+    if(d.model!==model||d.target!==target||d.hardwareVersion!==hardwareVersion||
+       !f||f.published!==true||f.model!==model||f.target!==target||f.hardwareVersion!==hardwareVersion||f.version!==firmwareVersion||f.versionCode!==firmwareVersionCode) throw new Failure(409,'Firmware identity mismatch');
+    if(!Number.isInteger(d.firmwareVersionCode)||d.firmwareVersionCode>firmwareVersionCode) throw new Failure(409,'Version conflict');
+    if(d.firmwareVersionCode!==firmwareVersionCode||d.firmwareVersion!==firmwareVersion) t.update(ref,{firmwareVersion,firmwareVersionCode});
+    return {ok:true,deviceId,firmwareVersion,firmwareVersionCode};
+  });
+});

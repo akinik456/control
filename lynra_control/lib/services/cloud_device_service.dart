@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
@@ -12,6 +14,85 @@ class CloudDeviceService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  Future<({Uint8List image, Uint8List manifest})> downloadFirmware(
+      Map<String, dynamic> device, Map<String, dynamic> firmware) async {
+    final current = _versionCode(device['firmwareVersion']);
+    final version = _versionCode(firmware['version']);
+    final size = firmware['size'];
+    final model = firmware['model'];
+    final hw = firmware['hardwareVersion'];
+    final target = firmware['target'];
+    final identity = RegExp(r'^[A-Za-z0-9_-]{1,31}$');
+    if (current == null || version == null || version <= current ||
+        device['firmwareVersionCode'] != current ||
+        firmware['versionCode'] != version || firmware['published'] != true ||
+        model is! String || hw is! String || !identity.hasMatch(model) ||
+        !identity.hasMatch(hw) || !['ESP32', 'ESP32-S3'].contains(target) ||
+        model != device['model'] || hw != device['hardwareVersion'] ||
+        target != device['target'] || size is! int || size < 24 || size > 4194304) {
+      throw const FormatException('Invalid firmware catalog');
+    }
+    final path = 'firmware/$model/$target/${firmware['version']}/$hw.bin';
+    if (firmware['storagePath'] != path) throw const FormatException('Invalid storage path');
+    final manifest = base64Decode(firmware['manifest'] as String);
+    if (manifest.length != 169) throw const FormatException('Invalid manifest length');
+    final bytes = ByteData.sublistView(manifest);
+    bool fieldMatches(int offset, String text) {
+      final expected = [...ascii.encode(text), ...List<int>.filled(32-text.length, 0)];
+      for (var i=0; i<32; i++) {
+        if (manifest[offset+i] != expected[i]) return false;
+      }
+      return true;
+    }
+    final digest = manifest.sublist(73,105).map((b)=>b.toRadixString(16).padLeft(2,'0')).join();
+    if (bytes.getUint32(0, Endian.little) != size ||
+        bytes.getUint32(4, Endian.little) != version ||
+        manifest[8] != (target == 'ESP32' ? 1 : 2) ||
+        !fieldMatches(9, model) || !fieldMatches(41, hw) ||
+        firmware['sha256'] != digest ||
+        firmware['signature'] != base64Encode(manifest.sublist(105))) {
+      throw const FormatException('Manifest/catalog mismatch');
+    }
+    final client = http.Client();
+    try {
+      final url = Uri.parse('https://firebasestorage.googleapis.com/v0/b/lynracontrol.firebasestorage.app/o/${Uri.encodeComponent(path)}?alt=media');
+      final response = await client.send(http.Request('GET', url)).timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) throw StateError('Storage HTTP ${response.statusCode}');
+      final buffer = BytesBuilder(copy: false);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+        if (buffer.length + chunk.length > size) throw const FormatException('Firmware size mismatch');
+        buffer.add(chunk);
+      }
+      final image = buffer.takeBytes();
+      if (image.length != size || sha256.convert(image).toString() != digest ||
+          image[0] != 0xe9 || ByteData.sublistView(image).getUint16(12, Endian.little) != (target == 'ESP32' ? 0 : 9)) {
+        throw const FormatException('Firmware integrity check failed');
+      }
+      return (image: image, manifest: manifest);
+    } finally { client.close(); }
+  }
+
+  Future<void> updateDeviceFirmwareVersion({required String expectedUid,
+    required String deviceId, required String pairingCode,
+    required String firmwareVersion, required String model,
+    required String target, required String hardwareVersion}) async {
+    final user = _auth.currentUser;
+    final code = _versionCode(firmwareVersion);
+    if (user == null || user.uid != expectedUid || code == null) throw StateError('Invalid account or version');
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty || _auth.currentUser?.uid != expectedUid) throw StateError('ACCOUNT_CHANGED');
+    final response = await http.post(Uri.parse('https://europe-west1-lynracontrol.cloudfunctions.net/updateDeviceFirmwareVersion'),
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'deviceId': deviceId, 'pairingCode': pairingCode,
+        'firmwareVersion': firmwareVersion, 'model': model, 'target': target,
+        'hardwareVersion': hardwareVersion})).timeout(const Duration(seconds: 35));
+    if (_auth.currentUser?.uid != expectedUid) throw StateError('ACCOUNT_CHANGED');
+    if (response.statusCode != 200) throw StateError('Version sync HTTP ${response.statusCode}');
+    final data = jsonDecode(response.body);
+    if (data is! Map || data['ok'] != true || data['deviceId'] != deviceId ||
+        data['firmwareVersion'] != firmwareVersion || data['firmwareVersionCode'] != code) throw StateError('INVALID_RESPONSE');
+  }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchFirmwareCatalog() =>
       _db.collection('firmwareCatalog')
