@@ -12,6 +12,7 @@ idf_component_register(
         "firebase_monitor_config.cpp"
         "firebase_program_publisher.cpp"
         "firebase_session.cpp"
+        "firebase_tls.cpp"
         "firmware_update.cpp"
         "lynra_protocol.cpp"
         "main.cpp"

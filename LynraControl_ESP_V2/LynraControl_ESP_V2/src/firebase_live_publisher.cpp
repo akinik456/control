@@ -1,3 +1,4 @@
+#include "firebase_tls.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -85,7 +86,7 @@ void FirebaseLivePublisher_Poll()
         "/live.json?auth=" + token;
 
     WiFiClientSecure client;
-    client.setInsecure(); // Gecici test
+    if (!FirebaseTls_Prepare(client)) return;
 
     HTTPClient http;
 

@@ -1,3 +1,4 @@
+#include "firebase_tls.h"
 #include "firebase_session.h"
 #include "wifi_config.h"
 #include <ArduinoJson.h>
@@ -26,7 +27,7 @@ bool Firebase_RefreshSession()
     return false;
 
   WiFiClientSecure client;
-  client.setInsecure(); // Geçici test
+  if (!FirebaseTls_Prepare(client)) return false;
 
   HTTPClient http;
 
@@ -117,7 +118,7 @@ void FirebaseSession_Begin()
       !Firebase_HasStoredIdentity())
   {
     WiFiClientSecure client;
-    client.setInsecure(); // Yalnızca ilk bağlantı testi için
+    if (!FirebaseTls_Prepare(client)) return;
 
     HTTPClient http;
 
@@ -194,6 +195,9 @@ void FirebaseSession_Poll()
 
     if (WiFi.status() != WL_CONNECTED)
         return;
+
+    WiFiClientSecure timeCheck;
+    if (!FirebaseTls_Prepare(timeCheck)) return;
 
     const uint32_t now = millis();
 

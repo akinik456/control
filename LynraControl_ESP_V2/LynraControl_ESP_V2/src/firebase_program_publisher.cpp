@@ -1,3 +1,4 @@
+#include "firebase_tls.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -159,7 +160,7 @@ namespace
                      ProgramBodyStream* stream = nullptr)
     {
         WiFiClientSecure client;
-        client.setInsecure(); // Gecici prototip
+        if (!FirebaseTls_Prepare(client)) return false;
 
         HTTPClient http;
 
