@@ -622,6 +622,37 @@ if (type == 0x6A)
             return;
         }
 
+        // Persistent IO ownership and cloud write permissions.
+        // Four uint32 masks, little-endian, in DeviceConfig::IoSettings order.
+        if (type == 0x78) {
+            DeviceApi::IoSettings settings{};
+            if (value.size() == 27 && !DeviceApi::programActive() &&
+                DeviceApi::readIoSettings(settings)) {
+                const uint32_t masks[4] = {settings.modbusInputMask,
+                    settings.modbusOutputMask, settings.cloudInputMask,
+                    settings.cloudOutputMask};
+                uint8_t payload[16] = {};
+                for (int m = 0; m < 4; ++m)
+                    for (int i = 0; i < 4; ++i)
+                        payload[4*m+i] = uint8_t(masks[m] >> (8*i));
+                sendReadFrame(0x79, seq, payload, sizeof(payload));
+            }
+            unlockAccess();
+            return;
+        }
+        if (type == 0x7A) {
+            uint8_t result = 0;
+            if (value.size() == 43 && !DeviceApi::programActive()) {
+                const DeviceApi::IoSettings settings = {
+                    fwU32(data+23), fwU32(data+27),
+                    fwU32(data+31), fwU32(data+35)};
+                result = DeviceApi::setIoSettings(BLE_CHANNEL, settings) ? 1 : 0;
+            }
+            sendReadFrame(0x7B, seq, &result, 1);
+            unlockAccess();
+            return;
+        }
+
         // Production status: active identity is available after reboot.
         if (type == 0x72) {
             if (value.size() == 27 && !DeviceApi::programActive()) {

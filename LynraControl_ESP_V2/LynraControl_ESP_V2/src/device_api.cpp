@@ -86,6 +86,17 @@ namespace DeviceApi
                 DeviceAccess::give();
         }
     };
+    bool readIoSettings(IoSettings &settings) {
+        Guard g;
+        return g.held && DeviceConfig::readIoSettings(settings);
+    }
+    bool setIoSettings(Channel channel, const IoSettings &settings) {
+        Guard g;
+        if (!g.held || (channel != Channel::Ble && channel != Channel::Serial) ||
+            DeviceAccess::currentLock() != DeviceAccess::Lock::None) return false;
+        return DeviceConfig::saveIoSettings(settings);
+    }
+
     bool readRs232Events() { return DeviceConfig::rs232EventsEnabled(); }
     bool setRs232Events(Channel channel, bool enabled) {
         Guard g;

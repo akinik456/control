@@ -1,6 +1,7 @@
 #pragma once
 #include "device_data.h"
 #include "device_access.h"
+#include "device_config.h"
 #include <stdint.h>
 
 namespace DeviceApi {
@@ -16,6 +17,9 @@ struct DeviceInfo {
 bool readInfo(DeviceInfo &info);
 bool readPairingCode(char *dest, size_t capacity);
 bool readWifiLicense();
+using IoSettings = DeviceConfig::IoSettings;
+bool readIoSettings(IoSettings &settings);
+bool setIoSettings(DeviceAccess::Channel channel, const IoSettings &settings);
 bool readRs232Events();
 bool setRs232Events(DeviceAccess::Channel channel, bool enabled);
 uint8_t readWifiState();

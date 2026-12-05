@@ -9,6 +9,17 @@
 #define LYNRA_FW_STR(x) LYNRA_FW_STR_IMPL(x)
 
 namespace DeviceConfig {
+struct IoSettings {
+    uint32_t modbusInputMask;
+    uint32_t modbusOutputMask;
+    uint32_t cloudInputMask;
+    uint32_t cloudOutputMask;
+};
+static_assert(sizeof(IoSettings) == 16, "IO settings size");
+// Read/write under DeviceAccess guard; init runs before communication tasks.
+bool readIoSettings(IoSettings &settings);
+bool saveIoSettings(const IoSettings &settings);
+bool validIoSettings(const IoSettings &settings);
 bool init();
 bool rs232EventsEnabled();
 bool saveRs232Events(bool enabled);

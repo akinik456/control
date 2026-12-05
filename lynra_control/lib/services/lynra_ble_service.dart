@@ -241,7 +241,9 @@ class LynraBleService extends ChangeNotifier {
     type == 0x6D ||
     type == 0x6F ||
     type == 0x71 ||
-    type == 0x77) {
+    type == 0x77 ||
+    type == 0x79 ||
+    type == 0x7B) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -829,6 +831,61 @@ Future<bool> setRs232Events(bool enabled) async {
   }
   return data[0] == 1;
 }
+
+  Future<List<int>> readIoSettings() async {
+    final data = await _requestWifiPacket(0x78, []);
+    return _decodeIoSettings(data);
+  }
+
+  List<int> _decodeIoSettings(List<int> data) {
+    if (data.length != 16) {
+      throw const FormatException('Invalid I/O settings response');
+    }
+    final bytes = ByteData.sublistView(Uint8List.fromList(data));
+    return List<int>.generate(4, (i) => bytes.getUint32(i * 4, Endian.little));
+  }
+
+  Future<void> saveIoSettings(List<int> masks) async {
+    if (masks.length != 4 || masks.any((m) => m < 0 || m > 0xffffffff) ||
+        (masks[0] & masks[2]) != 0 || (masks[1] & masks[3]) != 0) {
+      throw const FormatException('Invalid I/O settings');
+    }
+    final expected = List<int>.of(masks);
+    final rx = connectedRx;
+    if (_disposed || !isConnected || rx == null || connecting ||
+        commandBusy || pendingAck != null) {
+      throw StateError('BLE device not ready');
+    }
+    _update(() => commandBusy = true);
+    void check() {
+      if (_disposed || !isConnected || connectedRx != rx) {
+        throw StateError('BLE disconnected');
+      }
+    }
+    try {
+      while (_ioResponse != null) {
+        check();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      check();
+      final payload = <int>[
+        for (final mask in expected)
+          for (int i = 0; i < 4; i++) (mask >> (8 * i)) & 255,
+      ];
+      final result = await _requestProgramPacket(rx, 0x7A, payload);
+      check();
+      if (result.length != 1 || result[0] != 1) {
+        throw StateError('I/O settings write rejected');
+      }
+      final actual = _decodeIoSettings(await _requestProgramPacket(rx, 0x78, []));
+      check();
+      if (!listEquals(expected, actual)) {
+        throw StateError('I/O settings verification failed');
+      }
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
 
 Future<int> readWifiState() async {
   final data = await _requestWifiPacket(0x6A, []);
