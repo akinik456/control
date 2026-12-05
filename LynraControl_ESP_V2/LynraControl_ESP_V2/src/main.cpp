@@ -3,7 +3,6 @@
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include <esp_heap_caps.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 #include <stdlib.h>
@@ -25,54 +24,8 @@
 
 bool plcRunAtBoot(); // Boot-only entry point in plc_manager.cpp
 
-// Temporary heap buffer: avoid both static DRAM overflow and task stack overflow.
 namespace
 {
-
-  void printHeapStats(const char *name, uint32_t caps)
-  {
-    multi_heap_info_t info = {};
-    heap_caps_get_info(&info, caps);
-    Serial.printf("[MEM] %s TOTAL=%u USED=%u FREE=%u MIN_FREE=%u LARGEST=%u bytes\n",
-                  name, (unsigned)(info.total_allocated_bytes + info.total_free_bytes),
-                  (unsigned)info.total_allocated_bytes, (unsigned)info.total_free_bytes,
-                  (unsigned)info.minimum_free_bytes, (unsigned)info.largest_free_block);
-  }
-
-  void printTaskStackStats()
-  {
-#if defined(CONFIG_FREERTOS_USE_TRACE_FACILITY) && CONFIG_FREERTOS_USE_TRACE_FACILITY
-    const UBaseType_t capacity = uxTaskGetNumberOfTasks() + 4;
-    TaskStatus_t *tasks = static_cast<TaskStatus_t *>(calloc(capacity, sizeof(TaskStatus_t)));
-    if (!tasks) { Serial.println("[STACK] SNAPSHOT ALLOC FAILED"); return; }
-    const UBaseType_t count = uxTaskGetSystemState(tasks, capacity, nullptr);
-    Serial.printf("[STACK] TASKS=%u (minimum unused stack, bytes)\n", (unsigned)count);
-    for (UBaseType_t i = 0; i < count; ++i)
-      Serial.printf("[STACK] %-16s FREE_MIN=%u PRIO=%u\n",
-                    tasks[i].pcTaskName, (unsigned)tasks[i].usStackHighWaterMark,
-                    (unsigned)tasks[i].uxCurrentPriority);
-    free(tasks);
-#else
-    Serial.println("[STACK] TRACE FACILITY DISABLED");
-#endif
-  }
-
-  size_t cachedSketchSize = 0;
-
-  void printMemoryStats()
-  {
-    Serial.printf("\n[MEM] UPTIME=%lu ms\n", (unsigned long)millis());
-    printHeapStats("INTERNAL", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    printHeapStats("PSRAM", MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    Serial.printf("[MEM] FLASH CHIP=%u APP=%u bytes\n",
-                  (unsigned)ESP.getFlashChipSize(), (unsigned)cachedSketchSize);
-    const size_t total = LittleFS.totalBytes();
-    if (total != 0)
-      Serial.printf("[MEM] LITTLEFS TOTAL=%u USED=%u bytes\n",
-                    (unsigned)total, (unsigned)LittleFS.usedBytes());
-    else
-      Serial.println("[MEM] LITTLEFS unavailable");
-  }
 
   void restoreProgramFromFlash()
   {
@@ -159,8 +112,6 @@ else
 void setup()
 {
   Serial.begin(115200);
-  // Read image metadata before BLE and Wi-Fi workers start.
-  cachedSketchSize = ESP.getSketchSize();
 	
 	
 	
@@ -227,18 +178,5 @@ void loop()
   plcLoop();
   bleLoop();
   serialInterfaceLoop();
-  static uint32_t lastMemoryReport = 0;
-  const uint32_t now = millis();
-  if (now - lastMemoryReport >= 5000)
-  {
-    lastMemoryReport = now;
-    printMemoryStats();
-    static uint32_t lastStackReport = 0;
-    if (now - lastStackReport >= 30000)
-    {
-      lastStackReport = now;
-      printTaskStackStats();
-    }
-  }
   delay(1);
 }
