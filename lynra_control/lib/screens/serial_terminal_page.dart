@@ -37,22 +37,69 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   int _received = 0, _total = 0;
   Uint8List? _verifiedProgram;
   Completer<String>? _reply;
+  String _replyPrefix = 'OK';
   String _rxLine = '';
+  String? _model;
+  int _inputCount = 0, _outputCount = 0;
+  Timer? _statusTimer;
+  bool _quietState = false, _quietIo = false;
+  bool _polling = false;
+  bool _multiReply = false;
+  bool _manualPending = false;
+  Timer? _manualTimer;
+  DateTime _nextPoll = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _state;
+  bool? _manual;
+  int? _inputs, _outputs;
+  DateTime? _lastIo, _lastState;
   bool _disposing = false;
   bool _disconnecting = false;
-  bool get _ready => _connected && !_reading && !_disconnecting && !_disposing;
+  bool get _ready => _connected && !_reading && !_disconnecting && !_disposing && !_polling && !_multiReply && !_manualPending && _reply == null;
+
+  bool get _uiReady => _connected && !_reading && !_disconnecting && !_disposing && !_multiReply && !_manualPending && (_polling || _reply == null);
+  bool _queued = false;
+
+  Future<void> _afterPoll(void Function() action) async {
+    if (!_uiReady || _queued) return;
+    final port = _port;
+    _queued = true;
+    try {
+      while (_polling && identical(port, _port) && !_disposing) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      if (identical(port, _port) && _ready) action();
+    } finally {
+      _queued = false;
+    }
+  }
 
   void _receive(Uint8List data) {
     if (_disposing || _disconnecting) return;
     final text = ascii.decode(data, allowInvalid: true);
-    _appendLog(text);
+
     for (final c in text.codeUnits) {
       if (c == 13 || c == 10) {
         final line = _rxLine;
         _rxLine = '';
+        if (line.isNotEmpty) {
+          final silent = (_quietState && line.startsWith('OK STATE=')) ||
+              (_quietIo && line.startsWith('OK IN=') && line.contains(' MANUAL='));
+          if (line.startsWith('OK STATE=')) _quietState = false;
+          if (line.startsWith('OK IN=') && line.contains(' MANUAL=')) _quietIo = false;
+          if (!silent) _appendLog('$line\n');
+        }
+        if (_multiReply && (line == 'END' || line.startsWith('END NEXT=') || line.startsWith('ERR'))) {
+          if (mounted) setState(() => _multiReply = false);
+        }
+        if (_manualPending && (line.startsWith('OK') || line.startsWith('ERR'))) {
+          _manualTimer?.cancel();
+          if (mounted) setState(() => _manualPending = false);
+        }
+        _parseDeviceInfo(line);
+        _parseStatus(line);
         final reply = _reply;
         if (reply != null && !reply.isCompleted &&
-            (line.startsWith('OK') || line.startsWith('ERR'))) {
+            (line.startsWith('ERR') || line.startsWith(_replyPrefix))) {
           reply.complete(line);
         }
       } else {
@@ -62,18 +109,90 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
     }
   }
 
-  Future<String> _request(String command) async {
+  void _parseDeviceInfo(String line) {
+    final match = RegExp(r'^OK MODEL=(\S+).* INPUTS=([0-9]+) OUTPUTS=([0-9]+)$').firstMatch(line);
+    if (match == null || !mounted || _disposing || _disconnecting) return;
+    final inputs = int.tryParse(match.group(2)!);
+    final outputs = int.tryParse(match.group(3)!);
+    if (inputs == null || outputs == null || inputs > 32 || outputs > 32) return;
+    if (_model == match.group(1) && _inputCount == inputs && _outputCount == outputs) return;
+    setState(() {
+      _model = match.group(1);
+      _inputCount = inputs;
+      _outputCount = outputs;
+    });
+  }
+
+  void _parseStatus(String line) {
+    if (!mounted || _disposing || _disconnecting) return;
+    final state = RegExp(r'^OK STATE=(STOP|RUN|PROGRAMMING)$').firstMatch(line);
+    final io = RegExp(r'^OK IN=0x([0-9A-Fa-f]{8}) OUT=0x([0-9A-Fa-f]{8}) MANUAL=([01]) TIME_MS=[0-9]+$').firstMatch(line);
+    if (state != null) {
+      _lastState = DateTime.now();
+      if (_state != state.group(1)) setState(() => _state = state.group(1));
+    } else if (io != null) {
+      final inputs = int.parse(io.group(1)!, radix: 16);
+      final outputs = int.parse(io.group(2)!, radix: 16);
+      final manual = io.group(3) == '1';
+      _lastIo = DateTime.now();
+      if (_inputs != inputs || _outputs != outputs || _manual != manual) {
+        setState(() { _inputs = inputs; _outputs = outputs; _manual = manual; });
+      }
+    }
+  }
+
+  Future<void> _pollStatus() async {
+    if (!_ready || _queued || DateTime.now().isBefore(_nextPoll)) return;
+    final now = DateTime.now();
+    if ((_lastIo != null && now.difference(_lastIo!).inSeconds >= 3) ||
+        (_lastState != null && now.difference(_lastState!).inSeconds >= 3)) {
+      setState(() {
+        if (_lastIo != null && now.difference(_lastIo!).inSeconds >= 3) {
+          _inputs = _outputs = null; _manual = null; _lastIo = null;
+        }
+        if (_lastState != null && now.difference(_lastState!).inSeconds >= 3) {
+          _state = null; _lastState = null;
+        }
+      });
+    }
+    final port = _port;
+    _polling = true;
+    try {
+      await _request('GET STATE', quiet: true);
+      if (identical(port, _port) && !_disconnecting && !_disposing) {
+        await _request('GET IO', quiet: true);
+      }
+    } catch (e) {
+      _appendLog('[STATUS ERROR] $e\n');
+    } finally {
+      _polling = false;
+      if (mounted && !_disposing && !_connected) setState(() {});
+    }
+  }
+
+  Future<String> _request(String command, {bool quiet = false}) async {
+    if (_reply != null) throw StateError('Request busy');
     final reply = Completer<String>();
+    _replyPrefix = switch (command) {
+      'GET PROGRAM INFO' => 'OK SIZE=',
+      'GET STATE' => 'OK STATE=',
+      'GET IO' => 'OK IN=',
+      'GET INFO' => 'OK MODEL=',
+      _ => 'OK OFFSET=',
+    };
+    _quietState = quiet && command == 'GET STATE';
+    _quietIo = quiet && command == 'GET IO';
     _reply = reply;
     try {
-      if (!_sendCommand(command, automatic: true)) {
+      if (!_sendCommand(command, automatic: true, quiet: quiet)) {
         throw Exception('Send failed');
       }
       final line = await reply.future.timeout(const Duration(seconds: 3));
       if (line.startsWith('ERR')) throw Exception(line);
       return line;
     } finally {
-      _reply = null;
+      if (identical(_reply, reply)) _reply = null;
+      _quietState = _quietIo = false;
     }
   }
 
@@ -241,6 +360,10 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
       if (mounted && !_disposing) setState(() {});
       _appendLog('[CONNECTED] $_selectedPort\n');
+      await _request('GET INFO');
+      if (!identical(_port, port) || _disposing) return;
+      unawaited(_pollStatus());
+      _statusTimer = Timer.periodic(const Duration(seconds: 1), (_) => _pollStatus());
     } catch (e) {
       if (identical(_port, port)) {
         await _disconnect();
@@ -255,6 +378,14 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   Future<void> _disconnect({bool silent = false}) async {
     if (_disconnecting) return;
     _disconnecting = true;
+    _statusTimer?.cancel();
+    _statusTimer = null;
+    _multiReply = false;
+    _manualPending = false;
+    _manualTimer?.cancel();
+    _quietState = _quietIo = false;
+    _state = null; _manual = null; _inputs = _outputs = null;
+    _lastIo = _lastState = null;
     final reply = _reply;
     if (reply != null && !reply.isCompleted) {
       reply.completeError(StateError('Disconnected'));
@@ -266,6 +397,8 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
     _subscription = null;
     _reader = null;
     _port = null;
+    _model = null;
+    _inputCount = _outputCount = 0;
     if (mounted && !_disposing) setState(() {});
 
     try {
@@ -286,25 +419,49 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
 
   void _send() {
     final command = _command.text.trim();
-    if (_sendCommand(command)) _command.clear();
+    unawaited(_afterPoll(() { if (_sendCommand(command)) _command.clear(); }));
   }
 
-  bool _sendCommand(String command, {bool automatic = false}) {
+  bool _sendCommand(String command, {bool automatic = false, bool quiet = false}) {
 
-    if (!_connected || _disconnecting || _disposing || command.isEmpty || (_reading && !automatic)) return false;
+    if (!_connected || _disconnecting || _disposing || command.isEmpty || (!automatic && !_ready)) return false;
+    if (!automatic) _nextPoll = DateTime.now().add(const Duration(milliseconds: 750));
 
+    if (!quiet && command == 'GET STATE') _quietState = false;
+    if (!quiet && command == 'GET IO') _quietIo = false;
     try {
       final data = Uint8List.fromList(
         ascii.encode('$command\r\n'),
       );
 
-      final written = _port!.write(data);
+      var written = 0;
+      final watch = Stopwatch()..start();
+      while (written < data.length && watch.elapsedMilliseconds < 250) {
+        final n = _port!.write(Uint8List.sublistView(data, written), timeout: 50);
+        if (n < 0) throw Exception(SerialPort.lastError);
+        if (n == 0) continue;
+        written += n;
+      }
 
-      _appendLog('\nTX > $command\n');
+      if (!quiet) _appendLog('\nTX > $command\n');
 
       if (written != data.length) {
         _appendLog('[ERROR] Incomplete write\n');
         return false;
+      }
+      if (!automatic && (command == 'GET ACTION ALL' || command.startsWith('GET EVENTS '))) {
+        setState(() => _multiReply = true);
+      } else if (!automatic) {
+        setState(() => _manualPending = true);
+      }
+      if (!automatic) {
+        _manualTimer?.cancel();
+        _manualTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted && !_disposing) setState(() {
+            _manualPending = false;
+            _multiReply = false;
+          });
+        });
       }
       return true;
     } catch (e) {
@@ -328,9 +485,26 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
     super.dispose();
   }
 
-  Widget _quick(String command, {String? label}) {
+  Widget _quick(String command, {String? label, bool? active, bool enabled = true}) {
+    final selected = active ?? (switch (command) {
+      'RUN' => _state == 'RUN',
+      'STOP' => _state == 'STOP',
+      'MANUAL ON' => _manual == true,
+      'MANUAL OFF' => _manual == false,
+      _ => false,
+    });
+    final color = command == 'STOP' ? Colors.redAccent :
+        command.startsWith('MANUAL') ? Colors.orange : Colors.teal;
     return OutlinedButton(
-      onPressed: _ready ? () => _sendCommand(command) : null,
+      style: selected ? OutlinedButton.styleFrom(
+        backgroundColor: color.withValues(alpha: .25),
+        disabledBackgroundColor: color.withValues(alpha: .25),
+        foregroundColor: color, disabledForegroundColor: color,
+        side: BorderSide(color: color),
+      ) : null,
+      onPressed: _uiReady && enabled ? () => unawaited(_afterPoll(() {
+        if (!command.startsWith('SET ') || _manual == true) _sendCommand(command);
+      })) : null,
       child: Text(label ?? command),
     );
   }
@@ -340,7 +514,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
       width: 110,
       child: TextField(
         controller: controller,
-        enabled: _ready,
+        enabled: _uiReady,
         keyboardType: TextInputType.number,
         decoration: InputDecoration(labelText: label, isDense: true,
           border: const OutlineInputBorder()),
@@ -367,10 +541,25 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
   Widget _parameterButton(String label, List<TextEditingController> fields,
       int min, int max) {
     return OutlinedButton(
-      onPressed: _ready
-          ? () => _parameterCommand(label, fields, min, max) : null,
+      onPressed: _uiReady
+          ? () => unawaited(_afterPoll(() => _parameterCommand(label, fields, min, max))) : null,
       child: Text(label),
     );
+  }
+
+  Widget _ioButtons(String prefix, int count) {
+    final mask = prefix == 'I' ? _inputs : _outputs;
+    return Wrap(spacing: 12, runSpacing: 4, children: [
+      for (var i = 1; i <= count; i++)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('$prefix$i  '),
+          _quick('SET $prefix$i 1', label: 'ON', enabled: _manual == true,
+              active: mask != null && (mask & (1 << (i - 1))) != 0),
+          const SizedBox(width: 4),
+          _quick('SET $prefix$i 0', label: 'OFF', enabled: _manual == true,
+              active: mask != null && (mask & (1 << (i - 1))) == 0),
+        ]),
+    ]);
   }
 
   Widget _quickPanel() {
@@ -381,19 +570,18 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
           for (final cmd in ['GET INFO', 'GET STATE', 'GET IO', 'GET RULES',
             'GET ACTION ALL', 'GET PROGRAM INFO', 'RUN', 'STOP',
             'MANUAL ON', 'MANUAL OFF']) _quick(cmd),
-          FilledButton(onPressed: _ready ? _readProgram : null, child: const Text('READ PROGRAM')),
+          FilledButton(onPressed: _uiReady ? () => unawaited(_afterPoll(() { unawaited(_readProgram()); })) : null, child: const Text('READ PROGRAM')),
           OutlinedButton(onPressed: !_reading && _verifiedProgram != null ? _saveProgram : null, child: const Text('SAVE JSON')),
         ]),
         const SizedBox(height: 8),
-        Wrap(spacing: 12, runSpacing: 4, children: [
-          for (var i = 1; i <= 4; i++)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('I$i  '),
-              _quick('SET I$i 1', label: 'ON'),
-              const SizedBox(width: 4),
-              _quick('SET I$i 0', label: 'OFF'),
-            ]),
-        ]),
+        if (_model != null) ...[
+          Text('$_model • $_inputCount inputs / $_outputCount outputs • ${_state ?? '—'} • MANUAL ${_manual == null ? '—' : _manual! ? 'ON' : 'OFF'}'),
+          const SizedBox(height: 4),
+          _ioButtons('I', _inputCount),
+          const SizedBox(height: 4),
+          _ioButtons('Q', _outputCount),
+        ] else if (_connected)
+          const Text('Waiting for GET INFO...'),
         const SizedBox(height: 8),
         Wrap(spacing: 16, runSpacing: 8, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -452,7 +640,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                 const Text('115200 / 8N1'),
                 const SizedBox(width: 16),
                 FilledButton(
-                  onPressed: _reading || _disconnecting ? null : _connected
+                  onPressed: _reading || _disconnecting || (!_connected && (_polling || _reply != null)) ? null : _connected
                       ? () => _disconnect()
                       : _selectedPort != null
                           ? _connect
@@ -511,7 +699,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                 Expanded(
                   child: TextField(
                     controller: _command,
-                    enabled: _ready,
+                    enabled: _uiReady,
                     onSubmitted: (_) => _send(),
                     decoration: const InputDecoration(
                       hintText: 'Enter command...',
@@ -521,7 +709,7 @@ class _SerialTerminalPageState extends State<SerialTerminalPage> {
                 ),
                 const SizedBox(width: 12),
                 FilledButton(
-                  onPressed: _ready ? _send : null,
+                  onPressed: _uiReady ? _send : null,
                   child: const Text('Send'),
                 ),
               ],

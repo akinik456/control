@@ -408,6 +408,12 @@ void handleCommand() {
             return;
         }
         Serial2.println(DeviceApi::setInput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR INPUT_REJECTED");
+    } else if (strncmp(line, "SET Q", 5) == 0) {
+        if (strlen(line) != 8 || line[5] < '1' || line[5] > '4' || line[6] != ' ' || (line[7] != '0' && line[7] != '1')) {
+            Serial2.println("ERR INVALID_OUTPUT");
+            return;
+        }
+        Serial2.println(DeviceApi::setOutput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR OUTPUT_REJECTED");
     } else {
         Serial2.println("ERR UNKNOWN_COMMAND");
     }
