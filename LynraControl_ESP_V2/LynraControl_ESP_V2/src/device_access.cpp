@@ -12,16 +12,14 @@ void setLock(Lock lock, Channel owner) { operation=lock; operationOwner=lock==Lo
 Lock currentLock() { return operation; }
 Channel lockOwner() { return operationOwner; }
 bool canControl(Channel channel) { return channel!=Channel::None && (operation==Lock::None || (operation==Lock::Program && operationOwner==channel)); }
-bool canManual(Channel channel, bool enable) {
-    if (channel==Channel::None || operation!=Lock::None) return false;
-    if (!enable) return manual==Channel::None || manual==channel || channel>manual;
-    return manual==Channel::None || channel>=manual;
+bool canManual(Channel channel, bool /*enable*/) {
+    return channel != Channel::None && operation == Lock::None;
 }
 void setManualOwner(Channel channel) { manual=channel; refreshManual(); }
 Channel manualOwner() { return manual; }
 void refreshManual() { lastManual=millis(); }
 bool manualExpired() {
-    return (manual == Channel::Wifi) &&
+    return (manual == Channel::Wifi || manual == Channel::Serial) &&
            uint32_t(millis() - lastManual) >= 30000;
 }
 }

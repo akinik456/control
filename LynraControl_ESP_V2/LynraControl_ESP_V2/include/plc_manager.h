@@ -1,5 +1,6 @@
 #pragma once
 #include "device_data.h"
+#include "device_config.h"
 #include <Arduino.h>
 #include "models/control_program.h"
 
@@ -20,7 +21,11 @@ bool plcFinishProgramming();
 // Read effective inputs, actual outputs and manual mode.
 bool plcReadIo(uint32_t &inputs, uint32_t &outputs, bool &manual);
 
-bool plcSetManualMode (bool enabled);
+bool plcSetManualMode(bool enabled, uint32_t inputMask = 0xFFFFFFFFUL, uint32_t outputMask = 0xFFFFFFFFUL);
+bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings);
+bool plcSetManualOutput(uint8_t index, bool on);
+bool plcSetModbusInput(uint8_t index, bool on);
+bool plcSetModbusOutput(uint8_t index, bool on);
 
 bool plcSetManualInput(uint8_t index, bool on);
 

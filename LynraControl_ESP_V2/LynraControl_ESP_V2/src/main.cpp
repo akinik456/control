@@ -159,6 +159,11 @@ void setup()
         delay(1000);
 }
   if (!DeviceConfig::init()) Serial.println("DEVICE CONFIG INIT FAILED");
+  DeviceConfig::IoSettings ioSettings{};
+  if (!DeviceConfig::readIoSettings(ioSettings) || !plcApplyIoSettings(ioSettings)) {
+    Serial.println("IO SETTINGS INIT FAILED");
+    while (true) delay(1000);
+  }
   serialInterfaceInit();
   restoreProgramFromFlash();
   if (!bleInit())
@@ -175,6 +180,7 @@ void setup()
 
 void loop()
 {
+  DeviceApi::serviceManualTimeout();
   plcLoop();
   bleLoop();
   serialInterfaceLoop();

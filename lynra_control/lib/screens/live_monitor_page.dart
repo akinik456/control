@@ -284,9 +284,16 @@ void initState() {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Flexible(flex: 1, child: GestureDetector(
-              onTap: prefix == 'I' && _ble.manualMode == true && mask != null &&
+              onTap: _ble.manualMode == true && mask != null &&
                   !_ble.commandBusy && !_ble.connecting && _ble.pendingAck == null
-                  ? () => _ble.setManualInput(i - 1, (mask & (1 << (i-1))) == 0)
+                  ? () {
+                      final on = (mask & (1 << (i - 1))) == 0;
+                      if (prefix == 'I') {
+                        _ble.setManualInput(i - 1, on);
+                      } else {
+                        _ble.setManualOutput(i - 1, on);
+                      }
+                    }
                   : null,
               child: Chip(
               label: Text('$prefix$i  ${mask == null ? '—' : (mask & (1 << (i-1))) != 0 ? 'ON' : 'OFF'}'),
@@ -406,8 +413,8 @@ void initState() {
         const Divider(height: 28),
         SegmentedButton<bool>(
           segments: const [
-            ButtonSegment(value: false, label: Text('Fiziksel Girişler')),
-            ButtonSegment(value: true, label: Text('Manuel Girişler')),
+            ButtonSegment(value: false, label: Text('Fiziksel I/O')),
+            ButtonSegment(value: true, label: Text('Manuel I/O')),
           ],
           emptySelectionAllowed: true,
           selected: _ble.manualMode == null ? <bool>{} : {_ble.manualMode!},
@@ -416,8 +423,8 @@ void initState() {
             final manual = selection.first;
             if (manual) {
               final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-                title: const Text('Manuel Girişler'),
-                content: const Text('Gerçek röle çıkışları değişebilir. BLE bağlantısı koparsa fiziksel girişlere otomatik dönülür. Yalnızca güvenli test ortamında kullanın.'),
+                title: const Text('Manuel Mod'),
+                content: const Text('Girişler ve gerçek röle çıkışları manuel olarak değiştirilebilir. BLE üzerinden başlatılan manuel modda bağlantı koparsa normal çalışma düzenine dönülür. Yalnızca güvenli test ortamında kullanın.'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
                   FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Devam')),

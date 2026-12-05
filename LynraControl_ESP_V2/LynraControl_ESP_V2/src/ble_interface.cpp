@@ -416,13 +416,16 @@ static void processPacket(const std::string& value)
             return;
         }
 
-        if (type == 0x36 || type == 0x37) {
+        if (type == 0x36 || type == 0x37 || type == 0x39) {
             bool ok = false;
             if (!DeviceApi::programActive()) {
                 if (type == 0x36 && value.size() == 28 && data[23] <= 1)
                     ok = DeviceApi::setManualMode(BLE_CHANNEL, data[23] != 0);
                 if (type == 0x37 && value.size() == 29 && data[23] < 4 && data[24] <= 1)
                     ok = DeviceApi::setInput(BLE_CHANNEL, data[23], data[24] != 0);
+                if (type == 0x39 && value.size() == 29 &&
+                    data[23] < DeviceConfig::kOutputCount && data[24] <= 1)
+                    ok = DeviceApi::setOutput(BLE_CHANNEL, data[23], data[24] != 0);
             }
             if (ok) sendAck(seq);
             unlockAccess();

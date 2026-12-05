@@ -605,6 +605,11 @@ for (final s in services) {
   Future<void> setManualInput(int index, bool on) =>
       _sendInputCommand(0x37, [index, on ? 1 : 0]);
 
+  Future<void> setManualOutput(int index, bool on) async {
+    if (index < 0 || index >= 4 || manualMode != true) return;
+    await _sendInputCommand(0x39, [index, on ? 1 : 0]);
+  }
+
   Future<void> _sendInputCommand(int type, List<int> payload) async {
     final rx = connectedRx;
     if (_disposed || !isConnected || rx == null || connecting ||

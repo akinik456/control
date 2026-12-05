@@ -94,7 +94,8 @@ namespace DeviceApi
         Guard g;
         if (!g.held || (channel != Channel::Ble && channel != Channel::Serial) ||
             DeviceAccess::currentLock() != DeviceAccess::Lock::None) return false;
-        return DeviceConfig::saveIoSettings(settings);
+        if (DeviceAccess::manualOwner() != Channel::None) return false;
+        return DeviceConfig::saveIoSettings(settings) && plcApplyIoSettings(settings);
     }
 
     bool readRs232Events() { return DeviceConfig::rs232EventsEnabled(); }
@@ -177,20 +178,33 @@ return true;
         Guard g;
         if (!g.held || !DeviceAccess::canManual(channel, enabled))
             return false;
-        if (!plcSetManualMode(enabled))
+        IoSettings settings{};
+        if (!DeviceConfig::readIoSettings(settings)) return false;
+        if (!plcSetManualMode(enabled, channel == Channel::Wifi ? settings.cloudInputMask : 0xFFFFFFFFUL, channel == Channel::Wifi ? settings.cloudOutputMask : 0xFFFFFFFFUL))
             return false;
         DeviceAccess::setManualOwner(enabled ? channel : Channel::None);
         return true;
     }
-    bool setInput(Channel channel, uint8_t index, bool on)
-    {
+    static bool setManualIo(Channel channel, uint8_t index, bool on, bool output) {
         Guard g;
-        if (!g.held || !DeviceAccess::canManual(channel, true) || DeviceAccess::manualOwner() != channel)
-            return false;
-        if (!plcSetManualInput(index, on))
-            return false;
-        DeviceAccess::refreshManual();
+        if (!g.held || !DeviceAccess::canManual(channel, true) || DeviceAccess::manualOwner() == Channel::None || index >= (output ? DeviceConfig::kOutputCount : DeviceConfig::kInputCount)) return false;
+        if (channel == Channel::Wifi) {
+            IoSettings settings{};
+            if (!DeviceConfig::readIoSettings(settings) || !((output ? settings.cloudOutputMask : settings.cloudInputMask) & (1UL << index))) return false;
+        }
+        if (!(output ? plcSetManualOutput(index, on) : plcSetManualInput(index, on))) return false;
+        DeviceAccess::setManualOwner(channel);
         return true;
+    }
+    bool setInput(Channel channel, uint8_t index, bool on) { return setManualIo(channel, index, on, false); }
+    bool setOutput(Channel channel, uint8_t index, bool on) { return setManualIo(channel, index, on, true); }
+    bool setModbusInput(uint8_t index, bool on) {
+        Guard g;
+        return g.held && DeviceAccess::currentLock() == DeviceAccess::Lock::None && plcSetModbusInput(index, on);
+    }
+    bool setModbusOutput(uint8_t index, bool on) {
+        Guard g;
+        return g.held && DeviceAccess::currentLock() == DeviceAccess::Lock::None && plcSetModbusOutput(index, on);
     }
     void releaseManual(Channel channel)
     {
