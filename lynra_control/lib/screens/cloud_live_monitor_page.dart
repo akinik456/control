@@ -25,9 +25,46 @@ class CloudLiveMonitorPage extends StatefulWidget {
 }
 
 class _CloudLiveMonitorPageState
-    extends State<CloudLiveMonitorPage> {
-  late final Stream<DatabaseEvent> _stream;
-	late final Stream<DatabaseEvent> _actionStream;
+    extends State<CloudLiveMonitorPage> with WidgetsBindingObserver {
+  bool _busy = false, _heartbeat = false, _foreground = true;
+  int _lastHeartbeat = 0;
+  String? _commandMessage;
+  Map? _live;
+  StreamSubscription<DatabaseEvent>? _liveSubscription;
+  bool get _fresh {
+    final seen = _live?['lastSeen'];
+    final offset = _serverTimeOffset;
+    if (seen is! num || offset == null) return false;
+    final age = DateTime.now().millisecondsSinceEpoch + offset - seen;
+    return age >= -1000 && age < 30000;
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _heartbeat = false;
+  }
+  Future<void> _command(String type, {bool? value, int? index}) async {
+    if (!mounted || _busy || !_fresh || !_foreground || _serverTimeOffset == null) return;
+    setState(() { _busy = true; _commandMessage = null; });
+    try {
+      await CloudDeviceService.instance.sendManualCommand(widget.deviceId, type, value: value, index: index, serverOffset: _serverTimeOffset!);
+      if (!mounted) return;
+      if (type == 'MANUAL') _heartbeat = value == true && _foreground;
+      if (type != 'HEARTBEAT') _commandMessage = 'Komut uygulandı.';
+    } catch (e) {
+      _heartbeat = false;
+      _commandMessage = 'Komut onaylanamadı: $e';
+    } finally {
+      _lastHeartbeat = DateTime.now().millisecondsSinceEpoch;
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Object? _liveError;
+  bool _liveReceived = false;
+	StreamSubscription<DatabaseEvent>? _actionSubscription;
+  Object? _actionError;
+  Object? _actionRaw;
   Timer? _timer;
 StreamSubscription<int>? _offsetSubscription;
 int? _serverTimeOffset;
@@ -41,11 +78,23 @@ String? _programError;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 _watchDeviceProgram();
-    _stream = CloudDeviceService.instance
-        .watchLiveData(widget.deviceId);
-				_actionStream = CloudDeviceService.instance
-    .watchActionData(widget.deviceId);
+    _liveSubscription = CloudDeviceService.instance.watchLiveData(widget.deviceId).listen((event) {
+      if (!mounted) return;
+      final raw = event.snapshot.value;
+      setState(() { _live = raw is Map ? raw : null; _liveReceived = true; _liveError = null; });
+    }, onError: (Object e) {
+      if (!mounted) return;
+      setState(() { _live = null; _liveError = e; _heartbeat = false; });
+    });
+    _actionSubscription = CloudDeviceService.instance.watchActionData(widget.deviceId).listen((event) {
+      if (!mounted) return;
+      setState(() { _actionRaw = event.snapshot.value; _actionError = null; });
+    }, onError: (Object e) {
+      if (!mounted) return;
+      setState(() { _actionRaw = null; _actionError = e; });
+    });
 _offsetSubscription = CloudDeviceService.instance
     .watchServerTimeOffset()
     .listen(
@@ -66,13 +115,23 @@ _offsetSubscription = CloudDeviceService.instance
     _timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        if (!_fresh || !_foreground || ModalRoute.of(context)?.isCurrent != true) _heartbeat = false;
+        if (_heartbeat && !_busy && DateTime.now().millisecondsSinceEpoch - _lastHeartbeat >= 10000) {
+          if (_live?['manual'] == true) { _command('HEARTBEAT'); }
+          else { _heartbeat = false; }
+        }
+        setState(() {});
       },
     );
   }
 
   @override
 void dispose() {
+  WidgetsBinding.instance.removeObserver(this);
+  _heartbeat = false;
+  _liveSubscription?.cancel();
+  _actionSubscription?.cancel();
   _timer?.cancel();
   _offsetSubscription?.cancel();
 	_programSubscription?.cancel();
@@ -134,10 +193,7 @@ dynamic _indexedValue(dynamic data, int index) {
   return null;
 }
 Widget _actionCards(bool online) {
-  return StreamBuilder<DatabaseEvent>(
-    stream: _actionStream,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
+      if (_actionError != null) {
         return const Text('Fonksiyon verileri okunamadı.');
       }
 
@@ -145,7 +201,7 @@ Widget _actionCards(bool online) {
         return const Text('Cihaz çevrimdışı.');
       }
 
-      final raw = snapshot.data?.snapshot.value;
+      final raw = _actionRaw;
 
       if (raw is! Map) {
         return const Text('Fonksiyon verileri bekleniyor...');
@@ -326,32 +382,18 @@ else if (rawValues is List) {
     ...cards,
   ],
 );
-    },
-  );
 }
-  Widget _signals(String prefix, int? mask) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < 4; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Chip(
-              label: Text(
-                '$prefix${i + 1}  '
-                '${mask == null ? "—" : (mask & (1 << i)) != 0 ? "ON" : "OFF"}',
-              ),
-              backgroundColor:
-                  mask != null && (mask & (1 << i)) != 0
-                      ? (prefix == 'I'
-                              ? Colors.green
-                              : Colors.blue)
-                          .withValues(alpha: .25)
-                      : null,
-            ),
-          ),
-      ],
-    );
+  Widget _signals(String prefix, int? mask, int count, int allowed, bool enabled) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < count; i++)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: FilterChip(
+          label: Text('$prefix${i + 1}  ${mask == null ? "—" : (mask & (1 << i)) != 0 ? "ON" : "OFF"}'),
+          selected: mask != null && (mask & (1 << i)) != 0,
+          selectedColor: (prefix == 'I' ? Colors.green : Colors.blue).withValues(alpha: .25),
+          onSelected: enabled && !_busy && mask != null && (allowed & (1 << i)) != 0
+            ? (on) => _command(prefix == 'I' ? 'SET_INPUT' : 'SET_OUTPUT', index: i, value: on) : null,
+        )),
+    ]);
   }
 void _watchDeviceProgram() {
   _programSubscription = CloudDeviceService.instance
@@ -427,24 +469,23 @@ void _watchDeviceProgram() {
       appBar: AppBar(
         title: Text(widget.deviceName),
       ),
-      body: StreamBuilder<DatabaseEvent>(
-        stream: _stream,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
+      body: Builder(
+        builder: (context) {
+          if (_liveError != null) {
             return Center(
               child: Text(
-                'Veri okunamadı: ${snapshot.error}',
+                'Veri okunamadı: $_liveError',
               ),
             );
           }
 
-          if (!snapshot.hasData) {
+          if (!_liveReceived) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          final raw = snapshot.data!.snapshot.value;
+          final raw = _live;
 
           if (raw is! Map) {
             return const Center(
@@ -471,6 +512,12 @@ final online = age != null &&
 
 
 
+          final ic = raw['inputCount'];
+          final oc = raw['outputCount'];
+          final im = raw['cloudInputMask'];
+          final om = raw['cloudOutputMask'];
+          final hasPermissions = ic is int && ic >= 0 && ic <= 32 && oc is int && oc >= 0 && oc <= 32 && im is int && om is int;
+          final canControl = online && hasPermissions && (im != 0 || om != 0) && state != 1;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -507,17 +554,14 @@ final online = age != null &&
                   ),
                 ),
               ),
-              ListTile(
+              SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Giriş modu'),
-                trailing: Text(
-                  manual == null
-                      ? '—'
-                      : manual
-                          ? 'Manuel'
-                          : 'Fiziksel',
-                ),
+                title: Text(manual == true ? 'Manuel I/O' : 'Fiziksel I/O'),
+                value: manual == true,
+                onChanged: canControl && _foreground && !_busy && manual != null ? (v) => _command('MANUAL', value: v) : null,
               ),
+              SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
+              Text(_commandMessage ?? ""),
               const Divider(height: 28),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -529,7 +573,7 @@ final online = age != null &&
                           'Girişler',
                           style: theme.textTheme.titleMedium,
                         ),
-                        _signals('I', online ? inputs : null),
+                        _signals('I', online ? inputs : null, hasPermissions ? ic as int : 4, hasPermissions ? im as int : 0, canControl && manual == true),
                       ],
                     ),
                   ),
@@ -541,7 +585,7 @@ final online = age != null &&
                           'Çıkışlar',
                           style: theme.textTheme.titleMedium,
                         ),
-                        _signals('Q', online ? outputs : null),
+                        _signals('Q', online ? outputs : null, hasPermissions ? oc as int : 4, hasPermissions ? om as int : 0, canControl && manual == true),
                       ],
                     ),
                   ),
@@ -569,7 +613,7 @@ _actionCards(online),
                 children: [
                   Icon(Icons.lock_outline, size: 16),
                   SizedBox(width: 8),
-                  Text('Salt okunur uzaktan izleme'),
+                  Text('Yalnızca izinli I/O kontrol edilebilir'),
                 ],
               ),
             ],

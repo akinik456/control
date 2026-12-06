@@ -160,6 +160,7 @@ FirebaseMonitorConfig_Reset();
         wifiState = WifiState::Connected;
 
     if (!pauseRequested.load()) FirebaseSession_Poll();
+    if (!pauseRequested.load()) FirebaseCommandHandler_PublishAck(FirebaseSession_IdToken(), FirebaseMonitorConfig_IsHealthy() && FirebaseMonitorConfig_IsEnabled());
 		if (!pauseRequested.load()) FirebaseDeviceRegistry_Poll();
 		if (!pauseRequested.load()) FirebaseMonitorConfig_Poll();
 		if (!pauseRequested.load()) FirebaseLivePublisher_Poll();

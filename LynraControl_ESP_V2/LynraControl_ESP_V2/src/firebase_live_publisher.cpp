@@ -68,7 +68,18 @@ void FirebaseLivePublisher_Poll()
     if (!DeviceApi::readLiveSnapshot(snapshot))
         return;
 
+    DeviceApi::IoSettings settings{};
+    if (!DeviceApi::readIoSettings(settings)) {
+        // Fail closed for remote control, but keep monitoring available.
+        settings.cloudInputMask = 0;
+        settings.cloudOutputMask = 0;
+    }
+
     JsonDocument doc;
+    doc["inputCount"] = info.inputs;
+    doc["outputCount"] = info.outputs;
+    doc["cloudInputMask"] = settings.cloudInputMask;
+    doc["cloudOutputMask"] = settings.cloudOutputMask;
 
     doc["state"] = snapshot.state;
     doc["inputs"] = snapshot.inputs;

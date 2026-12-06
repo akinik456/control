@@ -81,11 +81,62 @@
           },
           "$other": {
             ".validate": false
+          },
+          "inputCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 32 && newData.val() % 1 === 0"
+          },
+          "outputCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 32 && newData.val() % 1 === 0"
+          },
+          "cloudInputMask": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
+          },
+          "cloudOutputMask": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
           }
         },
         "commands": {
           ".read": "auth != null && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
-          ".write": false
+          ".write": "auth != null && newData.exists() && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
+          ".validate": "newData.hasChildren(['id','type','createdAt','expiresAt']) && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 11000 && newData.child('createdAt').val() <= now + 1000 && newData.child('expiresAt').val() - newData.child('createdAt').val() === 10000 && ((newData.child('type').val() === 'HEARTBEAT' && !newData.child('value').exists() && !newData.child('index').exists()) || (newData.child('type').val() === 'MANUAL' && newData.child('value').isBoolean() && !newData.child('index').exists()) || ((newData.child('type').val() === 'SET_INPUT' || newData.child('type').val() === 'SET_OUTPUT') && newData.child('value').isBoolean() && newData.child('index').exists()))",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{16,64}$/)"
+          },
+          "type": {
+            ".validate": "newData.isString()"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+          },
+          "expiresAt": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+          },
+          "value": {
+            ".validate": "newData.isBoolean()"
+          },
+          "index": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32 && newData.val() % 1 === 0"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        },
+        "commandAck": {
+          ".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
+          ".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
+          ".validate": "newData.hasChildren(['id','status','lastSeen'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{16,64}$/)"
+          },
+          "status": {
+            ".validate": "newData.isString() && (newData.val() === 'EXECUTED' || newData.val() === 'REJECT_API')"
+          },
+          "lastSeen": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

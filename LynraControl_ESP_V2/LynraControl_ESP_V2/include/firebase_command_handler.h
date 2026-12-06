@@ -4,3 +4,5 @@
 void FirebaseCommandHandler_Poll(const String& token, bool enabled);
 void FirebaseCommandHandler_Stop();
 bool FirebaseCommandHandler_IsStopped();
+
+void FirebaseCommandHandler_PublishAck(const String& token, bool enabled);

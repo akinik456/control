@@ -16,7 +16,7 @@ Son güncelleme: 6 Aralık 2026
 - BLE ve RS232 tüm kanallara yerel manuel erişebilir; bulut yalnız izinli kanallara erişebilir.
 - Modbus kendi kanallarına MANUAL gerektirmeden yazar; ortak biti değiştirmez.
 - MANUAL ON mevcut değerleri korur; MANUAL OFF normal sahiplik düzenine döner.
-- BLE bağlantı kopması, son geçerli manuel komutla sahipliği alan RS232/bulut kanalının 30 saniye iletişim timeout'u ve reset için manuel çıkış politikası uygulanır. Bulut heartbeat ayrıntıları henüz doğrulanmadı.
+- BLE bağlantı kopması, son geçerli manuel komutla sahipliği alan RS232/bulut kanalının 30 saniye iletişim timeout'u ve reset için manuel çıkış politikası uygulanır. Bulut heartbeat uygulandı; ayrıntılı timeout ve sahiplik testleri açık.
 - Modbus için zorunlu watchdog yok; reset sonrası Modbus değerlerinin OFF başlaması öngörülüyor.
 
 ## Tamamlanan işler
@@ -40,7 +40,7 @@ Son güncelleme: 6 Aralık 2026
 - Onaylanan commit: `Enforce TLS certificate verification for all Firebase connections`.
 - Açık güvenlik notu: NTP zaman kaynağı kimlik doğrulamalı değil. BLE kopmasının kullanıcı kaynaklı olduğu ayrıca doğrulanmadı. Program yüklemede LittleFS uyarısı görüldü, ancak flash commit ve aktivasyon başarılı.
 
-## Sıradaki iş — bulut manuel I/O (Modbus'tan önce)
+## Bulut manuel I/O — kapsam ve kabul kriterleri
 1. Mevcut ESP32 Wi-Fi arayüzü, Firebase veri akışı, erişim kuralları ve Flutter bulut izleme sayfası incelendi. TLS doğrulama altyapısı uygulandı ve test edildi.
 2. Mevcut bulut izlemeyi bozmadan ortak MANUAL durumunu ve izinli I/O kontrolünü ekle.
 3. Yetkiyi cihaz ve sunucu tarafında doğrula; izin verilmeyen veya Modbus sahipli kanallara bulut yazmasını engelle. Eşleştirilmiş monitor yetkili kullanıcılar, cihazda Cloud izni verilen kanalları kontrol edebilir. Ayrı kullanıcı kontrol rolü eklenmeyecek (onaylandı).
@@ -53,10 +53,10 @@ Son güncelleme: 6 Aralık 2026
 - Windows genel amaçlı Modbus RTU Master: FC01/02/03/04/05/06/15/16, COM ayarları, hex ve periyodik okuma.
 
 ## Açık noktalar / doğrulama
-- Bulut manuel kontrol henüz uygulanmadı. RTDB SSE seçildi; taşıma testleri aşağıda. Komut/ACK şeması ve izin maskelerinin canlı veride yayınlanması bekliyor.
+- Bulut manuel kontrol uygulandı; Windows toplu kullanıcı testi başarılı. Ayrıntılı güvenlik ve Android doğrulaması açık.
 - europe-west1 üzerinden mevcut cihaz kaydı ve program senkronizasyonu başarılı; yeni pairing testi bu aşamada yapılmadı.
 - Modbus sahiplik altyapısının gerçek Modbus hattında çalışması henüz doğrulanmadı.
-- DeviceApi başarılı manuel I/O yazımında sahipliği ve timeout zamanını güncelliyor. Cloud heartbeat yalnız mevcut Wifi sahibi için yenileme yapmalı; sahipliği değiştirmemeli veya süresi dolmuş modu yeniden açmamalı. Ayrıntılar uygulanacak ve test edilecek.
+- DeviceApi başarılı manuel I/O yazımında sahipliği ve timeout zamanını güncelliyor. Cloud heartbeat yalnız mevcut Wifi sahibi için yenileme yapmalı; sahipliği değiştirmemeli veya süresi dolmuş modu yeniden açmamalı. Bu kontrol DeviceApi::refreshCloudManual ile uygulandı; ayrı negatif testler açık.
 - Bu belge sohbet kararları ve kullanıcı test bildirimlerine dayanır; güncel Git ağacı veya tüm firmware kaynakları bağımsız olarak yeniden denetlenmedi.
 
 ## Çalışma yöntemi
@@ -67,16 +67,30 @@ Son güncelleme: 6 Aralık 2026
 - Yeni sohbette bu belgeyi ve ilgili güncel kaynak dosyalarını yükle.
 
 ## RTDB SSE — Adım 2.1
-- Ayrı SSE task, TLS doğrulaması, token kopyası; henüz yalnız olay loglama, I/O komutu uygulanmıyor.
+- Ayrı SSE task, TLS doğrulaması, token kopyası; ilk taşıma aşamasında yalnız olay loglama yapıldı; sonraki aşamada komut yürütme eklendi.
 - 2.1.1 bağlantı ve 2.1.2 RTDB değişiklik/silme PASS. 2.1.3 BLE eşzamanlı çalışma kullanıcı onayıyla PASS.
 - 2.1.4 program transferi fonksiyonel PASS: SSE CLOSED, Wi-Fi OFF, transfer, yeniden bağlantı ve program sync doğrulandı. Wi-Fi un-init type=4 timeout açık; SSE başlamadan da oluştu. Disconnect + 250 ms denemesi çözmedi; geri alındığı güncel wifi_interface.cpp üzerinden doğrulandı.
 - Minimum heap 39848 B görüldü; largest block düşüşü takip edilecek. Tek SSL EOF sonrası Action Publisher HTTP 200 ile toparladı.
 - 2.1.5 SSID değiştirme ve geri dönüş kullanıcı onayıyla PASS; ani internet kesintisi ayrı test edilmedi.
 - 2.1.6 token yenileme PASS: geçici 2 dakika aralıkla iki yenileme döngüsü, SSE kapanma ve yeni token ile yeniden bağlantı başarılı olarak değerlendirildi. Minimum heap 44064 B; kısa testte belirgin bellek sızıntısı görülmedi.
-- Token yenileme aralığı kaynakta tekrar 50 dakikaya getirildi; son sürümün build ve cihaz testi bekliyor.
+- Token yenileme aralığı 50 dakikaya geri getirildi; kullanıcı SSE commit onayı verdi.
 - Adım 2.1 fonksiyonel testleri tamamlandı. Uzun süreli dayanıklılık, ani internet kesintisi ve ESP32-S3 doğrulaması açık.
-- SSE aşaması henüz commit edilmedi; komut/ACK, replay koruması ve heartbeat bekliyor.
+- SSE commit kullanıcı tarafından onaylandı: `Implement secure Firebase RTDB streaming with automatic reconnection and token renewal`.
+
+## Adım 2.2–2.3 — Cloud manuel kontrol
+- DeviceApi::refreshCloudManual: yalnız mevcut Wifi sahibi, aktif ve süresi dolmamış MANUAL için heartbeat; sahiplik değişmez.
+- RTDB commands: atomik kök PUT; MANUAL, SET_INPUT, SET_OUTPUT, HEARTBEAT. Benzersiz ID, zaman ve şema kontrolü, model kanal sınırı; ilk SSE snapshot uygulanmaz. RAM'de 64 ID replay cache; reset sonrası kalıcı değil.
+- Dry-run geçerli komut, süre, indeks ve tip testleri PASS. Gerçek MANUAL ON ve fiziksel moda dönüş gözlendi.
+- ACK: WiFi task üzerinden 8 elemanlı kuyruk, başarısız gönderimde tekrar deneme; commandAck alanları id/status/lastSeen, EXECUTED veya REJECT_API. Şema/zaman reddi ACK üretmez. Build ve rules publish kullanıcı onaylı.
+- Live verisine inputCount, outputCount, cloudInputMask, cloudOutputMask eklendi. Okuma başarısızsa izin maskeleri sıfır. Build/rules kullanıcı onaylı.
+- Flutter: ortak MANUAL, dinamik I/O, izinli butonlar, 10 saniye heartbeat, REST komut PUT (10 saniye geçerlilik), ACK ID eşleştirme. Komut otomatik tekrar gönderilmez.
+- Windows native Firebase thread uyarısı ve Stream has already been listened to hatası sonrası live/action abonelikleri tekilleştirildi; ACK REST GET ile 500 ms aralıkla, en fazla 12 saniye beklenerek okunuyor.
+- Windows toplu fonksiyon testi kullanıcı tarafından başarılı bildirildi. Ayrı ayrı test kayıtları bulunmadığından tüm negatif testlere PASS verilmedi. Native thread uyarısının tamamen kaybolduğu ayrıca doğrulanmadı.
+- Bulut kontrol aşaması henüz commit edilmedi.
 
 ## Bir sonraki adım
-- 50 dakika sürümünü derle ve cihazda başlangıç bağlantısını doğrula; ardından SSE altyapısını commit et.
-- Adım 2.2: güvenli komut/ACK şeması, süre ve tekrar kontrolü, RTDB erişim kuralları; ardından DeviceApi üzerinden izinli manuel I/O ve heartbeat.
+1. Firmware firebase_command_handler.cpp komut geçerlilik üst sınırını geçici 120000 ms değerinden 10000 ms değerine indir; build ve kısa kontrol testi.
+2. Android üzerinde toplu fonksiyon testi (yüksüz prototip).
+3. Açık doğrulamalar: izinsiz kanal, replay, heartbeat timeout, BLE/RS232/Cloud çapraz sahiplik, bağlantı kaybı ve reset. Tek tek ayrıntılı testler gerektiğinde izole edilecek; üretim öncesi güvenlik doğrulamaları tamamlanmalı.
+4. Cloud manuel kontrol commit ve PROJECT_STATUS.md güncellemesi.
+5. Modbus RTU Slave, ardından Windows Modbus RTU Master.

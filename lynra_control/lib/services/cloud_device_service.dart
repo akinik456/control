@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -440,5 +441,55 @@ Stream<int> watchServerTimeOffset() {
         return value.toInt();
       });
 }
+
+  final Set<String> _pendingCommands = {};
+
+  Future<void> sendManualCommand(String deviceId, String type, {
+    bool? value, int? index, required int serverOffset,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || !RegExp(r'^[A-F0-9]{12}$').hasMatch(deviceId)) {
+      throw StateError('AUTH_REQUIRED');
+    }
+    if (!_pendingCommands.add(deviceId)) throw StateError('COMMAND_BUSY');
+    try {
+      final random = Random.secure();
+      final id = List.generate(16, (_) => random.nextInt(256)
+          .toRadixString(16).padLeft(2, '0')).join();
+      final now = DateTime.now().millisecondsSinceEpoch + serverOffset;
+      final token = await user.getIdToken();
+      if (token == null || _auth.currentUser?.uid != user.uid ||
+          DateTime.now().millisecondsSinceEpoch + serverOffset >= now + 10000) {
+        throw StateError('SESSION_EXPIRED');
+      }
+        // REST avoids SDK offline write queues. Never retry an uncertain command.
+        final response = await http.put(Uri.https(
+          'lynracontrol-default-rtdb.europe-west1.firebasedatabase.app',
+          '/devices/$deviceId/commands.json', {'auth': token}),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'id': id, 'type': type, 'createdAt': now,
+            'expiresAt': now + 10000, if (value != null) 'value': value,
+            if (index != null) 'index': index})).timeout(const Duration(seconds: 5));
+        if (response.statusCode != 200) throw StateError('HTTP ${response.statusCode}');
+        final deadline = Stopwatch()..start();
+        final ackUri = Uri.https(
+          'lynracontrol-default-rtdb.europe-west1.firebasedatabase.app',
+          '/devices/$deviceId/commandAck.json', {'auth': token});
+        while (deadline.elapsedMilliseconds < 12000) {
+          if (_auth.currentUser?.uid != user.uid) throw StateError('ACCOUNT_CHANGED');
+          final remaining = 12000 - deadline.elapsedMilliseconds;
+          if (remaining <= 0) break;
+          final reply = await http.get(ackUri).timeout(Duration(milliseconds: min(remaining, 3000)));
+          if (reply.statusCode != 200) throw StateError('ACK_HTTP ${reply.statusCode}');
+          final raw = jsonDecode(reply.body);
+          if (raw is Map && raw['id'] == id) {
+            if (raw['status'] != 'EXECUTED') throw StateError(raw['status'].toString());
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        throw TimeoutException('ACK_TIMEOUT');
+    } finally { _pendingCommands.remove(deviceId); }
+  }
 
 }

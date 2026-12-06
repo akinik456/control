@@ -206,6 +206,18 @@ return true;
         Guard g;
         return g.held && DeviceAccess::currentLock() == DeviceAccess::Lock::None && plcSetModbusOutput(index, on);
     }
+    bool refreshCloudManual()
+    {
+        Guard g;
+        if (!g.held || !DeviceAccess::canManual(Channel::Wifi, true) ||
+            DeviceAccess::manualOwner() != Channel::Wifi ||
+            DeviceAccess::manualExpired()) return false;
+        IoSnapshot snapshot{};
+        if (!readIo(snapshot) || !snapshot.manual || DeviceAccess::manualExpired()) return false;
+        DeviceAccess::refreshManual();
+        return true;
+    }
+
     void releaseManual(Channel channel)
     {
         Guard g;

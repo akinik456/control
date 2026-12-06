@@ -51,6 +51,7 @@ bool readIo(IoSnapshot &snapshot);
 bool run(DeviceAccess::Channel channel);
 bool stop(DeviceAccess::Channel channel);
 bool setManualMode(DeviceAccess::Channel channel, bool enabled);
+bool refreshCloudManual();
 void releaseManual(DeviceAccess::Channel channel);
 void serviceManualTimeout();
 bool setInput(DeviceAccess::Channel channel, uint8_t index, bool on);
