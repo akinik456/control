@@ -243,7 +243,9 @@ class LynraBleService extends ChangeNotifier {
     type == 0x71 ||
     type == 0x77 ||
     type == 0x79 ||
-    type == 0x7B) {
+    type == 0x7B ||
+    type == 0x7D ||
+    type == 0x7F) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -886,6 +888,65 @@ Future<bool> setRs232Events(bool enabled) async {
       check();
       if (!listEquals(expected, actual)) {
         throw StateError('I/O settings verification failed');
+      }
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
+
+  static const modbusBaudRates = [9600, 19200, 38400, 57600, 115200];
+
+  bool _validModbusSettings(List<int> s) => s.length == 4 &&
+      s[0] >= 1 && s[0] <= 247 && modbusBaudRates.contains(s[1]) &&
+      s[2] >= 0 && s[2] <= 2 && (s[3] == 1 || s[3] == 2);
+
+  List<int> _decodeModbusSettings(List<int> data) {
+    if (data.length != 7) throw const FormatException('Invalid Modbus response');
+    final bytes = ByteData.sublistView(Uint8List.fromList(data));
+    final settings = [data[0], bytes.getUint32(1, Endian.little), data[5], data[6]];
+    if (!_validModbusSettings(settings)) throw const FormatException('Invalid Modbus settings');
+    return settings;
+  }
+
+  Future<List<int>> readModbusSettings() async =>
+      _decodeModbusSettings(await _requestWifiPacket(0x7C, []));
+
+  Future<void> saveModbusSettings(List<int> settings) async {
+    if (!_validModbusSettings(settings)) {
+      throw const FormatException('Invalid Modbus settings');
+    }
+    final expected = List<int>.of(settings);
+    final rx = connectedRx;
+    if (_disposed || !isConnected || rx == null || connecting ||
+        commandBusy || pendingAck != null) {
+      throw StateError('BLE device not ready');
+    }
+    _update(() => commandBusy = true);
+    void check() {
+      if (_disposed || !isConnected || connectedRx != rx) {
+        throw StateError('BLE disconnected');
+      }
+    }
+    try {
+      while (_ioResponse != null) {
+        check();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      check();
+      final payload = <int>[
+        expected[0],
+        for (int i = 0; i < 4; i++) (expected[1] >> (8 * i)) & 255,
+        expected[2], expected[3],
+      ];
+      final result = await _requestProgramPacket(rx, 0x7E, payload);
+      check();
+      if (result.length != 1 || result[0] != 1) {
+        throw StateError('Modbus settings write rejected');
+      }
+      final actual = _decodeModbusSettings(await _requestProgramPacket(rx, 0x7C, []));
+      check();
+      if (!listEquals(expected, actual)) {
+        throw StateError('Modbus settings verification failed');
       }
     } finally {
       _update(() => commandBusy = false);

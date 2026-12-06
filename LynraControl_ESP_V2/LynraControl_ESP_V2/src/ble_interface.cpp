@@ -5,6 +5,7 @@
 #include "device_api.h"
 #include "device_identity.h"
 #include "device_config.h"
+#include "modbus_slave.h"
 #include "ble_interface.h"
 #include "wifi_interface.h"
 
@@ -654,6 +655,27 @@ if (type == 0x6A)
             sendReadFrame(0x7B, seq, &result, 1);
             unlockAccess();
             return;
+        }
+
+        // Modbus settings: ID, baud uint32 LE, parity (0=N,1=E,2=O), stop bits.
+        if (type == 0x7C) {
+            ModbusSettings settings{};
+            if (value.size()==27 && !DeviceApi::programActive() && modbusReadSettings(settings)) {
+                uint8_t payload[7]={settings.slaveId};
+                for(int i=0;i<4;++i) payload[1+i]=uint8_t(settings.baud>>(8*i));
+                payload[5]=settings.parity;payload[6]=settings.stopBits;
+                sendReadFrame(0x7D,seq,payload,sizeof(payload));
+            }
+            unlockAccess();return;
+        }
+        if (type == 0x7E) {
+            uint8_t result=0;
+            if (value.size()==34 && !DeviceApi::programActive() && !restartPending) {
+                const ModbusSettings settings{fwU32(data+24),data[23],data[28],data[29]};
+                result=modbusSetSettings(settings)?1:0;
+            }
+            sendReadFrame(0x7F,seq,&result,1);
+            unlockAccess();return;
         }
 
         // Production status: active identity is available after reboot.

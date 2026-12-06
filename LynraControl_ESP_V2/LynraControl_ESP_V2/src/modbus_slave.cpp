@@ -1,5 +1,7 @@
 #include "modbus_slave.h"
 #include "device_api.h"
+#include "device_access.h"
+#include <Preferences.h>
 #include <Arduino.h>
 #include "driver/uart.h"
 #include "driver/gpio.h"
@@ -14,7 +16,33 @@ constexpr int dePin = 23;
 #else
 constexpr int dePin = 12;
 #endif
-constexpr uint8_t slave = 1;
+ModbusSettings settings{9600,1,0,1};
+bool ready=false;
+uint32_t generation=0;
+bool valid(const ModbusSettings &s) {
+    return s.slaveId>=1 && s.slaveId<=247 && s.parity<=2 &&
+        (s.stopBits==1 || s.stopBits==2) &&
+        (s.baud==9600 || s.baud==19200 || s.baud==38400 || s.baud==57600 || s.baud==115200);
+}
+void encode(const ModbusSettings &s,uint8_t *b) {
+    b[0]=s.slaveId; for(int i=0;i<4;++i)b[1+i]=uint8_t(s.baud>>(8*i));
+    b[5]=s.parity;b[6]=s.stopBits;
+}
+ModbusSettings decode(const uint8_t *b) {
+    return {uint32_t(b[1])|(uint32_t(b[2])<<8)|(uint32_t(b[3])<<16)|(uint32_t(b[4])<<24),b[0],b[5],b[6]};
+}
+uart_config_t uartConfig(const ModbusSettings &s) {
+    uart_config_t c{}; c.baud_rate=s.baud;c.data_bits=UART_DATA_8_BITS;
+    c.parity=s.parity==1?UART_PARITY_EVEN:s.parity==2?UART_PARITY_ODD:UART_PARITY_DISABLE;
+    c.stop_bits=s.stopBits==2?UART_STOP_BITS_2:UART_STOP_BITS_1;
+    c.flow_ctrl=UART_HW_FLOWCTRL_DISABLE;c.source_clk=UART_SCLK_APB;return c;
+}
+bool apply(const ModbusSettings &s) {
+    auto c=uartConfig(s);
+    return uart_param_config(port,&c)==ESP_OK && uart_set_mode(port,UART_MODE_UART)==ESP_OK &&
+        uart_set_rx_timeout(port,4)==ESP_OK && uart_set_rx_full_threshold(port,64)==ESP_OK;
+}
+
 QueueHandle_t events = nullptr;
 uint16_t crc16(const uint8_t *p, size_t n) {
     uint16_t crc = 0xffff;
@@ -99,20 +127,23 @@ uint8_t execute(const uint8_t *p, size_t n, uint8_t *r, size_t &len) {
     memcpy(r,p,6); len=6; return 0;
 }
 void frame(const uint8_t *p,size_t n) {
-    if (n<4 || (p[0]!=slave && p[0]!=0) || crc16(p,n)!=0) return;
+    if (n<4 || (p[0]!=settings.slaveId && p[0]!=0) || crc16(p,n)!=0) return;
     const bool broadcast=p[0]==0;
     if (broadcast && p[1]!=5 && p[1]!=6 && p[1]!=15 && p[1]!=16) return;
     uint8_t response[256]; size_t len=0;
     const uint8_t error=execute(p,n,response,len);
     if (broadcast) return;
-    if (error) {response[0]=slave;response[1]=p[1]|0x80;response[2]=error;len=3;}
+    if (error) {response[0]=settings.slaveId;response[1]=p[1]|0x80;response[2]=error;len=3;}
     send(response,len);
 }
 void task(void *) {
     uint8_t buffer[256], chunk[128]; size_t used=0; bool bad=false;
-    uart_event_t e{};
+    uart_event_t e{}; uint32_t seen=0;
     for (;;) {
-        if (xQueueReceive(events,&e,portMAX_DELAY)!=pdTRUE) continue;
+        if (xQueuePeek(events,&e,portMAX_DELAY)!=pdTRUE) continue;
+        if (!DeviceAccess::take(pdMS_TO_TICKS(100))) continue;
+        if (seen!=generation) {used=0;bad=false;seen=generation;}
+        if (xQueueReceive(events,&e,0)!=pdTRUE || !ready) {DeviceAccess::give();continue;}
         if (e.type==UART_DATA) {
             size_t left=e.size;
             while(left) {
@@ -125,23 +156,58 @@ void task(void *) {
         } else if(e.type==UART_FIFO_OVF || e.type==UART_BUFFER_FULL) {
             uart_flush_input(port);xQueueReset(events);used=0;bad=true;
         } else if(e.type==UART_FRAME_ERR || e.type==UART_PARITY_ERR || e.type==UART_BREAK) {bad=true;}
+        DeviceAccess::give();
     }
 }
 }
 bool modbusSlaveInit() {
     gpio_set_direction(static_cast<gpio_num_t>(dePin),GPIO_MODE_OUTPUT);
     gpio_set_level(static_cast<gpio_num_t>(dePin),0);
-    uart_config_t config{};
-    config.baud_rate=9600;config.data_bits=UART_DATA_8_BITS;config.parity=UART_PARITY_DISABLE;
-    config.stop_bits=UART_STOP_BITS_1;config.flow_ctrl=UART_HW_FLOWCTRL_DISABLE;config.source_clk=UART_SCLK_APB;
+    Preferences prefs;
+    if (!prefs.begin("device",true)) return false;
+    uint8_t bytes[7];
+    if (prefs.isKey("modbus_cfg")) {
+        if (prefs.getBytesLength("modbus_cfg")!=sizeof(bytes) || prefs.getBytes("modbus_cfg",bytes,sizeof(bytes))!=sizeof(bytes)) {prefs.end();return false;}
+        settings=decode(bytes);
+    }
+    prefs.end();
+    if (!valid(settings)) return false;
+    auto config=uartConfig(settings);
     if(uart_param_config(port,&config)!=ESP_OK) return false;
     if(uart_set_pin(port,txPin,rxPin,dePin,UART_PIN_NO_CHANGE)!=ESP_OK) return false;
     if(uart_driver_install(port,1024,0,24,&events,0)!=ESP_OK) return false;
+    ready=true;
     if(uart_set_mode(port,UART_MODE_UART)!=ESP_OK ||
        uart_set_rx_timeout(port,4)!=ESP_OK || uart_set_rx_full_threshold(port,64)!=ESP_OK ||
        xTaskCreate(task,"modbus_slave",4096,nullptr,1,nullptr)!=pdPASS) {
-        uart_driver_delete(port);gpio_set_level(static_cast<gpio_num_t>(dePin),0);return false;
+        ready=false;uart_driver_delete(port);gpio_set_level(static_cast<gpio_num_t>(dePin),0);return false;
     }
-    Serial.printf("MODBUS RTU READY: ID=%u 9600 8N1 RX=%d TX=%d DE=%d\n",slave,rxPin,txPin,dePin);
+    Serial.printf("MODBUS RTU READY: ID=%u baud=%lu parity=%u stop=%u RX=%d TX=%d DE=%d\n",unsigned(settings.slaveId),(unsigned long)settings.baud,unsigned(settings.parity),unsigned(settings.stopBits),rxPin,txPin,dePin);
     return true;
+}
+
+bool modbusReadSettings(ModbusSettings &out) {
+    if (!ready) {
+    return false;
+}
+
+out = settings;
+return true;
+}
+bool modbusSetSettings(const ModbusSettings &next) {
+    if (!ready || !valid(next) || DeviceAccess::currentLock()!=DeviceAccess::Lock::None ||
+        DeviceAccess::manualOwner()!=DeviceAccess::Channel::None) return false;
+    uint8_t oldBytes[7],newBytes[7];encode(settings,oldBytes);encode(next,newBytes);
+    if (!memcmp(oldBytes,newBytes,7)) return true;
+    if (uart_wait_tx_done(port,pdMS_TO_TICKS(500))!=ESP_OK) return false;
+    bool ok=apply(next);
+    if (ok) {
+        Preferences prefs;
+        if (prefs.begin("device",false)) {ok=prefs.putBytes("modbus_cfg",newBytes,7)==7;prefs.end();}
+        else ok=false;
+    }
+    if (ok) settings=next;
+    else if (!apply(settings)) {ready=false;Serial.println("MODBUS CONFIG ROLLBACK FAILED");}
+    uart_flush_input(port);xQueueReset(events);++generation;
+    return ok;
 }

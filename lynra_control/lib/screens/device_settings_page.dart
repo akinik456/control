@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_preferences.dart';
 import '../services/lynra_ble_service.dart';
 import 'ble_connection_page.dart';
+import 'modbus_settings_page.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/cloud_device_service.dart';
@@ -868,6 +869,25 @@ _wifiStatusTimer?.cancel();
 const SizedBox(height: 12),
 
 _rs232EventsCard(),
+const SizedBox(height: 12),
+Card(child: ListTile(
+  leading: const Icon(Icons.settings_ethernet),
+  title: Text(tr('Modbus Ayarları', 'Modbus Settings')),
+  trailing: const Icon(Icons.chevron_right),
+  enabled: connected && !_loading && !_ble.commandBusy,
+  onTap: connected && !_loading && !_ble.commandBusy ? () async {
+    _wifiStatusTimer?.cancel();
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const ModbusSettingsPage(),
+      ));
+    } finally {
+      if (mounted) {
+        _wifiStatusTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollWifiState());
+      }
+    }
+  } : null,
+)),
 const SizedBox(height: 12),
 _wifiLicenseCard(),
 if (_wifiLicensed == true) ...[

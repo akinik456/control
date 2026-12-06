@@ -49,7 +49,7 @@ Son güncelleme: 6 Aralık 2026
 6. Commit ve bu dosyanın güncellenmesi.
 
 ## Sonraki aşamalar
-- Modbus RTU Slave ve Windows Master TTL prototip testleri tamamlandı; fiziksel RS485 ve BLE/NVS haberleşme ayarları açık.
+- Modbus RTU Slave ve Windows Master TTL prototip testleri tamamlandı; BLE/NVS haberleşme ayarları tamamlandı; fiziksel RS485 testi açık.
 - Windows Master uygulandı; LynraControl dinamik I/O ve genel amaçlı sorgu bölümleri ortak COM bağlantısını kullanıyor.
 
 ## Açık noktalar / doğrulama
@@ -99,8 +99,17 @@ Son güncelleme: 6 Aralık 2026
 - Kendi Windows Master ile 100 ms periyodik okuma sırasında I/O değiştirme sıfır timeout; diagnostic logları kaldırılıp UART_MODE_UART korunarak aynı test tekrarlandı, kullanıcı sorun olmadığını bildirdi. TTL fonksiyonel PASS. Wi-Fi/Firebase/SSE aktifken de haberleşme gözlendi.
 - Commit komutu verildi: `Implement Modbus RTU slave and Windows master with live IO control`; commit/push sonucu ve hash henüz doğrulanmadı.
 
+## Modbus haberleşme ayarları — 6 Aralık 2026
+- BLE GET 0x7C / response 0x7D; SET 0x7E / response 0x7F.
+- Slave ID 1–247; baud 9600/19200/38400/57600/115200; parity None/Even/Odd; stop bit 1/2. Varsayılan 1, 9600, 8N1.
+- Firmware: modbus_slave.cpp/.h ve ble_interface.cpp güncellendi. NVS modbus_cfg 7 byte; değişmeyen ayarlar tekrar yazılmaz. MANUAL veya program transferi sırasında değişiklik reddedilecek şekilde tasarlandı; negatif test açık.
+- Flutter: lynra_ble_service.dart, device_settings_page.dart ve yeni modbus_settings_page.dart. Cihaz Ayarları üzerinden Türkçe/İngilizce Modbus ayarları; kaydetme sonrası geri okuma.
+- Derlemede misleading-indentation hatası düzeltildi. Varsayılan haberleşme testi kullanıcı tarafından yapıldı.
+- Slave ID 7, 19200 baud, Even parity, 1 stop bit ile reset gerektirmeden haberleşme ve reset sonrası kalıcılık kullanıcı onayıyla PASS. Diğer kombinasyonlar ayrı ayrı test edilmedi.
+- Commit komutu verildi: `Add persistent Modbus RTU settings with BLE configuration`; commit/push sonucu ve hash doğrulanmadı.
+
 ## Bir sonraki adım
-1. BLE üzerinden Slave ID, baud rate, parity, stop bit ayarları ve NVS kalıcılığı; varsayılanları ve geçerli kombinasyonları belirle, build ve cihaz testi.
+1. Modbus ayarları fonksiyonel PASS; kalan doğrulamalara geçmeden önce commit/push durumunu kontrol et.
 2. FC04, program çalışırken Modbus giriş/çıkış sahipliği, reset sonrası OFF ve çapraz yerel yazma testleri açık.
 3. Gerçek RS485 transceiver ile DE/RE yön kontrolü, uzun süreli haberleşme ve ESP32-S3 doğrulaması PCB aşamasında yapılacak. TTL testi fiziksel RS485 onayı değildir.
 4. Cloud komut TTL 10000 ms değişikliği sonrası build/commit doğrulaması, Android toplu test, replay/heartbeat timeout/çapraz sahiplik/bağlantı kaybı/reset negatif testleri açık.
