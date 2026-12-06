@@ -9,6 +9,7 @@
 #include "plc_manager.h"
 #include "ble_interface.h"
 #include "serial_interface.h"
+#include "modbus_slave.h"
 #include "plc_program_store.h"
 #include "models/control_program.h"
 #include "wifi_interface.h"
@@ -166,6 +167,7 @@ void setup()
   }
   serialInterfaceInit();
   restoreProgramFromFlash();
+  if (!modbusSlaveInit()) Serial.println("MODBUS INIT FAILED");
   if (!bleInit())
   {
     Serial.println("BLE INIT FAILED");

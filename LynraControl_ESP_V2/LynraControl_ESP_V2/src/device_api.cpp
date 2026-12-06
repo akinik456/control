@@ -198,6 +198,16 @@ return true;
     }
     bool setInput(Channel channel, uint8_t index, bool on) { return setManualIo(channel, index, on, false); }
     bool setOutput(Channel channel, uint8_t index, bool on) { return setManualIo(channel, index, on, true); }
+    ModbusWriteResult setModbusBatch(bool output, uint32_t mask, uint32_t values) {
+        if (!DeviceAccess::take(pdMS_TO_TICKS(50))) return ModbusWriteResult::Busy;
+        struct Release { ~Release() { DeviceAccess::give(); } } release;
+        if (DeviceAccess::currentLock() != DeviceAccess::Lock::None) return ModbusWriteResult::Busy;
+        IoSettings settings{};
+        if (!DeviceConfig::readIoSettings(settings)) return ModbusWriteResult::Failed;
+        const uint32_t owned = output ? settings.modbusOutputMask : settings.modbusInputMask;
+        if (!mask || (mask & ~owned)) return ModbusWriteResult::Denied;
+        return plcSetModbusBatch(output, mask, values) ? ModbusWriteResult::Ok : ModbusWriteResult::Failed;
+    }
     bool setModbusInput(uint8_t index, bool on) {
         Guard g;
         return g.held && DeviceAccess::currentLock() == DeviceAccess::Lock::None && plcSetModbusInput(index, on);

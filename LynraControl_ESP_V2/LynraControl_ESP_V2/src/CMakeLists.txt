@@ -17,6 +17,7 @@ idf_component_register(
         "firmware_update.cpp"
         "lynra_protocol.cpp"
         "main.cpp"
+        "modbus_slave.cpp"
         "plc_adapter.cpp"
         "plc_manager.cpp"
         "plc_program_store.cpp"

@@ -139,6 +139,18 @@ static bool writeIo(bool output, bool modbus, uint8_t index, bool on) {
     xSemaphoreGive(plcMutex);
     return accepted;
 }
+bool plcSetModbusBatch(bool output, uint32_t mask, uint32_t values) {
+    if (!mask || !plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
+    const uint32_t owned = output ? ioSettings.modbusOutputMask : ioSettings.modbusInputMask;
+    const bool accepted = (mask & ~owned) == 0;
+    if (accepted) {
+        uint32_t &target = output ? modbusOutputs : modbusInputs;
+        target = mergeBits(target, values, mask);
+        if (output) applyOutputsLocked();
+    }
+    xSemaphoreGive(plcMutex);
+    return accepted;
+}
 bool plcSetManualInput(uint8_t index, bool on) { return writeIo(false, false, index, on); }
 bool plcSetManualOutput(uint8_t index, bool on) { return writeIo(true, false, index, on); }
 bool plcSetModbusInput(uint8_t index, bool on) { return writeIo(false, true, index, on); }

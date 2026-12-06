@@ -49,13 +49,13 @@ Son güncelleme: 6 Aralık 2026
 6. Commit ve bu dosyanın güncellenmesi.
 
 ## Sonraki aşamalar
-- Modbus RTU Slave: kanal sahipliği, register haritası ve FC desteği; gerçek haberleşme testleri henüz yapılmadı.
-- Windows genel amaçlı Modbus RTU Master: FC01/02/03/04/05/06/15/16, COM ayarları, hex ve periyodik okuma.
+- Modbus RTU Slave ve Windows Master TTL prototip testleri tamamlandı; fiziksel RS485 ve BLE/NVS haberleşme ayarları açık.
+- Windows Master uygulandı; LynraControl dinamik I/O ve genel amaçlı sorgu bölümleri ortak COM bağlantısını kullanıyor.
 
 ## Açık noktalar / doğrulama
 - Bulut manuel kontrol uygulandı; Windows toplu kullanıcı testi başarılı. Ayrıntılı güvenlik ve Android doğrulaması açık.
 - europe-west1 üzerinden mevcut cihaz kaydı ve program senkronizasyonu başarılı; yeni pairing testi bu aşamada yapılmadı.
-- Modbus sahiplik altyapısının gerçek Modbus hattında çalışması henüz doğrulanmadı.
+- Modbus sahipliği TTL üzerinden doğrulandı; fiziksel RS485 hattı henüz test edilmedi.
 - DeviceApi başarılı manuel I/O yazımında sahipliği ve timeout zamanını güncelliyor. Cloud heartbeat yalnız mevcut Wifi sahibi için yenileme yapmalı; sahipliği değiştirmemeli veya süresi dolmuş modu yeniden açmamalı. Bu kontrol DeviceApi::refreshCloudManual ile uygulandı; ayrı negatif testler açık.
 - Bu belge sohbet kararları ve kullanıcı test bildirimlerine dayanır; güncel Git ağacı veya tüm firmware kaynakları bağımsız olarak yeniden denetlenmedi.
 
@@ -86,11 +86,22 @@ Son güncelleme: 6 Aralık 2026
 - Flutter: ortak MANUAL, dinamik I/O, izinli butonlar, 10 saniye heartbeat, REST komut PUT (10 saniye geçerlilik), ACK ID eşleştirme. Komut otomatik tekrar gönderilmez.
 - Windows native Firebase thread uyarısı ve Stream has already been listened to hatası sonrası live/action abonelikleri tekilleştirildi; ACK REST GET ile 500 ms aralıkla, en fazla 12 saniye beklenerek okunuyor.
 - Windows toplu fonksiyon testi kullanıcı tarafından başarılı bildirildi. Ayrı ayrı test kayıtları bulunmadığından tüm negatif testlere PASS verilmedi. Native thread uyarısının tamamen kaybolduğu ayrıca doğrulanmadı.
-- Bulut kontrol aşaması henüz commit edilmedi.
+- Bulut kontrol commit komutu verildi: `Implement secure cloud manual IO control with ACK and heartbeat`; commit sonucu bağımsız doğrulanmadı.
+
+## Modbus RTU Slave ve Windows Master — 6 Aralık 2026
+- UART1: ESP32 RX13/TX14, planlanan DE/RE GPIO23; S3 için DE/RE GPIO12. UART0 debug, UART2 mevcut RS232. S3 pinleri ve fiziksel RS485 henüz test edilmedi.
+- Başlangıç ayarları: Slave ID 1, 9600 baud, 8N1. FT232 3.3 V TTL ile test edildi; transceiver mevcut değil.
+- FC03 Device Info: 0x0000 model (8 register), 0x0008 serial (16), 0x0018 firmware (8), 0x0020 hardware (8), 0x0028 DI sayısı, 0x0029 DO sayısı. ASCII big endian. LC-44, UNASSIGNED, 0.1.0, PROTO, 4/4 doğrulandı.
+- FC03/06/16 holding: I1–I32 0x0100–0x011F, Q1–Q32 0x0200–0x021F; değerler 0/1. FC01/05/15 coil çıkışları, FC02 discrete girişleri, sıfır tabanlı adresler. FC04 I/O okuma desteği bildirildi ancak ayrı test açık.
+- Yalnız mevcut ve Modbus sahipli kanallar yazılabilir; FC15/16 bütün kanalları değişiklik öncesi doğrular. FC01/02/03/05/06/15/16, yetkisiz kanal ve atomik çoklu yazma testleri kullanıcı onayıyla PASS. BLE ve buluttan değerler doğrulandı.
+- Windows Master: aynı sayfada LynraControl dinamik I/O butonları ve genel amaçlı Modbus; ortak sıralı COM motoru, periyodik okuma, DEC/HEX/ASCII ve TX/RX logları. Yeni pubspec bağımlılığı yok. Genel amaçlı tüm FC seçeneklerinin ayrı testi açık.
+- İlk testte iki farklı Master ile yaklaşık %50 timeout görüldü. UART_MODE_RS485_HALF_DUPLEX yerine UART_MODE_UART seçildi; başlangıçta düzensiz hatalar sürdü. Diagnostic loglarında alınan frame CRC ve UART gönderim sonuçları başarılıydı; hataların kesin kök nedeni belirlenmedi.
+- Kendi Windows Master ile 100 ms periyodik okuma sırasında I/O değiştirme sıfır timeout; diagnostic logları kaldırılıp UART_MODE_UART korunarak aynı test tekrarlandı, kullanıcı sorun olmadığını bildirdi. TTL fonksiyonel PASS. Wi-Fi/Firebase/SSE aktifken de haberleşme gözlendi.
+- Commit komutu verildi: `Implement Modbus RTU slave and Windows master with live IO control`; commit/push sonucu ve hash henüz doğrulanmadı.
 
 ## Bir sonraki adım
-1. Firmware firebase_command_handler.cpp komut geçerlilik üst sınırını geçici 120000 ms değerinden 10000 ms değerine indir; build ve kısa kontrol testi.
-2. Android üzerinde toplu fonksiyon testi (yüksüz prototip).
-3. Açık doğrulamalar: izinsiz kanal, replay, heartbeat timeout, BLE/RS232/Cloud çapraz sahiplik, bağlantı kaybı ve reset. Tek tek ayrıntılı testler gerektiğinde izole edilecek; üretim öncesi güvenlik doğrulamaları tamamlanmalı.
-4. Cloud manuel kontrol commit ve PROJECT_STATUS.md güncellemesi.
-5. Modbus RTU Slave, ardından Windows Modbus RTU Master.
+1. BLE üzerinden Slave ID, baud rate, parity, stop bit ayarları ve NVS kalıcılığı; varsayılanları ve geçerli kombinasyonları belirle, build ve cihaz testi.
+2. FC04, program çalışırken Modbus giriş/çıkış sahipliği, reset sonrası OFF ve çapraz yerel yazma testleri açık.
+3. Gerçek RS485 transceiver ile DE/RE yön kontrolü, uzun süreli haberleşme ve ESP32-S3 doğrulaması PCB aşamasında yapılacak. TTL testi fiziksel RS485 onayı değildir.
+4. Cloud komut TTL 10000 ms değişikliği sonrası build/commit doğrulaması, Android toplu test, replay/heartbeat timeout/çapraz sahiplik/bağlantı kaybı/reset negatif testleri açık.
+5. Her önemli aşama ve commit sonrasında PROJECT_STATUS.md güncelle.

@@ -239,3 +239,29 @@ Ticari ürün olarak bunu garanti altına almak isterim.
 
 
 **************
+UART0	Programlama / Debug
+UART1	RS485 – Modbus RTU Slave
+UART2	Mevcut RS232 arayüzü
+
+Mevcut RS232 pinleri de kaynakta şöyle:
+İşlemci	RX	TX
+ESP32	GPIO16	GPIO17
+ESP32-S3	GPIO17	GPIO18
+
+UART1 – RS485	ESP32 / ESP32-S3
+RX	GPIO13
+TX	GPIO14
+DE/RE	GPIO23 (ESP32) / GPIO12 (S3)
+
+FC01/02/03/04/05/06/15/16
+FC	İşlev
+01	Çıkış durumlarını oku
+02	Giriş durumlarını oku
+03	Holding register oku
+04	Input register oku
+05	Tek çıkış yaz
+06	Tek register yaz
+15	Çoklu çıkış yaz
+16	Çoklu register yaz
+
+

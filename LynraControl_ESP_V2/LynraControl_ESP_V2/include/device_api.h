@@ -56,6 +56,8 @@ void releaseManual(DeviceAccess::Channel channel);
 void serviceManualTimeout();
 bool setInput(DeviceAccess::Channel channel, uint8_t index, bool on);
 bool setOutput(DeviceAccess::Channel channel, uint8_t index, bool on);
+enum class ModbusWriteResult : uint8_t { Ok, Denied, Busy, Failed };
+ModbusWriteResult setModbusBatch(bool output, uint32_t mask, uint32_t values);
 bool setModbusInput(uint8_t index, bool on);
 bool setModbusOutput(uint8_t index, bool on);
 using DeviceData::IoEvent;

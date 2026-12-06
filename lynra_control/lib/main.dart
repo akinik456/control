@@ -13,6 +13,7 @@ import 'screens/program_editor_page.dart';
 import 'screens/live_monitor_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/serial_terminal_page.dart';
+import 'screens/modbus_master_page.dart';
 import 'services/lynra_ble_service.dart';
 import 'screens/ble_connection_page.dart';
 import 'screens/device_settings_page.dart';
@@ -346,6 +347,12 @@ OutlinedButton.icon(
                     ),
                     icon: const Icon(Icons.terminal),
                     label: const Text('RS232 Terminal'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModbusMasterPage())),
+                    icon: const Icon(Icons.settings_ethernet),
+                    label: const Text('Modbus RTU Master'),
                   ),
                 ],
 								StreamBuilder<User?>(

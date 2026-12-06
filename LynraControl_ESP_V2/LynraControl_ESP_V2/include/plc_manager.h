@@ -25,6 +25,7 @@ bool plcSetManualMode(bool enabled, uint32_t inputMask = 0xFFFFFFFFUL, uint32_t 
 bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings);
 bool plcSetManualOutput(uint8_t index, bool on);
 bool plcSetModbusInput(uint8_t index, bool on);
+bool plcSetModbusBatch(bool output, uint32_t mask, uint32_t values);
 bool plcSetModbusOutput(uint8_t index, bool on);
 
 bool plcSetManualInput(uint8_t index, bool on);
