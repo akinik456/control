@@ -7,6 +7,7 @@ idf_component_register(
         "device_identity.cpp"
         "device_license.cpp"
         "firebase_action_publisher.cpp"
+        "firebase_command_handler.cpp"
         "firebase_device_registry.cpp"
         "firebase_live_publisher.cpp"
         "firebase_monitor_config.cpp"

@@ -2,112 +2,91 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "deviceOwners": {
       ".read": false,
       ".write": false
     },
-
     "devices": {
       "$deviceId": {
-				"access": {
-					".read": false,
-					".write": false
-				},
+        "access": {
+          ".read": false,
+          ".write": false
+        },
         "config": {
           ".read": "auth != null && root.child('deviceOwners').child($deviceId).val() === auth.uid",
           ".write": false
         },
-				
-				"actions": {
-					".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
-
-					".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
-
-					".validate": "newData.hasChildren(['programId', 'revision', 'lastSeen', 'ruleCount'])",
-
-					"programId": {
-							".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
-					},
-					
-					"revision": {
-						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
-					},
-
-					"lastSeen": {
-						".validate": "newData.isNumber() && newData.val() === now"
-					},
-
-					"ruleCount": {
-						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 256 && newData.val() % 1 === 0"
-					},
-
-					"rules": {
-						"$rule": {
-							"$action": {
-								".validate": "newData.hasChildren(['type', 'status'])",
-
-								"type": {
-									".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255 && newData.val() % 1 === 0"
-								},
-
-								"status": {
-									".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 2)"
-								},
-
-								"values": {
-									"$valueId": {
-										".validate": "newData.isNumber() && newData.val() % 1 === 0"
-									}
-								},
-
-								"$other": {
-									".validate": false
-								}
-							}
-						}
-					},
-
-					"$other": {
-						".validate": false
-					}
-				},
-
+        "actions": {
+          ".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
+          ".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
+          ".validate": "newData.hasChildren(['programId', 'revision', 'lastSeen', 'ruleCount'])",
+          "programId": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+          },
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
+          },
+          "lastSeen": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "ruleCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 256 && newData.val() % 1 === 0"
+          },
+          "rules": {
+            "$rule": {
+              "$action": {
+                ".validate": "newData.hasChildren(['type', 'status'])",
+                "type": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255 && newData.val() % 1 === 0"
+                },
+                "status": {
+                  ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 2)"
+                },
+                "values": {
+                  "$valueId": {
+                    ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "live": {
-					".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
-
-					".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
-
-					".validate": "newData.hasChildren(['state', 'inputs', 'outputs', 'manual', 'uptimeMs', 'lastSeen'])",
-
-					"state": {
-						".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2)"
-					},
-
-					"inputs": {
-						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
-					},
-
-					"outputs": {
-						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
-					},
-
-					"manual": {
-						".validate": "newData.isBoolean()"
-					},
-
-					"uptimeMs": {
-						".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-					},
-
-					"lastSeen": {
-						".validate": "newData.isNumber() && newData.val() === now"
-					},
-
-					"$other": {
-						".validate": false
-					}
-				}
+          ".read": "auth != null && root.child('devices').child($deviceId).child('access').child(auth.uid).child('monitor').val() === true",
+          ".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
+          ".validate": "newData.hasChildren(['state', 'inputs', 'outputs', 'manual', 'uptimeMs', 'lastSeen'])",
+          "state": {
+            ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2)"
+          },
+          "inputs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
+          },
+          "outputs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
+          },
+          "manual": {
+            ".validate": "newData.isBoolean()"
+          },
+          "uptimeMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+          },
+          "lastSeen": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "commands": {
+          ".read": "auth != null && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
+          ".write": false
+        }
       }
     }
   }

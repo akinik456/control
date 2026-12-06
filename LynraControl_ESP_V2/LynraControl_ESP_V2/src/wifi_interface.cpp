@@ -11,6 +11,7 @@
 #include "firebase_monitor_config.h"
 #include "firebase_action_publisher.h"
 #include "firebase_program_publisher.h"
+#include "firebase_command_handler.h"
 namespace
 {
 std::atomic<bool> pauseRequested{false};
@@ -45,6 +46,11 @@ WiFi.begin(config.ssid, config.password);
         {
 					if (pauseRequested.load()) {
         if (!pauseReady.load()) {
+            FirebaseCommandHandler_Stop();
+            if (!FirebaseCommandHandler_IsStopped()) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+                continue;
+            }
             WiFi.setAutoReconnect(false);
             if (WiFi.mode(WIFI_OFF)) {
                 wifiState = WifiState::Connecting;
@@ -74,6 +80,12 @@ WiFi.begin(config.ssid, config.password);
         if (strcmp(config.ssid, newConfig.ssid) != 0 ||
             strcmp(config.password, newConfig.password) != 0)
         {
+            FirebaseCommandHandler_Stop();
+            if (!FirebaseCommandHandler_IsStopped()) {
+                wifiConfigChanged = true;
+                vTaskDelay(pdMS_TO_TICKS(20));
+                continue;
+            }
             Serial.println("[WIFI] CONFIG CHANGED");
 wifiState = WifiState::Connecting;
 FirebaseLivePublisher_ResetStatus();
@@ -153,9 +165,11 @@ FirebaseMonitorConfig_Reset();
 		if (!pauseRequested.load()) FirebaseLivePublisher_Poll();
 		if (!pauseRequested.load()) FirebaseActionPublisher_Poll();
 		if (!pauseRequested.load()) FirebaseProgramPublisher_Poll();
+    FirebaseCommandHandler_Poll(FirebaseSession_IdToken(), !pauseRequested.load() && FirebaseMonitorConfig_IsHealthy() && FirebaseMonitorConfig_IsEnabled());
 
     if (WiFi.status() != WL_CONNECTED)
     {
+        FirebaseCommandHandler_Stop();
         FirebaseLivePublisher_ResetStatus();
 				FirebaseMonitorConfig_Reset();
         wifiState = WifiState::Connecting;
@@ -171,6 +185,7 @@ FirebaseMonitorConfig_Reset();
 }
 else
 {
+    FirebaseCommandHandler_Stop();
     FirebaseLivePublisher_ResetStatus();
 		FirebaseMonitorConfig_Reset();
     wifiState = WifiState::Connecting;

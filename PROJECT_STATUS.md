@@ -36,8 +36,8 @@ Son güncelleme: 6 Aralık 2026
 - ESP32dev pozitif test: token refresh, registry, monitor config, live/action publisher ve mevcut program sync kontrolü HTTP 200. BLE bağlıyken de canlı yayın başarılı. Yeni program senkronizasyonu kullanıcı tarafından doğrulandı.
 - 134 saniyelik logda minimum boş heap 66120 B, son boş heap 99172 B; kararlı bölümde belirgin bellek sızıntısı görülmedi. Uzun süreli ve ESP32-S3 testleri henüz yapılmadı.
 - Negatif test: geçici ISRG Root X1 CA ile Firebase refresh reddedildi (X509 -9984, HTTP -1); Wi-Fi ve PLC çalışmaya devam etti. Bu test refresh uç noktasında yapıldı.
-- Orijinal CA dosyasının geri yüklenmesi, yeniden HTTP 200 doğrulaması ve commit henüz kullanıcı tarafından açıkça onaylanmadı. Geçici test sürümü commit edilmemeli.
-- Önerilen commit: `Enforce TLS certificate verification for all Firebase connections`.
+- TLS commit kullanıcı tarafından onaylandı; sonraki Firebase HTTP 200 logları güvenli bağlantının çalıştığını gösterdi.
+- Onaylanan commit: `Enforce TLS certificate verification for all Firebase connections`.
 - Açık güvenlik notu: NTP zaman kaynağı kimlik doğrulamalı değil. BLE kopmasının kullanıcı kaynaklı olduğu ayrıca doğrulanmadı. Program yüklemede LittleFS uyarısı görüldü, ancak flash commit ve aktivasyon başarılı.
 
 ## Sıradaki iş — bulut manuel I/O (Modbus'tan önce)
@@ -53,7 +53,7 @@ Son güncelleme: 6 Aralık 2026
 - Windows genel amaçlı Modbus RTU Master: FC01/02/03/04/05/06/15/16, COM ayarları, hex ve periyodik okuma.
 
 ## Açık noktalar / doğrulama
-- Bulut manuel kontrol henüz uygulanmadı. Sıradaki adım komut taşıma yönteminin (polling veya RTDB streaming) belirlenmesi, komut/ACK şeması ve izin maskelerinin canlı veride yayınlanması.
+- Bulut manuel kontrol henüz uygulanmadı. RTDB SSE seçildi; taşıma testleri aşağıda. Komut/ACK şeması ve izin maskelerinin canlı veride yayınlanması bekliyor.
 - europe-west1 üzerinden mevcut cihaz kaydı ve program senkronizasyonu başarılı; yeni pairing testi bu aşamada yapılmadı.
 - Modbus sahiplik altyapısının gerçek Modbus hattında çalışması henüz doğrulanmadı.
 - DeviceApi başarılı manuel I/O yazımında sahipliği ve timeout zamanını güncelliyor. Cloud heartbeat yalnız mevcut Wifi sahibi için yenileme yapmalı; sahipliği değiştirmemeli veya süresi dolmuş modu yeniden açmamalı. Ayrıntılar uygulanacak ve test edilecek.
@@ -65,3 +65,18 @@ Son güncelleme: 6 Aralık 2026
 - Çalışan BLE/RS232, program motoru ve simülatörü gereksiz yere değiştirme.
 - Her önemli aşama/karar ve commit sonrasında PROJECT_STATUS.md güncelle.
 - Yeni sohbette bu belgeyi ve ilgili güncel kaynak dosyalarını yükle.
+
+## RTDB SSE — Adım 2.1
+- Ayrı SSE task, TLS doğrulaması, token kopyası; henüz yalnız olay loglama, I/O komutu uygulanmıyor.
+- 2.1.1 bağlantı ve 2.1.2 RTDB değişiklik/silme PASS. 2.1.3 BLE eşzamanlı çalışma kullanıcı onayıyla PASS.
+- 2.1.4 program transferi fonksiyonel PASS: SSE CLOSED, Wi-Fi OFF, transfer, yeniden bağlantı ve program sync doğrulandı. Wi-Fi un-init type=4 timeout açık; SSE başlamadan da oluştu. Disconnect + 250 ms denemesi çözmedi; geri alındığı güncel wifi_interface.cpp üzerinden doğrulandı.
+- Minimum heap 39848 B görüldü; largest block düşüşü takip edilecek. Tek SSL EOF sonrası Action Publisher HTTP 200 ile toparladı.
+- 2.1.5 SSID değiştirme ve geri dönüş kullanıcı onayıyla PASS; ani internet kesintisi ayrı test edilmedi.
+- 2.1.6 token yenileme PASS: geçici 2 dakika aralıkla iki yenileme döngüsü, SSE kapanma ve yeni token ile yeniden bağlantı başarılı olarak değerlendirildi. Minimum heap 44064 B; kısa testte belirgin bellek sızıntısı görülmedi.
+- Token yenileme aralığı kaynakta tekrar 50 dakikaya getirildi; son sürümün build ve cihaz testi bekliyor.
+- Adım 2.1 fonksiyonel testleri tamamlandı. Uzun süreli dayanıklılık, ani internet kesintisi ve ESP32-S3 doğrulaması açık.
+- SSE aşaması henüz commit edilmedi; komut/ACK, replay koruması ve heartbeat bekliyor.
+
+## Bir sonraki adım
+- 50 dakika sürümünü derle ve cihazda başlangıç bağlantısını doğrula; ardından SSE altyapısını commit et.
+- Adım 2.2: güvenli komut/ACK şeması, süre ve tekrar kontrolü, RTDB erişim kuralları; ardından DeviceApi üzerinden izinli manuel I/O ve heartbeat.
