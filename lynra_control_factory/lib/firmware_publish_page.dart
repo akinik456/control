@@ -11,15 +11,14 @@ class FirmwarePublishPage extends StatefulWidget {
   State<FirmwarePublishPage> createState() => _FirmwarePublishPageState();
 }
 class _FirmwarePublishPageState extends State<FirmwarePublishPage> {
-  final _model = TextEditingController(text:'LC-44');
-  final _hardware = TextEditingController(text:'PROTO');
+  final _hardware = TextEditingController(text:'1');
   final _version = TextEditingController();
   String _target = 'ESP32';
   XFile? _file;
   bool _busy = false;
   String _status = '';
   @override
-  void dispose(){_model.dispose();_hardware.dispose();_version.dispose();super.dispose();}
+  void dispose(){_hardware.dispose();_version.dispose();super.dispose();}
   Future<void> _select() async {
     try {
       final f = await openFile(acceptedTypeGroups:[const XTypeGroup(label:'Firmware',extensions:['bin'])]);
@@ -29,14 +28,15 @@ class _FirmwarePublishPageState extends State<FirmwarePublishPage> {
   Future<void> _publish() async {
     final f=_file;
     if(_busy||f==null)return;
-    final model=_model.text.trim(), hw=_hardware.text.trim(), version=_version.text.trim(), target=_target;
+    final hw=_hardware.text.trim(), version=_version.text.trim(), target=_target;
     setState((){_busy=true;_status='Firmware imzalanıyor...';});
     try {
       if(await f.length()>4194304) throw StateError('Firmware çok büyük.');
       final image=await f.readAsBytes();
-      final manifest=FirmwareSigningService.sign(image,model:model,target:target,hardwareVersion:hw,version:version);
+      final profiles=hw.split(',').map((s)=>int.parse(s.trim())).toList()..sort();
+      final manifest=FirmwareSigningService.sign(image,target:target,hardwareProfiles:profiles,version:version);
       if(!mounted)return;
-      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Firmware yayınlansın mı?'),content:Text('$model / $target / $hw\nVersiyon: $version\n${image.length} bayt\nYayınlanan versiyonun içeriği değiştirilemez.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('İptal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Yayınla'))]));
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Firmware yayınlansın mı?'),content:Text('$target / Profiller: ${profiles.join(', ')}\nVersiyon: $version\n${image.length} bayt\nYayınlanan versiyonun içeriği değiştirilemez.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('İptal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Yayınla'))]));
       if(confirmed!=true||!mounted){if(mounted)setState(()=>_status='İptal edildi.');return;}
       final token=await FirebaseAuth.instance.currentUser?.getIdToken();
       if(token==null)throw StateError('Oturum gerekli.');
@@ -50,13 +50,12 @@ class _FirmwarePublishPageState extends State<FirmwarePublishPage> {
   }
   @override
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Firmware Yayınlama')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    TextField(controller:_model,enabled:!_busy,decoration:const InputDecoration(labelText:'Model')),
-    DropdownButton<String>(value:_target,items:const [DropdownMenuItem(value:'ESP32',child:Text('ESP32')),DropdownMenuItem(value:'ESP32-S3',child:Text('ESP32-S3'))],onChanged:_busy?null:(v)=>setState(()=>_target=v!)),
-    TextField(controller:_hardware,enabled:!_busy,decoration:const InputDecoration(labelText:'Donanım versiyonu')),
+    DropdownButton<String>(value:_target,items:const [DropdownMenuItem(value:'ESP32',child:Text('ESP32')),DropdownMenuItem(value:'ESP32-S3',child:Text('ESP32-S3'))],onChanged:_busy?null:(v)=>setState((){_target=v!;_hardware.text=v=='ESP32'?'1':'2';})),
+    TextField(controller:_hardware,enabled:!_busy,decoration:const InputDecoration(labelText:'Hardware Profile ID (virgülle ayırın)')),
     TextField(controller:_version,enabled:!_busy,decoration:const InputDecoration(labelText:'Firmware versiyonu',hintText:'0.2.0')),
     const SizedBox(height:16),OutlinedButton(onPressed:_busy?null:_select,child:const Text('BIN dosyası seç')),Text(_file?.name??'Dosya seçilmedi'),
     const SizedBox(height:12),FilledButton(onPressed:_busy||_file==null?null:_publish,child:const Text('İmzala ve Yayınla')),
     if(_busy)const LinearProgressIndicator(),SelectableText(_status),
-    const Text('Versiyon, model ve donanım bilgilerini derlenen firmware ile eşleştirin.'),
+    const Text('Versiyon, işlemci ve desteklenen donanım profillerini derlenen firmware ile eşleştirin.'),
   ])))));
 }

@@ -172,7 +172,11 @@ class _LiveMonitorPageState extends State<LiveMonitorPage> {
   Timer? _ioTimer;
   int? _startMs;
   int? _lastMs;
-  final _changeTimes = List.generate(8, (_) => <int>[]);
+  (int, int) get _counts => _ble.ioCounts ?? (0, 0);
+  int get _inputCount => _counts.$1;
+  int get _outputCount => _counts.$2;
+  final _changeTimes = List.generate(64, (_) => <int>[]);
+  (int, int) _historyCounts = (0, 0);
   int _processedEvents = 0;
   int _seenLossCount = 0;
   ({int ms, int inputs, int outputs})? _previousEvent;
@@ -205,10 +209,12 @@ class _LiveMonitorPageState extends State<LiveMonitorPage> {
       if (previous != null && event.ms >= start) {
         final changedInputs = previous.inputs ^ event.inputs;
         final changedOutputs = previous.outputs ^ event.outputs;
-        for (var channel = 0; channel < 8; channel++) {
-          final changed = channel < 4 ? changedInputs : changedOutputs;
-          if ((changed & (1 << (channel % 4))) == 0) continue;
-          final times = _changeTimes[channel];
+        for (var channel = 0; channel < _inputCount + _outputCount; channel++) {
+          final input = channel < _inputCount;
+          final index = input ? channel : channel - _inputCount;
+          final changed = input ? changedInputs : changedOutputs;
+          if ((changed & (1 << index)) == 0) continue;
+          final times = _changeTimes[(input ? 0 : 32) + index];
           times.insert(0, event.ms - start);
           if (times.length > 5) times.removeLast();
         }
@@ -243,6 +249,12 @@ void initState() {
     if (!mounted) return;
     setState(() {
       final ms = _ble.deviceTimeMs;
+      if (_historyCounts != _counts) {
+        _historyCounts = _counts;
+        _startMs = null;
+        _lastMs = null;
+        _resetChangeTimes();
+      }
       if (!_ble.isConnected) {
         _deviceProgram = null;
         _readError = null;
@@ -279,7 +291,7 @@ void initState() {
     final mask = !_ble.isConnected ? null :
         (prefix == 'I' ? _ble.inputMask : _ble.outputMask);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 1; i <= 4; i++)
+      for (var i = 1; i <= (prefix == 'I' ? _inputCount : _outputCount); i++)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -307,7 +319,7 @@ void initState() {
               children: [
                 for (var j = 0; j < 5; j++)
                   Builder(builder: (context) {
-                    final times = _changeTimes[(prefix == 'I' ? 0 : 4) + i - 1];
+                    final times = _changeTimes[(prefix == 'I' ? 0 : 32) + i - 1];
                     return Row(children: [
                       Expanded(child: Text(
                         j + 1 < times.length
@@ -371,6 +383,11 @@ void initState() {
         ] else ...[
           const SizedBox(height: 8),
           Text('LynraControl — ${_ble.connectedDevice?.remoteId ?? ""}'),
+          Text('Model: ${_ble.deviceModel ?? "—"}  •  Firmware: ${_ble.firmwareVersion ?? "—"}'),
+          if (_inputCount + _outputCount > 0)
+            Text('$_inputCount DI / $_outputCount DO')
+          else
+            const Text('Cihazın I/O bilgisi henüz belirlenemedi.'),
         ],
         const SizedBox(height: 8),
         Row(children: [
@@ -438,6 +455,7 @@ void initState() {
         const SizedBox(height: 8),
         Text('İzleme süresi: $_elapsed', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
+        if (_inputCount + _outputCount > 0)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Girişler', style: theme.textTheme.titleMedium),
@@ -462,8 +480,11 @@ void initState() {
         Text('Olay kaydı: ${_ble.eventCount}  •  Taşma: ${_ble.eventLossCount}'),
         Text('Zaman diyagramı', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
-        SizedBox(height: 330, child: CustomPaint(
+        if (_inputCount + _outputCount > 0)
+        SizedBox(height: 34.0 + 37.0 * (_inputCount + _outputCount), child: CustomPaint(
           painter: _LiveTimingPainter(
+            inputCount: _inputCount,
+            outputCount: _outputCount,
             ink: theme.colorScheme.onSurface,
             nowMs: _ble.isConnected ? _lastMs : null,
             startMs: _startMs,
@@ -482,18 +503,22 @@ void initState() {
 }
 
 class _LiveTimingPainter extends CustomPainter {
+  final int inputCount, outputCount;
   final Color ink;
   final int? nowMs;
   final int? startMs;
   final List<({int ms, int inputs, int outputs})> events;
   final int lossCount;
 
-  _LiveTimingPainter({required this.ink, required this.nowMs,
+  _LiveTimingPainter({required this.inputCount, required this.outputCount, required this.ink, required this.nowMs,
     required this.startMs, required this.events, required this.lossCount});
 
   @override
   void paint(Canvas canvas, Size size) {
     const left = 38.0, top = 12.0, lane = 37.0;
+    final channels = inputCount + outputCount;
+    if (channels == 0) return;
+    final bottom = top + (channels - 1) * lane + 24;
     final width = size.width - left - 12;
     if (width <= 0) return;
     final end = nowMs;
@@ -508,15 +533,15 @@ class _LiveTimingPainter extends CustomPainter {
     }
     for (var i = 0; i <= 10; i++) {
       final px = left + width * i / 10;
-      canvas.drawLine(Offset(px, top), Offset(px, top + 7 * lane + 24), axis);
+      canvas.drawLine(Offset(px, top), Offset(px, bottom), axis);
     }
-    label('-10 sn', left, 309, font: 10);
-    label('-5 sn', left + width / 2 - 12, 309, font: 10);
-    label('0', left + width - 6, 309, font: 10);
-    for (var i = 0; i < 8; i++) {
+    label('-10 sn', left, bottom + 14, font: 10);
+    label('-5 sn', left + width / 2 - 12, bottom + 14, font: 10);
+    label('0', left + width - 6, bottom + 14, font: 10);
+    for (var i = 0; i < channels; i++) {
       final y = top + i * lane;
       canvas.drawLine(Offset(left, y + 24), Offset(left + width, y + 24), axis);
-      label('${i < 4 ? 'I' : 'Q'}${i % 4 + 1}', 5, y + 5);
+      label('${i < inputCount ? 'I' : 'Q'}${(i < inputCount ? i : i - inputCount) + 1}', 5, y + 5);
     }
     if (end == null || startMs == null || events.isEmpty) return;
     final visibleStart = begin > startMs! ? begin : startMs!;
@@ -529,23 +554,23 @@ class _LiveTimingPainter extends CustomPainter {
     }
     final drawStart = samples[first].ms > visibleStart ? samples[first].ms : visibleStart;
     bool state(({int ms, int inputs, int outputs}) e, int channel) =>
-      ((channel < 4 ? e.inputs : e.outputs) & (1 << (channel % 4))) != 0;
+      ((channel < inputCount ? e.inputs : e.outputs) & (1 << (channel < inputCount ? channel : channel - inputCount))) != 0;
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(left, top, left + width, top + 7 * lane + 25));
+    canvas.clipRect(Rect.fromLTRB(left, top, left + width, bottom + 1));
     const colors = <Color>[Colors.green, Colors.teal, Colors.lightGreen, Colors.lime,
       Colors.blue, Colors.cyan, Colors.indigo, Colors.purple];
     for (var j = first + 1; j < samples.length; j++) {
       final e = samples[j];
       if (e.ms < visibleStart) continue;
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < channels; i++) {
         if (state(samples[j - 1], i) == state(e, i)) continue;
-        final paint = Paint()..color = colors[i].withValues(alpha: .55)..strokeWidth = 1;
-        for (double y = top; y < top + 7 * lane + 24; y += 7) {
+        final paint = Paint()..color = colors[(i < inputCount ? i % 4 : 4 + (i - inputCount) % 4)].withValues(alpha: .55)..strokeWidth = 1;
+        for (double y = top; y < bottom; y += 7) {
           canvas.drawLine(Offset(x(e.ms), y), Offset(x(e.ms), y + 3), paint);
         }
       }
     }
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < channels; i++) {
       final y = top + i * lane;
       double level(bool on) => y + (on ? 4 : 22);
       var previous = state(samples[first], i);
@@ -559,7 +584,7 @@ class _LiveTimingPainter extends CustomPainter {
         previous = next;
       }
       path.lineTo(x(end), level(previous));
-      canvas.drawPath(path, Paint()..color = (i < 4 ? Colors.green : Colors.blue)
+      canvas.drawPath(path, Paint()..color = (i < inputCount ? Colors.green : Colors.blue)
         ..strokeWidth = 2.2..style = PaintingStyle.stroke);
     }
     canvas.restore();

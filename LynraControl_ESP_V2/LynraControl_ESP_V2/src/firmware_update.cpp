@@ -1,6 +1,7 @@
 #include "firmware_update.h"
 #include <esp_ota_ops.h>
 #include "device_config.h"
+#include "hardware_profile.h"
 #include "firmware_public_key.h"
 #include "sdkconfig.h"
 #include <mbedtls/sha256.h>
@@ -20,12 +21,6 @@ uint8_t accepted[kManifestSize] = {};
 uint32_t u32(const uint8_t* p) {
     return uint32_t(p[0]) | (uint32_t(p[1])<<8) | (uint32_t(p[2])<<16) | (uint32_t(p[3])<<24);
 }
-bool fieldMatches(const uint8_t* p, const char* value) {
-    const size_t n = strlen(value);
-    if (n >= 32 || memcmp(p,value,n)) return false;
-    for (size_t i=n;i<32;++i) if (p[i]) return false;
-    return true;
-}
 
 void clear() {
     target = nullptr;
@@ -40,6 +35,7 @@ bool active() { return opened; }
 size_t received() { return written; }
 
 esp_err_t validateManifest(const uint8_t* m, size_t length) {
+    if (!DeviceConfig::hardwareReady()) return ESP_ERR_INVALID_STATE;
     if (!m || length != kManifestSize) return ESP_ERR_INVALID_ARG;
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
     constexpr uint8_t targetId=2;
@@ -48,17 +44,29 @@ esp_err_t validateManifest(const uint8_t* m, size_t length) {
 #else
 #error Unsupported firmware target
 #endif
-    if (m[8]!=targetId || !fieldMatches(m+9,DeviceConfig::kModel) ||
-        !fieldMatches(m+41,DeviceConfig::kHardwareVersion)) return ESP_ERR_INVALID_ARG;
+    const auto* profile = HardwareProfile::selected();
+    if (!profile || m[8] != targetId || m[9] == 0 || m[9] > kMaxProfiles)
+        return ESP_ERR_INVALID_ARG;
+    bool compatible = false;
+    uint32_t previous = 0;
+    for (size_t i = 0; i < kMaxProfiles; ++i) {
+        const uint32_t id = u32(m + 10 + 4*i);
+        if (i < m[9]) {
+            if (!id || id <= previous) return ESP_ERR_INVALID_ARG;
+            previous = id;
+            compatible |= id == profile->id;
+        } else if (id) return ESP_ERR_INVALID_ARG;
+    }
+    if (!compatible) return ESP_ERR_INVALID_ARG;
     if (u32(m+4)>0xFFFFFFu || u32(m+4)<=DeviceConfig::kFirmwareVersionCode)
         return ESP_ERR_INVALID_ARG;
     const auto* p=esp_ota_get_next_update_partition(nullptr);
     if (!p || !u32(m) || u32(m)>p->size) return ESP_ERR_INVALID_SIZE;
-    // Signature covers domain prefix and all 105 manifest bytes preceding R||S.
-    constexpr char domain[]="LYNRACONTROL|FW|V1|";
-    uint8_t message[sizeof(domain)-1+105];
+    // Signature covers domain prefix and all kSignedSize manifest bytes preceding R||S.
+    constexpr char domain[]="LYNRACONTROL|FW|PROFILE|";
+    uint8_t message[sizeof(domain)-1+kSignedSize];
     memcpy(message,domain,sizeof(domain)-1);
-    memcpy(message+sizeof(domain)-1,m,105);
+    memcpy(message+sizeof(domain)-1,m,kSignedSize);
     uint8_t digest[32];
     if (mbedtls_sha256_ret(message,sizeof(message),digest,0)) return ESP_FAIL;
     mbedtls_ecp_group group; mbedtls_ecp_point q; mbedtls_mpi r,s;
@@ -69,8 +77,8 @@ esp_err_t validateManifest(const uint8_t* m, size_t length) {
     if (!rc) rc=mbedtls_mpi_read_binary(&q.Y,FirmwarePublicKey::Y,32);
     if (!rc) rc=mbedtls_mpi_lset(&q.Z,1);
     if (!rc) rc=mbedtls_ecp_check_pubkey(&group,&q);
-    if (!rc) rc=mbedtls_mpi_read_binary(&r,m+105,32);
-    if (!rc) rc=mbedtls_mpi_read_binary(&s,m+137,32);
+    if (!rc) rc=mbedtls_mpi_read_binary(&r,m+kSignedSize,32);
+    if (!rc) rc=mbedtls_mpi_read_binary(&s,m+kSignedSize+32,32);
     if (!rc) rc=mbedtls_ecdsa_verify(&group,digest,32,&q,&r,&s);
     mbedtls_mpi_free(&s); mbedtls_mpi_free(&r);
     mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&group);
@@ -136,7 +144,7 @@ esp_err_t finish() {
     }
     if (!rc && err==ESP_OK) rc=mbedtls_sha256_finish_ret(&ctx,digest);
     mbedtls_sha256_free(&ctx);
-    if (err==ESP_OK && (rc || memcmp(digest,accepted+73,32))) err=ESP_ERR_INVALID_CRC;
+    if (err==ESP_OK && (rc || memcmp(digest,accepted+kHashOffset,32))) err=ESP_ERR_INVALID_CRC;
     clear();
     if (err!=ESP_OK) return err;
     return esp_ota_set_boot_partition(p);

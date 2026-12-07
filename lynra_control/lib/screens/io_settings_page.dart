@@ -46,7 +46,7 @@ class _IoSettingsPageState extends State<IoSettingsPage> {
   Future<void> _load() async {
     if (_busy || !_ble.isConnected || _ble.commandBusy) return;
     final connection = _ble.connectedRx;
-    final counts = _modelCounts[_ble.deviceModel];
+    final counts = _ble.ioCounts;
     if (connection == null || counts == null) return;
     setState(() { _busy = true; _loadedConnection = null; _message = null; });
     try {
@@ -143,10 +143,6 @@ class _IoSettingsPageState extends State<IoSettingsPage> {
     );
   }
 
-  // Only confirmed hardware models are listed. Unknown models fail closed.
-  static const _modelCounts = <String, (int, int)>{
-    'LC-44': (4, 4),
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +158,7 @@ class _IoSettingsPageState extends State<IoSettingsPage> {
           if (_busy || ble.connecting || ble.commandBusy) {
             return const Center(child: CircularProgressIndicator());
           }
-          final counts = _modelCounts[ble.deviceModel];
+          final counts = ble.ioCounts;
           if (counts == null) {
             return Center(child: Padding(
               padding: const EdgeInsets.all(16),

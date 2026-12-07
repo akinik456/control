@@ -1,9 +1,26 @@
 #include "device_config.h"
 #include <Preferences.h>
+#include "device_identity.h"
+#include "hardware_profile.h"
 #include <atomic>
 #include <string.h>
 
 namespace DeviceConfig {
+const char* kModel = "UNCONFIGURED";
+const char* kHardwareVersion = "UNCONFIGURED";
+uint8_t kInputCount = 0, kOutputCount = 0;
+bool hardwareReady() { return HardwareProfile::selected() != nullptr; }
+bool configureHardware() {
+    if (!DeviceIdentity_IsActivated()) return false;
+    const auto& id = DeviceIdentity_Get();
+    if (!HardwareProfile::select(id.hardwareProfile,id.di,id.dout,id.ai,id.ao)) return false;
+    kModel = id.model;
+    kHardwareVersion = id.pcbRevision;
+    kInputCount = id.di;
+    kOutputCount = id.dout;
+    return true;
+}
+
 static std::atomic<bool> rs232Events{false};
 static IoSettings ioSettings{};
 static bool ioReady = false;

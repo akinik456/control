@@ -1,5 +1,6 @@
 #include "plc_manager.h"
 #include "device_config.h"
+#include "hardware_profile.h"
 #include "plc_native/lynra_PLC_engine.h"
 
 #include <Arduino.h>
@@ -23,13 +24,7 @@ static PlcState plcState = PlcState::Stop;
 static bool programLoaded = false;
 static uint32_t programRevision = 0;
 
-#if defined(CONFIG_IDF_TARGET_ESP32)
-static constexpr uint8_t INPUT_PINS[4] = {25, 26, 27, 32};
-static constexpr uint8_t OUTPUT_PINS[4] = {18, 19, 21, 22};
-#else
-static constexpr uint8_t INPUT_PINS[4] = {4, 5, 6, 7};
-static constexpr uint8_t OUTPUT_PINS[4] = {8, 9, 10, 11};
-#endif
+
 
 static bool functionCapture = false;
 static constexpr uint32_t SYSTEM_EVENT_CAPACITY = 64;
@@ -72,29 +67,24 @@ static DeviceConfig::IoSettings ioSettings{};
 static uint32_t modbusInputs = 0, modbusOutputs = 0;
 static uint32_t manualInputs = 0, manualOutputs = 0;
 static uint32_t manualInputMask = 0, manualOutputMask = 0;
-static constexpr uint32_t allInputs = (1UL << DeviceConfig::kInputCount) - 1;
-static constexpr uint32_t allOutputs = (1UL << DeviceConfig::kOutputCount) - 1;
+static uint32_t allInputs() { return DeviceConfig::kInputCount >= 32 ? UINT32_MAX : (uint32_t(1) << DeviceConfig::kInputCount) - 1; }
+static uint32_t allOutputs() { return DeviceConfig::kOutputCount >= 32 ? UINT32_MAX : (uint32_t(1) << DeviceConfig::kOutputCount) - 1; }
 static uint32_t mergeBits(uint32_t base, uint32_t values, uint32_t mask) {
     return (base & ~mask) | (values & mask);
 }
 static uint32_t effectiveInputsLocked() {
-    uint32_t mask = 0;
-    for (int i = 0; i < 4; ++i)
-        if (digitalRead(INPUT_PINS[i]) == HIGH) mask |= 1UL << i;
+    uint32_t mask = HardwareProfile::readInputs();
     mask = mergeBits(mask, modbusInputs, ioSettings.modbusInputMask);
     return manualMode ? mergeBits(mask, manualInputs, manualInputMask & ~ioSettings.modbusInputMask) : mask;
 }
 static uint32_t actualOutputsLocked() {
-    uint32_t mask = 0;
-    for (int i = 0; i < 4; ++i)
-        if (digitalRead(OUTPUT_PINS[i]) == HIGH) mask |= 1UL << i;
-    return mask;
+    return HardwareProfile::readOutputs();
 }
 static void applyOutputsLocked() {
     uint32_t mask = nativeEngine && plcState == PlcState::Run ? lynra_plc_get_outputs(nativeEngine) : 0;
     mask = mergeBits(mask, modbusOutputs, ioSettings.modbusOutputMask);
     if (manualMode) mask = mergeBits(mask, manualOutputs, manualOutputMask & ~ioSettings.modbusOutputMask);
-    for (int i = 0; i < 4; ++i) digitalWrite(OUTPUT_PINS[i], (mask & (1UL << i)) ? HIGH : LOW);
+    HardwareProfile::writeOutputs(mask);
 }
 bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings) {
     if (!DeviceConfig::validIoSettings(settings) || !plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
@@ -108,8 +98,8 @@ bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings) {
 bool plcSetManualMode(bool enabled, uint32_t inputMask, uint32_t outputMask) {
     if (!plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
     if (enabled) {
-        inputMask &= allInputs & ~ioSettings.modbusInputMask;
-        outputMask &= allOutputs & ~ioSettings.modbusOutputMask;
+        inputMask &= allInputs() & ~ioSettings.modbusInputMask;
+        outputMask &= allOutputs() & ~ioSettings.modbusOutputMask;
         manualInputs = mergeBits(manualInputs, effectiveInputsLocked(), inputMask & ~manualInputMask);
         manualOutputs = mergeBits(manualOutputs, actualOutputsLocked(), outputMask & ~manualOutputMask);
         manualInputMask |= inputMask;
@@ -168,9 +158,7 @@ static void recordIoLocked()
 {
     IoEvent e = {static_cast<uint64_t>(esp_timer_get_time()) / 1000, 0, 0};
     e.inputs = effectiveInputsLocked();
-    for (int i = 0; i < 4; ++i) {
-        if (digitalRead(OUTPUT_PINS[i]) == HIGH) e.outputs |= 1UL << i;
-    }
+    e.outputs = actualOutputsLocked();
     if (ioCount) {
         const IoEvent &last = ioRing[(ioNext - 2) & 255];
         if (last.inputs == e.inputs && last.outputs == e.outputs) return;
@@ -294,19 +282,14 @@ bool plcInit()
         return false;
     }
 
-    for (int i = 0; i < 4; ++i)
-    {
-        digitalWrite(OUTPUT_PINS[i], LOW);
-        pinMode(OUTPUT_PINS[i], OUTPUT);
-        pinMode(INPUT_PINS[i], INPUT_PULLDOWN);
-    }
+    if (!HardwareProfile::init()) return false;
 
     Serial.println("PLC ENGINE AND GPIO READY");
     return true;
 }
 static bool plcRunInternal(bool startup)
 {
-    if (plcMutex == nullptr)
+    if (!DeviceConfig::hardwareReady() || plcMutex == nullptr)
         return false;
 
     if (xSemaphoreTake(plcMutex, pdMS_TO_TICKS(1000)) != pdTRUE)
@@ -569,10 +552,7 @@ bool plcReadIo(uint32_t &inputs, uint32_t &outputs, bool &manual)
     inputs = effectiveInputsLocked();
     outputs = 0;
     manual = manualMode;
-    for (int i = 0; i < 4; ++i)
-    {
-        if (digitalRead(OUTPUT_PINS[i]) == HIGH) outputs |= (1UL << i);
-    }
+    outputs = actualOutputsLocked();
     xSemaphoreGive(plcMutex);
     return true;
 }
@@ -590,11 +570,7 @@ bool plcReadSnapshot(uint8_t &state,
     outputs = 0;
     manual = manualMode;
 
-    for (int i = 0; i < 4; ++i)
-    {
-        if (digitalRead(OUTPUT_PINS[i]) == HIGH)
-            outputs |= (1UL << i);
-    }
+    outputs = actualOutputsLocked();
 
     xSemaphoreGive(plcMutex);
     return true;

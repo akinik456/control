@@ -2,6 +2,7 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 #include <atomic>
+#include <mbedtls/platform_util.h>
 #include "device_api.h"
 #include "device_identity.h"
 #include "device_config.h"
@@ -352,6 +353,53 @@ static void releaseIdlePause() {
         transferPause = false;
     }
 }
+// Production transfer is serialized by DeviceAccess, with a bounded RAM buffer.
+static uint8_t productionBuffer[kProductionRecordMax] = {};
+static uint16_t productionSize = 0, productionReceived = 0;
+static uint32_t productionLastMs = 0;
+static void clearProductionTransfer() {
+    mbedtls_platform_zeroize(productionBuffer, sizeof(productionBuffer));
+    productionSize = productionReceived = 0;
+}
+static void expireProductionTransfer() {
+    if (productionSize && uint32_t(millis()-productionLastMs) >= 30000)
+        clearProductionTransfer();
+}
+// 74 begin (length LE16), 80 data (offset LE16 + bytes), 82 finish, 84 abort.
+// Responses: success byte + next offset LE16.
+static void handleProduction(uint8_t type, uint32_t seq, const uint8_t* p, size_t n) {
+    expireProductionTransfer();
+    bool ok = false;
+    uint16_t next = productionReceived;
+    if (!DeviceApi::programActive() && !DeviceConfig::hardwareReady()) {
+        if (type == 0x74 && n == 2) {
+            const uint16_t size = uint16_t(p[0]) | (uint16_t(p[1]) << 8);
+            if (size >= 82 && size <= sizeof(productionBuffer)) {
+                clearProductionTransfer(); productionSize = size; next = 0; ok = true;
+            }
+        } else if (type == 0x80 && productionSize && n > 2 && n <= 202) {
+            const uint16_t offset = uint16_t(p[0]) | (uint16_t(p[1]) << 8);
+            const size_t count = n-2;
+            if (size_t(offset)+count <= productionSize) {
+                if (offset == productionReceived) {
+                    memcpy(productionBuffer+offset,p+2,count);
+                    productionReceived += count; ok = true;
+                } else if (size_t(offset)+count <= productionReceived &&
+                           !memcmp(productionBuffer+offset,p+2,count)) ok = true;
+            }
+            next = productionReceived;
+        } else if (type == 0x82 && n == 0 && productionSize && productionReceived == productionSize) {
+            ok = DeviceIdentity_Activate(productionBuffer,productionSize);
+            // Retain complete data until timeout/disconnect so a lost reply can be retried.
+        } else if (type == 0x84 && n == 0) {
+            clearProductionTransfer(); next = 0; ok = true;
+        }
+    }
+    if (ok) productionLastMs = millis();
+    const uint8_t reply[3] = {uint8_t(ok), uint8_t(next), uint8_t(next >> 8)};
+    sendReadFrame(type+1,seq,reply,sizeof(reply));
+}
+
 static void processPacket(const std::string& value)
 {
     if (!accessReady)
@@ -393,6 +441,11 @@ static void processPacket(const std::string& value)
             ((uint32_t)data[19] << 16) |
             ((uint32_t)data[20] << 24);
 
+        if (!DeviceConfig::hardwareReady() && type != 0x01 && type != 0x31 && type != 0x38 &&
+            type != 0x62 && type != 0x70 && type != 0x72 && type != 0x74 && type != 0x76 &&
+            type != 0x80 && type != 0x82 && type != 0x84) {
+            unlockAccess(); return;
+        }
         if (FirmwareUpdate::active() && (uint32_t)(millis()-fwLastMs)>FW_TIMEOUT_MS) fwAbort();
         if (type>=0x50 && type<=0x55 && !restartPending) {
             handleFirmware(type,seq,data+23,uint16_t(data[21]) | (uint16_t(data[22])<<8));
@@ -422,7 +475,7 @@ static void processPacket(const std::string& value)
             if (!DeviceApi::programActive()) {
                 if (type == 0x36 && value.size() == 28 && data[23] <= 1)
                     ok = DeviceApi::setManualMode(BLE_CHANNEL, data[23] != 0);
-                if (type == 0x37 && value.size() == 29 && data[23] < 4 && data[24] <= 1)
+                if (type == 0x37 && value.size() == 29 && data[23] < DeviceConfig::kInputCount && data[24] <= 1)
                     ok = DeviceApi::setInput(BLE_CHANNEL, data[23], data[24] != 0);
                 if (type == 0x39 && value.size() == 29 &&
                     data[23] < DeviceConfig::kOutputCount && data[24] <= 1)
@@ -600,30 +653,40 @@ if (type == 0x6A)
             return;
         }
 
-        // Read-only hardware identity, compatible with signed OTA target IDs.
-        // Payload: target ID (1=ESP32, 2=ESP32-S3), model[32], hardware[32].
-        // ASCII strings are NUL-terminated and zero-padded.
+        // Public identity: target byte, format LE16, sorted TLVs (type/length LE16).
         if (type == 0x76) {
             if (value.size() == 27 && !DeviceApi::programActive()) {
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
                 constexpr uint8_t targetId = 2;
-#elif defined(CONFIG_IDF_TARGET_ESP32)
-                constexpr uint8_t targetId = 1;
 #else
-#error Unsupported firmware target
+                constexpr uint8_t targetId = 1;
 #endif
-                static_assert(sizeof(DeviceConfig::kModel) <= 32, "Model too long");
-                static_assert(sizeof(DeviceConfig::kHardwareVersion) <= 32, "Hardware version too long");
-                uint8_t payload[65] = {targetId};
-                memcpy(payload + 1, DeviceConfig::kModel, sizeof(DeviceConfig::kModel));
-                memcpy(payload + 33, DeviceConfig::kHardwareVersion, sizeof(DeviceConfig::kHardwareVersion));
-                sendReadFrame(0x77, seq, payload, sizeof(payload));
-                Serial.printf("BLE TX: HW_INFO MODEL=%s TARGET=%u HW=%s SEQ=%lu\n",
-                              DeviceConfig::kModel, unsigned(targetId),
-                              DeviceConfig::kHardwareVersion, (unsigned long)seq);
+                uint8_t payload[204] = {targetId,1,0};
+                uint16_t len = 3;
+                const auto& id = DeviceIdentity_Get();
+                auto append = [&](uint16_t type,const void* v,uint16_t n) {
+                    if (len+4+n > sizeof(payload)) return;
+                    payload[len++]=uint8_t(type); payload[len++]=uint8_t(type>>8);
+                    payload[len++]=uint8_t(n); payload[len++]=uint8_t(n>>8);
+                    memcpy(payload+len,v,n); len+=n;
+                };
+                if (DeviceIdentity_IsActivated()) {
+                    const uint8_t caps[]={id.di,id.dout,id.ai,id.ao,id.rs232,id.rs485,id.ble,id.wifi,id.rtc};
+                    for (uint16_t i=0;i<9;++i) append(i+1,caps+i,1);
+                    append(0x100,id.model,strlen(id.model));
+                    append(0x101,id.pcbId,strlen(id.pcbId));
+                    append(0x102,id.pcbRevision,strlen(id.pcbRevision));
+                    uint8_t v[4];
+                    for(int i=0;i<4;++i) v[i]=uint8_t(id.hardwareProfile>>(8*i));
+                    append(0x103,v,4);
+                    for(int i=0;i<4;++i) v[i]=uint8_t(id.productionTime>>(8*i));
+                    append(0x104,v,4);
+                }
+                const uint8_t ready=DeviceConfig::hardwareReady()?1:0;
+                append(0x105,&ready,1);
+                sendReadFrame(0x77,seq,payload,len);
             }
-            unlockAccess();
-            return;
+            unlockAccess(); return;
         }
 
         // Persistent IO ownership and cloud write permissions.
@@ -688,17 +751,9 @@ if (type == 0x6A)
             return;
         }
 
-        // Signed production record: 16-byte unique code + 64-byte R||S.
-        // No secret is returned or logged. Reboot is a separate 0x38 command.
-        if (type == 0x74) {
-            uint8_t result = 0;
-            if (value.size() == 107 && data[21] == 80 && data[22] == 0 &&
-                !DeviceApi::programActive()) {
-                result = DeviceIdentity_Activate(data + 23, 80) ? 1 : 0;
-            }
-            sendReadFrame(0x75, seq, &result, 1);
-            unlockAccess();
-            return;
+        if (type == 0x74 || type == 0x80 || type == 0x82 || type == 0x84) {
+            handleProduction(type,seq,data+23,value.size()-27);
+            unlockAccess(); return;
         }
 
         if (type == 0x44)
@@ -955,6 +1010,7 @@ static void bleWorkerTask(void*)
                     continue;
                 }
                 Serial.println("BLE CLIENT DISCONNECTED");
+                clearProductionTransfer();
                 if (FirmwareUpdate::active()) fwAbort();
                 DeviceApi::clearProgramRead(BLE_CHANNEL);
                 DeviceApi::abortProgram(BLE_CHANNEL);
@@ -1035,6 +1091,7 @@ void bleLoop()
     if (!DeviceAccess::take(pdMS_TO_TICKS(10)))
         return;
 
+    expireProductionTransfer();
     DeviceApi::serviceManualTimeout();
     if (FirmwareUpdate::active() && (uint32_t)(millis()-fwLastMs)>FW_TIMEOUT_MS) fwAbort();
 

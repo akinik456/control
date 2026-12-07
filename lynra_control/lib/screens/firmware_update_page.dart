@@ -27,15 +27,18 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
   bool _needsVerification = false;
   final _ble = LynraBleService.instance;
 
+  bool get _compatible =>
+      _ble.deviceTarget == widget.device['target'] &&
+      _ble.hardwareProfile == widget.device['hardwareProfile'] &&
+      CloudDeviceService.compatibleFirmware(widget.device, widget.firmware);
+
   Future<void> _saveVerifiedVersion(String uid) async {
     final tr = AppPreferences.instance.isTurkish;
     _needsVerification = true;
     final peripheral = _ble.connectedDevice;
     final version = _ble.firmwareVersion;
-    final model = _ble.deviceModel, target = _ble.deviceTarget, hw = _ble.hardwareVersion;
-    if (peripheral == null || version == null || model == null || target == null || hw == null ||
-        _ble.firmwareVersionCode != widget.firmware['versionCode'] ||
-        model != widget.firmware['model'] || target != widget.firmware['target'] || hw != widget.firmware['hardwareVersion']) throw StateError('Firmware identity mismatch');
+    if (peripheral == null || version == null || !_compatible ||
+        _ble.firmwareVersionCode != widget.firmware['versionCode']) throw StateError('Firmware identity mismatch');
     if (mounted) setState(() => _status = tr ? 'BLE doğrulandı. Firestore kaydı güncelleniyor...' : 'BLE verified. Saving version...');
     try {
       final id = await _ble.readDeviceId();
@@ -43,8 +46,7 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
       if (id != widget.deviceId || !_ble.isConnected || _ble.connectedDevice != peripheral ||
           _ble.firmwareVersion != version || FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Device or account changed');
       await CloudDeviceService.instance.updateDeviceFirmwareVersion(expectedUid: uid,
-        deviceId: id, pairingCode: pairing, firmwareVersion: version,
-        model: model, target: target, hardwareVersion: hw);
+        deviceId: id, pairingCode: pairing, firmwareVersion: version);
       if (mounted) setState(() { _verified = true; _needsVerification = false;
         _status = tr ? 'Güncelleme başarılı. BLE ve Firestore: $version' : 'Update successful. BLE and Firestore: $version'; });
     } catch (e) {
@@ -67,8 +69,8 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
       final id = await _ble.readDeviceId();
       if (id != widget.deviceId) throw StateError(t('Yanlış cihaz bağlı.', 'Wrong device connected.'));
       final expected = widget.firmware['versionCode'];
-      if (_ble.firmwareVersionCode == expected && _ble.deviceModel == widget.firmware['model'] &&
-          _ble.deviceTarget == widget.firmware['target'] && _ble.hardwareVersion == widget.firmware['hardwareVersion']) {
+      if (!_compatible) throw StateError('Firmware/device mismatch');
+      if (_ble.firmwareVersionCode == expected) {
         await _saveVerifiedVersion(uid);
         return;
       }
@@ -114,8 +116,7 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
         if (_ble.isConnected && !_ble.connecting && !_ble.commandBusy) break;
       }
       if (!_ble.isConnected || await _ble.readDeviceId() != widget.deviceId ||
-          _ble.firmwareVersionCode != expected || _ble.deviceModel != widget.firmware['model'] ||
-          _ble.deviceTarget != widget.firmware['target'] || _ble.hardwareVersion != widget.firmware['hardwareVersion']) {
+          _ble.firmwareVersionCode != expected || !_compatible) {
         throw StateError(t('Yeni versiyon doğrulanamadı. Tekrar BLE ile bağlanıp doğrulayın.', 'New version not verified. Reconnect via BLE and verify again.'));
       }
       await _saveVerifiedVersion(uid);
@@ -184,7 +185,9 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
             const Divider(),
             detail(t('Model', 'Model'), device['model']),
             detail(t('İşlemci', 'Processor'), device['target']),
-            detail(t('Donanım', 'Hardware'), device['hardwareVersion']),
+            detail(t('Donanım profili', 'Hardware profile'), device['hardwareProfile']),
+            detail('PCB', device['pcbId']),
+            detail(t('PCB revizyonu', 'PCB revision'), device['pcbRevision']),
             const Divider(),
             detail(t('Kayıtlı versiyon', 'Registered version'), _verified ? firmware['version'] : device['firmwareVersion']),
             detail(t('Yeni versiyon', 'New version'), firmware['version']),

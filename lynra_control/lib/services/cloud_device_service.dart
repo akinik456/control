@@ -21,38 +21,32 @@ class CloudDeviceService {
     final current = _versionCode(device['firmwareVersion']);
     final version = _versionCode(firmware['version']);
     final size = firmware['size'];
-    final model = firmware['model'];
-    final hw = firmware['hardwareVersion'];
     final target = firmware['target'];
-    final identity = RegExp(r'^[A-Za-z0-9_-]{1,31}$');
+    final profiles = firmware['hardwareProfiles'];
     if (current == null || version == null || version <= current ||
-        device['firmwareVersionCode'] != current ||
-        firmware['versionCode'] != version || firmware['published'] != true ||
-        model is! String || hw is! String || !identity.hasMatch(model) ||
-        !identity.hasMatch(hw) || !['ESP32', 'ESP32-S3'].contains(target) ||
-        model != device['model'] || hw != device['hardwareVersion'] ||
-        target != device['target'] || size is! int || size < 24 || size > 4194304) {
+        device['firmwareVersionCode'] != current || firmware['versionCode'] != version ||
+        !compatibleFirmware(device, firmware) || size is! int || size < 24 || size > 4194304) {
       throw const FormatException('Invalid firmware catalog');
     }
-    final path = 'firmware/$model/$target/${firmware['version']}/$hw.bin';
+    final path = 'firmware/profile/$target/${firmware['version']}/firmware.bin';
     if (firmware['storagePath'] != path) throw const FormatException('Invalid storage path');
     final manifest = base64Decode(firmware['manifest'] as String);
-    if (manifest.length != 169) throw const FormatException('Invalid manifest length');
+    if (manifest.length != 170) throw const FormatException('Invalid manifest length');
     final bytes = ByteData.sublistView(manifest);
-    bool fieldMatches(int offset, String text) {
-      final expected = [...ascii.encode(text), ...List<int>.filled(32-text.length, 0)];
-      for (var i=0; i<32; i++) {
-        if (manifest[offset+i] != expected[i]) return false;
-      }
-      return true;
+    final count = manifest[9];
+    if (count < 1 || count > 16 || count != (profiles as List).length) {
+      throw const FormatException('Invalid profile count');
     }
-    final digest = manifest.sublist(73,105).map((b)=>b.toRadixString(16).padLeft(2,'0')).join();
+    for (var i = 0; i < 16; i++) {
+      final id = bytes.getUint32(10 + 4*i, Endian.little);
+      if (id != (i < count ? profiles[i] : 0)) throw const FormatException('Manifest profile mismatch');
+    }
+    final digest = manifest.sublist(74,106).map((b)=>b.toRadixString(16).padLeft(2,'0')).join();
     if (bytes.getUint32(0, Endian.little) != size ||
         bytes.getUint32(4, Endian.little) != version ||
         manifest[8] != (target == 'ESP32' ? 1 : 2) ||
-        !fieldMatches(9, model) || !fieldMatches(41, hw) ||
         firmware['sha256'] != digest ||
-        firmware['signature'] != base64Encode(manifest.sublist(105))) {
+        firmware['signature'] != base64Encode(manifest.sublist(106))) {
       throw const FormatException('Manifest/catalog mismatch');
     }
     final client = http.Client();
@@ -76,8 +70,7 @@ class CloudDeviceService {
 
   Future<void> updateDeviceFirmwareVersion({required String expectedUid,
     required String deviceId, required String pairingCode,
-    required String firmwareVersion, required String model,
-    required String target, required String hardwareVersion}) async {
+    required String firmwareVersion}) async {
     final user = _auth.currentUser;
     final code = _versionCode(firmwareVersion);
     if (user == null || user.uid != expectedUid || code == null) throw StateError('Invalid account or version');
@@ -86,8 +79,7 @@ class CloudDeviceService {
     final response = await http.post(Uri.parse('https://europe-west1-lynracontrol.cloudfunctions.net/updateDeviceFirmwareVersion'),
       headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
       body: jsonEncode({'deviceId': deviceId, 'pairingCode': pairingCode,
-        'firmwareVersion': firmwareVersion, 'model': model, 'target': target,
-        'hardwareVersion': hardwareVersion})).timeout(const Duration(seconds: 35));
+        'firmwareVersion': firmwareVersion})).timeout(const Duration(seconds: 35));
     if (_auth.currentUser?.uid != expectedUid) throw StateError('ACCOUNT_CHANGED');
     if (response.statusCode != 200) throw StateError('Version sync HTTP ${response.statusCode}');
     final data = jsonDecode(response.body);
@@ -133,20 +125,32 @@ class CloudDeviceService {
     return (parts[0] << 16) | (parts[1] << 8) | parts[2];
   }
 
+  static bool compatibleFirmware(Map<String, dynamic> device, Map<String, dynamic> firmware) {
+    final profile = device['hardwareProfile'];
+    final profiles = firmware['hardwareProfiles'];
+    if (firmware['schemaVersion'] != 2 || firmware['published'] != true ||
+        !['ESP32', 'ESP32-S3'].contains(device['target']) || firmware['target'] != device['target'] ||
+        profile is! int || profile < 1 || profiles is! List || profiles.isEmpty || profiles.length > 16) return false;
+    var previous = 0;
+    for (final id in profiles) {
+      if (id is! int || id <= previous || id > 0xffffffff) return false;
+      previous = id;
+    }
+    return profiles.contains(profile);
+  }
+
   static Map<String, dynamic>? latestFirmware(
       Map<String, dynamic> device,
       Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> catalog) {
     final current = _versionCode(device['firmwareVersion']);
     if (current == null || device['firmwareVersionCode'] != current ||
-        device['model'] is! String || device['hardwareVersion'] is! String ||
+        device['hardwareProfile'] is! int ||
         !['ESP32', 'ESP32-S3'].contains(device['target'])) return null;
     Map<String, dynamic>? best;
     int bestCode = current;
     for (final doc in catalog) {
       final fw = doc.data();
-      if (fw['published'] != true || fw['model'] != device['model'] ||
-          fw['target'] != device['target'] ||
-          fw['hardwareVersion'] != device['hardwareVersion']) continue;
+      if (!compatibleFirmware(device, fw)) continue;
       final code = _versionCode(fw['version']);
       if (code == null || fw['versionCode'] != code || code <= bestCode) continue;
       bestCode = code;

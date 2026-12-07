@@ -58,8 +58,19 @@ class LynraBleService extends ChangeNotifier {
   String status = 'Disconnected';
   String plcStatus = 'Unknown';
   String? deviceModel;
+  int? inputCount;
+  int? outputCount;
+  (int, int)? get ioCounts {
+    final i = inputCount, o = outputCount;
+    return isConnected && i != null && o != null ? (i, o) : null;
+  }
   String? deviceTarget;
-  String? hardwareVersion;
+  String? hardwareVersion; // PCB revision, not OTA compatibility.
+  String? pcbId;
+  int? hardwareProfile;
+  int? productionTime;
+  List<int>? capabilities;
+  bool hardwareReady = false;
   int? firmwareVersionCode;
   String? get firmwareVersion {
     final code = firmwareVersionCode;
@@ -409,8 +420,12 @@ class LynraBleService extends ChangeNotifier {
       connecting = true;
       firmwareVersionCode = null;
       deviceModel = null;
+      inputCount = null;
+      outputCount = null;
       deviceTarget = null;
       hardwareVersion = null;
+      pcbId = null; hardwareProfile = null; productionTime = null;
+      capabilities = null; hardwareReady = false;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       status = 'Connecting...';
       plcStatus = 'Unknown';
@@ -462,8 +477,12 @@ for (final s in services) {
           connectedRx = null;
           firmwareVersionCode = null;
           deviceModel = null;
+          inputCount = null;
+          outputCount = null;
           deviceTarget = null;
           hardwareVersion = null;
+      pcbId = null; hardwareProfile = null; productionTime = null;
+      capabilities = null; hardwareReady = false;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -507,31 +526,67 @@ for (final s in services) {
       }
       try {
         final data = await _requestProgramPacket(rx, 0x76, []);
-        if (data.length != 65 || (data[0] != 1 && data[0] != 2)) {
-          throw const FormatException('Invalid hardware info response');
+        if (data.length < 3 || (data[0] != 1 && data[0] != 2) ||
+            data[1] != 1 || data[2] != 0) {
+          throw const FormatException('Invalid hardware info header');
         }
-        String field(int offset) {
-          final bytes = data.sublist(offset, offset + 32);
-          final end = bytes.indexOf(0);
-          if (end <= 0 || bytes.skip(end).any((b) => b != 0)) {
-            throw const FormatException('Invalid hardware info field');
+        final raw = ByteData.sublistView(Uint8List.fromList(data));
+        final fields = <int, List<int>>{};
+        var offset = 3;
+        while (offset < data.length) {
+          if (data.length - offset < 4) throw const FormatException('Truncated TLV');
+          final type = raw.getUint16(offset, Endian.little);
+          final length = raw.getUint16(offset + 2, Endian.little);
+          offset += 4;
+          if (length > data.length - offset || fields.containsKey(type)) {
+            throw const FormatException('Invalid TLV');
           }
-          final text = ascii.decode(bytes.take(end).toList());
-          if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(text)) {
-            throw const FormatException('Invalid hardware info text');
+          fields[type] = data.sublist(offset, offset + length);
+          offset += length;
+        }
+        int byteField(int type, int max) {
+          final v = fields[type];
+          if (v == null || v.length != 1 || v.first > max) {
+            throw const FormatException('Invalid capability');
           }
+          return v.first;
+        }
+        int uintField(int type) {
+          final v = fields[type];
+          if (v == null || v.length != 4) throw const FormatException('Invalid uint32 field');
+          return ByteData.sublistView(Uint8List.fromList(v)).getUint32(0, Endian.little);
+        }
+        String textField(int type, int max) {
+          final v = fields[type];
+          if (v == null || v.isEmpty || v.length > max) throw const FormatException('Invalid identity field');
+          final text = ascii.decode(v);
+          if (!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(text)) throw const FormatException('Invalid identity text');
           return text;
         }
-        final model = field(1);
-        final hardware = field(33);
+        final ready = byteField(0x105, 1) == 1;
         final target = data[0] == 1 ? 'ESP32' : 'ESP32-S3';
+        if (!ready) throw StateError('Hardware not activated or unsupported');
+        final caps = List<int>.generate(9, (i) => byteField(i + 1, i < 2 ? 32 : i >= 6 ? 1 : 255));
+        final model = textField(0x100, 64);
+        final pcb = textField(0x101, 32);
+        final revision = textField(0x102, 16);
+        final profile = uintField(0x103);
+        final time = uintField(0x104);
+        if (profile == 0) throw const FormatException('Invalid hardware profile');
         if (!_disposed && isConnected && connectedRx == rx) {
           _update(() {
             deviceModel = model;
+            inputCount = caps[0];
+            outputCount = caps[1];
             deviceTarget = target;
-            hardwareVersion = hardware;
+            hardwareVersion = revision;
+            pcbId = pcb;
+            hardwareProfile = profile;
+            productionTime = time;
+            capabilities = List<int>.unmodifiable(caps);
+            hardwareReady = true;
           });
-          debugPrint('HW INFO: MODEL=$model TARGET=$target HW=$hardware');
+          debugPrint('HW INFO: MODEL=$model TARGET=$target PCB=$pcb REV=$revision PROFILE=$profile DI=${caps[0]} DO=${caps[1]}');
         }
       } catch (e) {
         debugPrint('HW INFO: unavailable ($e)');
@@ -553,8 +608,12 @@ for (final s in services) {
           connectedRx = null;
           firmwareVersionCode = null;
           deviceModel = null;
+          inputCount = null;
+          outputCount = null;
           deviceTarget = null;
           hardwareVersion = null;
+      pcbId = null; hardwareProfile = null; productionTime = null;
+      capabilities = null; hardwareReady = false;
           inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
           _resetEvents();
           isConnected = false;
@@ -584,8 +643,12 @@ for (final s in services) {
       connectedRx = null;
       firmwareVersionCode = null;
       deviceModel = null;
+      inputCount = null;
+      outputCount = null;
       deviceTarget = null;
       hardwareVersion = null;
+      pcbId = null; hardwareProfile = null; productionTime = null;
+      capabilities = null; hardwareReady = false;
       inputMask = null; outputMask = null; deviceTimeMs = null; manualMode = null;
       _resetEvents();
       isConnected = false;
@@ -604,11 +667,13 @@ for (final s in services) {
   Future<void> setManualMode(bool enabled) =>
       _sendInputCommand(0x36, [enabled ? 1 : 0]);
 
-  Future<void> setManualInput(int index, bool on) =>
-      _sendInputCommand(0x37, [index, on ? 1 : 0]);
+  Future<void> setManualInput(int index, bool on) async {
+    if (index < 0 || index >= (inputCount ?? 0) || manualMode != true) return;
+    await _sendInputCommand(0x37, [index, on ? 1 : 0]);
+  }
 
   Future<void> setManualOutput(int index, bool on) async {
-    if (index < 0 || index >= 4 || manualMode != true) return;
+    if (index < 0 || index >= (outputCount ?? 0) || manualMode != true) return;
     await _sendInputCommand(0x39, [index, on ? 1 : 0]);
   }
 
@@ -1018,25 +1083,28 @@ Future<int> readWifiState() async {
     }
     final bytes = Uint8List.fromList(image);
     final signed = Uint8List.fromList(manifest);
-    if (signed.length != 169 || bytes.isEmpty) {
+    if (signed.length != 170 || bytes.isEmpty) {
       throw const FormatException('Invalid firmware manifest');
     }
     final header = ByteData.sublistView(signed);
     final version = header.getUint32(4, Endian.little);
-    String field(int offset) {
-      final raw = signed.sublist(offset, offset + 32);
-      final end = raw.indexOf(0);
-      if (end <= 0 || raw.skip(end).any((b) => b != 0)) {
-        throw const FormatException('Invalid manifest identity');
+    final count = signed[9];
+    if (count < 1 || count > 16) throw const FormatException('Invalid profile count');
+    final profiles = <int>[];
+    for (var i = 0; i < 16; i++) {
+      final id = header.getUint32(10 + 4*i, Endian.little);
+      if (i < count) {
+        if (id <= (profiles.isEmpty ? 0 : profiles.last)) throw const FormatException('Invalid profile list');
+        profiles.add(id);
+      } else if (id != 0) {
+        throw const FormatException('Invalid profile padding');
       }
-      return ascii.decode(raw.take(end).toList());
     }
     final target = switch (signed[8]) { 1 => 'ESP32', 2 => 'ESP32-S3', _ => null };
     final current = firmwareVersionCode;
     if (header.getUint32(0, Endian.little) != bytes.length ||
         current == null || version <= current || version > 0xffffff ||
-        target == null || target != deviceTarget || field(9) != deviceModel ||
-        field(41) != hardwareVersion ||
+        target == null || target != deviceTarget || !profiles.contains(hardwareProfile) ||
         !RegExp(r'^[A-F0-9]{12}$').hasMatch(expectedDeviceId)) {
       throw StateError('Firmware/device mismatch');
     }

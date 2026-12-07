@@ -1,3 +1,4 @@
+#include "device_identity.h"
 #include "modbus_slave.h"
 #include "device_api.h"
 #include "device_access.h"
@@ -68,7 +69,18 @@ uint16_t infoWord(const DeviceApi::DeviceInfo &d, unsigned a) {
     if (a<24) return asciiWord(d.serial,a-8);
     if (a<32) return asciiWord(d.firmware,a-24);
     if (a<40) return asciiWord(d.hardware,a-32);
-    return a==40 ? d.inputs : d.outputs;
+    if (a==40) return d.inputs;
+    if (a==41) return d.outputs;
+    const auto& id=DeviceIdentity_Get();
+    if (a<74) return asciiWord(id.model,a-42);
+    if (a<90) return asciiWord(id.pcbId,a-74);
+    if (a<98) return asciiWord(id.pcbRevision,a-90);
+    if (a==98) return uint16_t(id.hardwareProfile>>16);
+    if (a==99) return uint16_t(id.hardwareProfile);
+    if (a==100) return uint16_t(id.productionTime>>16);
+    if (a==101) return uint16_t(id.productionTime);
+    const uint8_t caps[]={id.ai,id.ao,id.rs232,id.rs485,id.ble,id.wifi,id.rtc};
+    return caps[a-102];
 }
 // Return Modbus exception code, or zero and response length (without CRC).
 uint8_t execute(const uint8_t *p, size_t n, uint8_t *r, size_t &len) {
@@ -83,7 +95,7 @@ uint8_t execute(const uint8_t *p, size_t n, uint8_t *r, size_t &len) {
         if (!q || q>(fc<=2 ? 2000 : 125)) return 3;
         bool output=false, info=false; uint16_t base=0;
         if (fc<=2) { output=fc==1; if (!range(a,q,0,output?d.outputs:d.inputs)) return 2; }
-        else if (fc==3 && range(a,q,0,42)) info=true;
+        else if (fc==3 && range(a,q,0,109)) info=true;
         else if (range(a,q,0x100,d.inputs)) base=0x100;
         else if (range(a,q,0x200,d.outputs)) {base=0x200; output=true;}
         else return 2;

@@ -279,6 +279,37 @@ void _generateActivationCode() {
   Timer? _wifiTimer;
   int? _wifiState;
   bool? _productionActive;
+  ProductionProfile? _productionProfile;
+  Future<void> _editProductionProfile() async {
+    final old = _productionProfile;
+    final values = [old?.model ?? 'LC-4DI-4DO', old?.pcbId ?? 'PROTO',
+      old?.pcbRevision ?? '1.0', old?.hardwareProfile.toString() ?? '1',
+      ...(old?.capabilities ?? [4,4,0,0,1,1,1,1,0]).map((v) => v.toString())];
+    final labels = ['Model','PCB ID','PCB revizyonu','Hardware Profile ID',
+      'DI','DO','AI','AO','RS232','RS485','BLE (0/1)','Wi-Fi (0/1)','RTC (0/1)'];
+    final result = await showDialog<ProductionProfile>(context: context, builder: (ctx) {
+      String? error;
+      return StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Üretim profili'),
+        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            for (var i=0; i<labels.length; i++) TextFormField(
+              initialValue: values[i], decoration: InputDecoration(labelText: labels[i]),
+              onChanged: (v) => values[i] = v.trim()),
+            if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+          ]))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          FilledButton(onPressed: () {
+            try {
+              final profile = ProductionProfile(values[0], values[1], values[2],
+                int.parse(values[3]), values.skip(4).map(int.parse).toList());
+              Navigator.pop(ctx, profile);
+            } catch (e) { refresh(() => error = e.toString()); }
+          }, child: const Text('Seç'))]));
+    });
+    if (mounted && result != null) setState(() => _productionProfile = result);
+  }
+
   bool _polling = false;
   Future<void>? _wifiPollFuture;
   bool _waitingForPoll = false;
@@ -408,6 +439,8 @@ void _generateActivationCode() {
                       child: const Text('Üretim Durumunu Oku'),
                     )),
                     const SizedBox(height: 8),
+                    Text(_productionProfile?.model ?? 'Üretim profili seçilmedi'),
+                    OutlinedButton(onPressed: _activating ? null : _editProductionProfile, child: const Text('Üretim profili düzenle')),
                     FilledButton(onPressed: canRead ? () => _afterWifiPoll(_produce) : null, child: const Text('Üretim Aktivasyonu / Tamamla')),
                     const Text('Aktivasyon sonrası yeniden bağlanıp aynı butona basın.'),
                     const Divider(height: 12),
@@ -489,27 +522,50 @@ Future<void> _produce() async {
   void checkConnection() {
     if (!mounted || !_ble.isConnected || generation != _connectionGeneration) throw StateError('BLE bağlantısı değişti.');
   }
+  String stage = 'Cihaz kimliği';
+  void trace(String value) {
+    stage = value;
+    debugPrint('PRODUCTION: $stage');
+    if (mounted) setState(() => _status = stage);
+  }
   try {
+    trace('Cihaz kimliği okunuyor');
     final id = await _ble.readDeviceId();
+    trace('Üretim durumu okunuyor');
     final active = await _ble.readProductionStatus();
-    final data = await ProductionService.call('prepareProduction', {'deviceId': id});
+    final selected = _productionProfile;
+    if (!active && selected == null) throw StateError('Üretim profili seçilmedi.');
+    trace('Firebase prepareProduction');
+    final data = await ProductionService.call('prepareProduction', {
+      'deviceId': id,
+      if (!active) 'profile': jsonEncode(selected!.toJson()),
+    });
     checkConnection();
     if (active) {
+      trace('Pairing kodu okunuyor');
       final code = await _ble.readPairingCode();
       checkConnection();
+      trace('Firebase completeProduction');
       final result = await ProductionService.call('completeProduction', {'deviceId': id, 'pairingCode': code});
       if (result['status'] != 'ACTIVE') throw StateError('Üretim kaydı tamamlanmadı.');
       if (mounted) setState(() { _productionActive = true; _status = 'Üretim aktivasyonu ve Firestore kaydı ACTIVE.'; });
     } else {
       if (data['status'] != 'PENDING') throw StateError('Sunucu kaydı ile cihaz durumu uyuşmuyor.');
-      final record = ProductionService.sign(id, data['uniqueCode'] as String);
+      trace('Sunucu profili doğrulanıyor');
+      final profile = ProductionProfile.fromJson(Map<String, dynamic>.from(data['profile'] as Map));
+      trace('Üretim kaydı imzalanıyor');
+      final record = ProductionService.sign(id, data['uniqueCode'] as String, profile, productionTime: data['productionTime'] as int);
+      trace('BLE üretim kaydı aktarılıyor');
       if (!await _ble.activateProduction(record)) throw StateError('Üretim imzası veya kayıt reddedildi.');
       checkConnection();
+      trace('ESP yeniden başlatılıyor');
       await _ble.restartDevice();
       if (mounted) setState(() => _status = 'NVS kayıt OK. Yeniden bağlanıp Üretim Aktivasyonu / Tamamla butonuna basın.');
     }
   } catch (e) {
-    if (mounted) setState(() => _status = 'Üretim tamamlanamadı. Bağlantıyı kontrol edip tekrar deneyin. (${e.runtimeType})');
+    final detail = e is StateError ? e.message : e.runtimeType.toString();
+    debugPrint('PRODUCTION ERROR [$stage]: $detail');
+    if (mounted) setState(() => _status = 'Üretim hatası [$stage]: $detail');
   } finally {
     if (mounted) setState(() => _activating = false);
   }

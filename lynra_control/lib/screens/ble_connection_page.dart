@@ -57,7 +57,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
       }
       final pairedId = await CloudDeviceService.instance.pairDevice(
         code, deviceId: deviceId, firmwareVersion: version,
-        model: _ble.deviceModel, target: _ble.deviceTarget, hardwareVersion: _ble.hardwareVersion,
+        
       );
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
       if (pairedId != deviceId) throw StateError('DEVICE_ID_MISMATCH');
@@ -151,7 +151,8 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                'Firmware: ${_ble.firmwareVersion ?? tr('Bilinmiyor', 'Unknown')}',
+                'Model: ${_ble.deviceModel ?? tr('Bilinmiyor', 'Unknown')}  •  Firmware: ${_ble.firmwareVersion ?? tr('Bilinmiyor', 'Unknown')}',
+                textAlign: TextAlign.center,
               ),
             ),
           Padding(

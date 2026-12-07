@@ -75,6 +75,28 @@ bool begin() {
   mounted = LittleFS.begin(false);
   return mounted;
 }
+// Called only after signed identity/profile validation and before first NVS commit.
+// Preserve an existing mountable filesystem; format only if mounting fails.
+bool initializeForProduction() {
+  if (begin()) {
+    Serial.println("PRODUCTION: LITTLEFS READY - NO FORMAT");
+    return true;
+  }
+  Serial.println("PRODUCTION: LITTLEFS INITIAL FORMAT");
+  if (!LittleFS.begin(true)) {
+    Serial.println("PRODUCTION: LITTLEFS INIT FAILED");
+    return false;
+  }
+  // Verify a fresh mount without allowing another format.
+  LittleFS.end();
+  if (!begin()) {
+    Serial.println("PRODUCTION: LITTLEFS VERIFY FAILED");
+    return false;
+  }
+  Serial.println("PRODUCTION: LITTLEFS READY");
+  return true;
+}
+
 bool hasProgram() { return latest().found; }
 
 bool programSize(size_t& length) {

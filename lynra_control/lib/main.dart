@@ -141,7 +141,7 @@ class HomePage extends StatelessWidget {
                 minHeight: constraints.maxHeight,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.fromLTRB(24, Platform.isWindows ? 24 : 8, 24, 24),
                 child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,7 +151,7 @@ class HomePage extends StatelessWidget {
                   size: 76,
                   color: AppColors.primary,
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: Platform.isWindows ? 20 : 12),
                 Text(
                   'Lynra Control',
                   textAlign: TextAlign.center,

@@ -1,3 +1,4 @@
+#include "device_identity.h"
 #include <Arduino.h>
 #include "sdkconfig.h"
 #include <string.h>
@@ -336,6 +337,11 @@ void handleCommand() {
         }
         syncEventStream();
         Serial2.println(enabled ? "OK STREAM=ON" : "OK STREAM=OFF");
+    } else if (strcmp(line, "GET HARDWARE") == 0) {
+        const auto& id=DeviceIdentity_Get();
+        Serial2.printf("OK PCB=%s REV=%s PROFILE=%lu PRODUCTION=%lu DI=%u DO=%u AI=%u AO=%u RS232=%u RS485=%u BLE=%u WIFI=%u RTC=%u\r\n",
+            id.pcbId,id.pcbRevision,(unsigned long)id.hardwareProfile,(unsigned long)id.productionTime,
+            unsigned(id.di),unsigned(id.dout),unsigned(id.ai),unsigned(id.ao),unsigned(id.rs232),unsigned(id.rs485),unsigned(id.ble),unsigned(id.wifi),unsigned(id.rtc));
     } else if (strcmp(line, "GET INFO") == 0) {
         DeviceApi::DeviceInfo info{};
         if (!DeviceApi::readInfo(info)) {

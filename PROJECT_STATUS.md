@@ -1,10 +1,10 @@
 # LynraControl — PROJECT STATUS
 
-Son güncelleme: 6 Aralık 2026
+Son güncelleme: 7 Aralık 2026
 
 ## Ürün kapsamı
 - Dijital I/O akıllı röle; ladder ve analog I/O mevcut kapsam dışında.
-- ESP32-S3-WROOM-1-N16R8 referans PCB modülü; LC-44 prototipi 4DI/4DO.
+- ESP32-S3-WROOM-1-N16R8 referans PCB modülü; LC-4DI-4DO prototipi 4DI/4DO.
 - Flutter Android ve Windows; ortak C motoru korunacak.
 - BLE ve RS232 yerel erişim; bulutta izleme ve izinli manuel I/O kontrolü. Buluttan program yükleme, OTA, RUN/STOP ve konfigürasyon değişikliği mevcut kapsam dışında.
 
@@ -108,9 +108,29 @@ Son güncelleme: 6 Aralık 2026
 - Slave ID 7, 19200 baud, Even parity, 1 stop bit ile reset gerektirmeden haberleşme ve reset sonrası kalıcılık kullanıcı onayıyla PASS. Diğer kombinasyonlar ayrı ayrı test edilmedi.
 - Commit komutu verildi: `Add persistent Modbus RTU settings with BLE configuration`; commit/push sonucu ve hash doğrulanmadı.
 
-## Bir sonraki adım
+## Önceki aşamalardan kalan doğrulamalar
 1. Modbus ayarları fonksiyonel PASS; kalan doğrulamalara geçmeden önce commit/push durumunu kontrol et.
 2. FC04, program çalışırken Modbus giriş/çıkış sahipliği, reset sonrası OFF ve çapraz yerel yazma testleri açık.
 3. Gerçek RS485 transceiver ile DE/RE yön kontrolü, uzun süreli haberleşme ve ESP32-S3 doğrulaması PCB aşamasında yapılacak. TTL testi fiziksel RS485 onayı değildir.
 4. Cloud komut TTL 10000 ms değişikliği sonrası build/commit doğrulaması, Android toplu test, replay/heartbeat timeout/çapraz sahiplik/bağlantı kaybı/reset negatif testleri açık.
 5. Her önemli aşama ve commit sonrasında PROJECT_STATUS.md güncelle.
+
+## Üretim kimliği ve OTA mimarisi — 7 Aralık 2026
+- Ticari model, PCB ID, PCB revizyonu ve Hardware Profile ID bağımsız alanlar. I/O sayıları model adından değil capability alanlarından okunur. Referans profil 1 ESP32 prototip, profil 2 ESP32-S3 prototip. Factory App yayınında sabit profil–MCU eşleştirme kısıtı eklenmeyecek.
+- İmzalı üretim kaydı: MAC bağlı ECDSA P-256, unique code, TLV kimlik ve capability alanları, NVS kalıcılığı. Aktif kayıt değiştirilmez; geçerli desteklenen kimlik yoksa fiziksel I/O devre dışı. Eski prototip formatına geriye dönük uyumluluk yok.
+- Capability sırası DI, DO, AI, AO, RS232, RS485, BLE, WiFi, RTC; prototip [4,4,0,0,1,1,1,1,0]. WiFi capability lisans değildir.
+- BLE üretim aktarımı 0x74/0x80/0x82/0x84; kimlik 0x76/0x77 TLV. Modbus ve RS232 kimlik alanları genişletildi; yeni haritanın ayrı cihaz testi açık. Factory App üretim aktivasyonu, Firebase ACTIVE kaydı ve LittleFS ilk üretim hazırlığı gerçek ESP32 üzerinde PASS.
+- OTA manifest 170 byte: size LE32, versionCode LE32, target byte, profil sayısı byte, 16 LE32 profil ID, SHA256 32 byte, ECDSA imza 64 byte. Uyumluluk MCU target + profil üyeliği; model ve PCB revizyonu kriter değil. Firmware katalog anahtarı SHA256(JSON.stringify([target,version])); Storage firmware/profile/<target>/<version>/firmware.bin. Katalog schemaVersion 2.
+- 6.3.2A Factory App imzalama/yayınlama PASS. 6.3.2B Firebase pairing ve OTA link fonksiyonları deploy PASS; üretim kaydı yetkili kimlik kaynağı. Link süresi 24 saat, pairing doğrulaması ve sürüm kontrolü korunuyor.
+- 7.1 Flutter Windows build, BLE model/4DI/4DO ve hesap eşleştirme PASS. Firestore model LC-4DI-4DO, PCB PROTO, rev 1.0, profil 1, target ESP32, capabilities ve monitor false doğrulandı. Cihaz ayarları ekranında tüm kimlik alanlarının gösterimi doğrulanmadı; OTA ekranında gösterim doğrulandı.
+- 7.2 Flutter OTA build ve gerçek BLE OTA 0.1.0 → 0.1.1 PASS; BLE ve Firestore yeni sürüm doğrulandı. Boot app1, state VALID, rollback enabled, üretim kimliği ACTIVE. İmza/SHA256 negatif testleri yapılmadı.
+- LittleFS program kalıcılığı enerji kesintisi sonrası PASS; bir kural, RUN, program ID 5c0a953a2b35412000ada35f1a3a50b5bdf3a5b5d102cbe32d9b1404d920e5a7.
+- 7.3 Web OTA index.html yeni TLV/manifest/katalog yapısına uyarlandı ve yayınlandı. Link oluşturma/doğrulama, Web BLE kimlik kontrolü, gerçek OTA 0.1.1 → 0.1.2, BLE ve Firestore sürümü PASS. Aynı program ID ve RUN geri yükleme doğrulandı. Son OTA sonrası ACTIVE logu ayrıca paylaşılmadı.
+- 7.4.1 ESP32 hedefli profil 2 firmware 0.1.3 yayınlandı; profil 1 cihazına güncelleme sunulmadı: uygulama filtresi PASS. Bu test yayını geçerli üretim firmware'i olarak kullanılmamalı. Factory App kısıtlanmayacak.
+- Üretim kimliği revizyonu fonksiyonel olarak tamamlandı; negatif güvenlik testleri kullanıcı kararıyla ertelendi. Git commit/push sonuçları (website yayını dışında) henüz doğrulanmadı.
+
+## Güncel sonraki adım
+- ESP firmware, Factory App, normal Flutter uygulaması/Firebase ve website repo commit/push durumlarını kontrol et. Yeni üretim kimliği revizyonunu kaydet.
+- PCB tasarımına dön: ESP32-S3-WROOM-1-N16R8 referans modül. Fiziksel RS485 ve S3 gerçek donanım doğrulaması açık.
+- Ertelenen OTA testleri: ESP seviyesinde yanlış profil/target, geçersiz imza, bozuk imaj, downgrade; Firebase negatif link kontrolleri ve Android doğrulaması. Bunlara PASS verilmedi.
+- Yeni üretim kimliğiyle WiFi lisanslı registry ve bulut izleme akışını yeniden doğrula; registerDevice uyarlaması ayrıca kontrol edilmeli. Önceki bulut ve Modbus açık testleri geçerlidir.

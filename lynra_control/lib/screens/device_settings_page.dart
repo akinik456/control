@@ -451,7 +451,7 @@ Future<void> _pairCurrentDevice() async {
   try {
     final pairedId = await CloudDeviceService.instance
         .pairDevice(code, deviceId: deviceId, firmwareVersion: version,
-        model: _ble.deviceModel, target: _ble.deviceTarget, hardwareVersion: _ble.hardwareVersion,);
+        );
 
     if (!mounted ||
         FirebaseAuth.instance.currentUser?.uid != uid) {

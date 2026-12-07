@@ -399,15 +399,58 @@ Future<bool> readProductionStatus() async {
 
 // Caller must persist the production record on the server before sending.
 Future<bool> activateProduction(List<int> record) async {
-  if (!isConnected) throw StateError('Cihaz bağlı değil.');
-  if (record.length != 80 || record.any((b) => b < 0 || b > 255)) {
+  final device = connectedDevice;
+  final rx = connectedRx;
+  if (!isConnected || device == null || rx == null || busy) {
+    throw StateError('BLE not ready');
+  }
+  if (record.length < 82 || record.length > 512 ||
+      record.any((b) => b < 0 || b > 255)) {
     throw const FormatException('Geçersiz üretim kaydı.');
   }
-  final data = await request(0x74, 0x75, record);
-  if (data.length != 1 || data[0] > 1) {
-    throw const FormatException('Geçersiz üretim cevabı.');
+  bool sameConnection() => isConnected && identical(connectedDevice, device) &&
+      identical(connectedRx, rx);
+  List<int> le16(int n) => [n & 255, (n >> 8) & 255];
+  Future<bool> command(int type, List<int> payload, int expected) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (!sameConnection()) throw StateError('BLE bağlantısı değişti.');
+      try {
+        debugPrint('PRODUCTION BLE: command=0x${type.toRadixString(16)} attempt=${attempt + 1} expectedOffset=$expected');
+        final data = await request(type, type + 1, payload);
+        debugPrint('PRODUCTION BLE: response=$data');
+        if (!sameConnection()) throw StateError('BLE bağlantısı değişti.');
+        if (data.length != 3 || data[0] > 1) {
+          throw const FormatException('Geçersiz üretim cevabı.');
+        }
+        if (data[0] == 0) return false;
+        if ((data[1] | (data[2] << 8)) != expected) {
+          throw const FormatException('Üretim aktarım offset hatası.');
+        }
+        return true;
+      } on TimeoutException {
+        if (attempt == 2) rethrow;
+      }
+    }
+    return false;
   }
-  return data[0] == 1;
+  var committed = false;
+  try {
+    if (!await command(0x74, le16(record.length), 0)) return false;
+    // Keep frames within the existing 247-byte MTU protocol limit.
+    for (var offset = 0; offset < record.length;) {
+      final end = offset + 200 < record.length ? offset + 200 : record.length;
+      if (!await command(0x80, [...le16(offset), ...record.sublist(offset, end)], end)) {
+        return false;
+      }
+      offset = end;
+    }
+    committed = await command(0x82, [], record.length);
+    return committed;
+  } finally {
+    if (!committed && sameConnection()) {
+      try { await command(0x84, [], 0); } catch (_) {}
+    }
+  }
 }
 
 Future<void> restartDevice() async {

@@ -124,6 +124,7 @@ void setup()
 	{
 			Serial.println("IDENTITY INIT FAILED");
 	}
+  DeviceConfig::configureHardware();
   const esp_partition_t *running = esp_ota_get_running_partition();
   const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
 
@@ -159,6 +160,11 @@ void setup()
     while (true)
         delay(1000);
 }
+  if (!DeviceConfig::hardwareReady()) {
+    Serial.println("PRODUCTION MODE: hardware disabled");
+    if (!bleInit()) while (true) delay(1000);
+    return;
+  }
   if (!DeviceConfig::init()) Serial.println("DEVICE CONFIG INIT FAILED");
   DeviceConfig::IoSettings ioSettings{};
   if (!DeviceConfig::readIoSettings(ioSettings) || !plcApplyIoSettings(ioSettings)) {
@@ -185,6 +191,6 @@ void loop()
   DeviceApi::serviceManualTimeout();
   plcLoop();
   bleLoop();
-  serialInterfaceLoop();
+  if (DeviceConfig::hardwareReady()) serialInterfaceLoop();
   delay(1);
 }
