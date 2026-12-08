@@ -1291,6 +1291,12 @@
 		(uuid "23bcfed5-abe5-440f-bcaf-83c9b2ae5b72")
 	)
 	(junction
+		(at 46.99 138.43)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "28b9bc92-3b4a-41bf-94f9-9da3089a755f")
+	)
+	(junction
 		(at 247.65 33.02)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1313,6 +1319,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "37ea0299-87bf-4b10-967f-9d2bc2c26a39")
+	)
+	(junction
+		(at 52.07 148.59)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "3940e556-fd1b-4680-8d68-8a3e869b1460")
 	)
 	(junction
 		(at 336.55 185.42)
@@ -1603,6 +1615,12 @@
 		(uuid "e3865f22-4095-46d5-8344-fe04088e5c3d")
 	)
 	(junction
+		(at 246.38 67.31)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "e39043c9-e0c9-430b-8c1c-60944c0e3307")
+	)
+	(junction
 		(at 149.86 111.76)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1760,7 +1778,7 @@
 	)
 	(wire
 		(pts
-			(xy 293.37 67.31) (xy 198.12 67.31)
+			(xy 293.37 67.31) (xy 246.38 67.31)
 		)
 		(stroke
 			(width 0)
@@ -1840,7 +1858,7 @@
 	)
 	(wire
 		(pts
-			(xy 39.37 138.43) (xy 49.53 138.43)
+			(xy 39.37 138.43) (xy 46.99 138.43)
 		)
 		(stroke
 			(width 0)
@@ -1927,6 +1945,16 @@
 			(type default)
 		)
 		(uuid "1e97b07c-1ceb-424c-87e2-eeb592eb5357")
+	)
+	(wire
+		(pts
+			(xy 52.07 148.59) (xy 52.07 153.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1fb9c1f0-d9b1-4ba9-bd1b-6cfd29f7c5a5")
 	)
 	(wire
 		(pts
@@ -2090,6 +2118,16 @@
 	)
 	(wire
 		(pts
+			(xy 72.39 21.59) (xy 78.74 21.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "368d9a3e-f8d2-4520-909f-5b2f60cfb63f")
+	)
+	(wire
+		(pts
 			(xy 25.4 33.02) (xy 29.21 33.02)
 		)
 		(stroke
@@ -2220,6 +2258,16 @@
 	)
 	(wire
 		(pts
+			(xy 46.99 138.43) (xy 49.53 138.43)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "449fb535-1ad8-41e5-bf78-68330fd48432")
+	)
+	(wire
+		(pts
 			(xy 281.94 185.42) (xy 288.29 185.42)
 		)
 		(stroke
@@ -2237,6 +2285,16 @@
 			(type default)
 		)
 		(uuid "454eb9fe-f93b-4a7a-be3b-d6c3cbfd4f69")
+	)
+	(wire
+		(pts
+			(xy 246.38 67.31) (xy 246.38 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "45d1978e-0cee-42f6-b7cb-a40281220d5a")
 	)
 	(wire
 		(pts
@@ -2300,7 +2358,7 @@
 	)
 	(wire
 		(pts
-			(xy 52.07 111.76) (xy 52.07 153.67)
+			(xy 52.07 111.76) (xy 52.07 148.59)
 		)
 		(stroke
 			(width 0)
@@ -2467,6 +2525,16 @@
 			(type default)
 		)
 		(uuid "616bdd95-ffd5-4abf-9a6c-2e019317dbf2")
+	)
+	(wire
+		(pts
+			(xy 57.15 21.59) (xy 64.77 21.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6175e38e-9cbb-44b5-8558-fbda46253d20")
 	)
 	(wire
 		(pts
@@ -2750,6 +2818,16 @@
 	)
 	(wire
 		(pts
+			(xy 246.38 67.31) (xy 198.12 67.31)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "857b5a68-c930-447f-b5d1-21c6ed724828")
+	)
+	(wire
+		(pts
 			(xy 293.37 77.47) (xy 294.64 77.47)
 		)
 		(stroke
@@ -2827,6 +2905,16 @@
 			(type default)
 		)
 		(uuid "94d57e32-3f80-4303-b9ae-c2481c32f0ef")
+	)
+	(wire
+		(pts
+			(xy 86.36 21.59) (xy 93.98 21.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "970e817a-1747-4a20-8e59-f243d490980e")
 	)
 	(wire
 		(pts
@@ -2957,6 +3045,16 @@
 			(type default)
 		)
 		(uuid "9db887c5-351b-4198-a793-7c3948532e2e")
+	)
+	(wire
+		(pts
+			(xy 46.99 146.05) (xy 46.99 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9e797323-07b6-40d6-9cea-11fa66cf9bdd")
 	)
 	(wire
 		(pts
@@ -3650,6 +3748,16 @@
 	)
 	(wire
 		(pts
+			(xy 46.99 148.59) (xy 52.07 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fbb099f2-9862-4d80-a822-b6e059aca341")
+	)
+	(wire
+		(pts
 			(xy 97.79 101.6) (xy 97.79 104.14)
 		)
 		(stroke
@@ -3947,6 +4055,85 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 68.58 21.59 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0291dbeb-416a-48af-b018-1b053f0e864d")
+		(property "Reference" "R97"
+			(at 69.596 24.13 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100R"
+			(at 68.834 19.05 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 68.58 19.812 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 68.58 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "f67044b6-38f7-4d06-867d-24a145a6c736")
+		)
+		(pin "1"
+			(uuid "23ac3983-ad3a-4e68-8a8c-2572dd4ff154")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
+					(reference "R97")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:LED")
 		(at 199.39 36.83 90)
 		(unit 1)
@@ -3969,7 +4156,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 203.2 39.6874 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3980,7 +4167,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 199.39 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -4073,7 +4260,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 27.94 77.978 90)
 			(hide yes)
 			(show_name no)
@@ -4152,7 +4339,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 381.508 182.88 90)
 			(hide yes)
 			(show_name no)
@@ -4212,7 +4399,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "0b7e4383-f579-4b01-aa07-99b64c83d2f5")
-		(property "Reference" "232TX"
+		(property "Reference" "232TX1"
 			(at 248.92 142.5574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4223,7 +4410,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - AMBER"
 			(at 248.92 145.0974 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4234,7 +4421,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 245.11 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -4287,7 +4474,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "232TX")
+					(reference "232TX1")
 					(unit 1)
 				)
 			)
@@ -4316,7 +4503,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 201.93 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4327,7 +4514,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 198.12 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -4417,7 +4604,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 296.418 158.75 90)
 			(hide yes)
 			(show_name no)
@@ -4477,7 +4664,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "13e1c16a-305b-452a-a5a2-bc0fc9e4d3ff")
-		(property "Reference" "BLE"
+		(property "Reference" "BLE1"
 			(at 151.13 142.5574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4488,7 +4675,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C230TBKT - BLUE"
 			(at 151.13 145.0974 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4499,7 +4686,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 147.32 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -4552,7 +4739,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "BLE")
+					(reference "BLE1")
 					(unit 1)
 				)
 			)
@@ -4591,7 +4778,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 273.05 177.038 90)
 			(hide yes)
 			(show_name no)
@@ -4662,7 +4849,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 298.45 40.9574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4673,7 +4860,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 294.64 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -4742,7 +4929,6 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "19f460c3-be6b-4e1c-895e-78b23ba3fe0c")
 		(property "Reference" "Q4"
 			(at 394.97 75.2474 90)
@@ -4755,8 +4941,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
-			(at 394.97 77.7874 90)
+		(property "Value" "LTST-C191KRKT - RED"
+			(at 394.97 77.7874 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4766,7 +4952,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 391.16 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -4835,9 +5021,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "1c5b088a-0305-4075-9790-921fe846aceb")
-		(property "Reference" "485RX"
+		(property "Reference" "485RX1"
 			(at 393.7 145.0974 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4848,8 +5033,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
-			(at 393.7 147.6374 90)
+		(property "Value" "LTST-C170KGKT - GREEN"
+			(at 402.59 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4859,7 +5044,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 389.89 144.78 0)
 			(hide yes)
 			(show_name no)
@@ -4912,7 +5097,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "485RX")
+					(reference "485RX1")
 					(unit 1)
 				)
 			)
@@ -4949,7 +5134,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 236.728 180.34 90)
 			(hide yes)
 			(show_name no)
@@ -5030,7 +5215,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 78.74 175.768 90)
 			(hide yes)
 			(show_name no)
@@ -5189,7 +5374,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 54.61 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5200,7 +5385,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 50.8 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -5292,7 +5477,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 128.27 175.768 90)
 			(hide yes)
 			(show_name no)
@@ -5363,7 +5548,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 53.34 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5374,7 +5559,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 49.53 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -5534,7 +5719,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 345.44 76.5174 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5545,7 +5730,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 341.63 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -5627,7 +5812,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 55.88 39.6874 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5638,7 +5823,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 52.07 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -5816,7 +6001,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 249.428 156.21 90)
 			(hide yes)
 			(show_name no)
@@ -5887,7 +6072,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 104.14 39.6874 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5898,7 +6083,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 100.33 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -5988,7 +6173,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 102.108 157.48 90)
 			(hide yes)
 			(show_name no)
@@ -6031,6 +6216,84 @@
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
 					(reference "R86")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 93.98 21.59 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "349344a3-6f56-47e2-853d-a3a29ee15223")
+		(property "Reference" "#PWR0105"
+			(at 93.98 27.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 93.98 26.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 93.98 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 93.98 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 93.98 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "daf32577-a070-4ab8-9d67-b3219afd9cb6")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
+					(reference "#PWR0105")
 					(unit 1)
 				)
 			)
@@ -6155,7 +6418,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 151.638 156.21 90)
 			(hide yes)
 			(show_name no)
@@ -6198,6 +6461,84 @@
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
 					(reference "R87")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 57.15 21.59 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "3abf5507-3d49-4c29-9f0d-8a57f2b32ade")
+		(property "Reference" "#PWR0104"
+			(at 57.15 25.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 57.15 16.51 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 57.15 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 57.15 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 57.15 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a75b21fb-bbbe-46b5-8965-1bf7ed058945")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
+					(reference "#PWR0104")
 					(unit 1)
 				)
 			)
@@ -6392,7 +6733,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 370.84 178.308 90)
 			(hide yes)
 			(show_name no)
@@ -6471,7 +6812,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 188.468 180.34 90)
 			(hide yes)
 			(show_name no)
@@ -6553,7 +6894,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 29.21 42.418 90)
 			(hide yes)
 			(show_name no)
@@ -6632,7 +6973,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 36.068 120.65 90)
 			(hide yes)
 			(show_name no)
@@ -6682,7 +7023,7 @@
 	)
 	(symbol
 		(lib_id "Device:LED")
-		(at 392.43 39.37 90)
+		(at 46.99 142.24 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6691,6 +7032,98 @@
 		(in_pos_files yes)
 		(dnp no)
 		(fields_autoplaced yes)
+		(uuid "5762a23d-abee-4fc0-bde6-1681e308ae90")
+		(property "Reference" "STOP1"
+			(at 50.8 142.5574 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "LTST-C191KRKT - RED"
+			(at 50.8 145.0974 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
+			(at 46.99 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 46.99 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Light emitting diode"
+			(at 46.99 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" "1=K 2=A"
+			(at 46.99 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3bc5cf71-c2fe-4c43-99d1-bb0662b30237")
+		)
+		(pin "2"
+			(uuid "d306da15-7f89-43de-935c-1ac4bab26af8")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
+					(reference "STOP1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:LED")
+		(at 392.43 39.37 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
 		(uuid "576634c6-5bb2-4326-ae96-d59a57dd059c")
 		(property "Reference" "I8"
 			(at 396.24 39.6874 90)
@@ -6703,8 +7136,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
-			(at 396.24 42.2274 90)
+		(property "Value" "LTST-C170KSKT - YELLOW"
+			(at 400.558 33.274 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6714,7 +7147,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 392.43 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -6785,7 +7218,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "5c7e278e-ff86-4c17-8e79-6f43894b8aa0")
-		(property "Reference" "WiFi"
+		(property "Reference" "WiFi1"
 			(at 200.66 142.5574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6796,7 +7229,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C230TBKT - BLUE"
 			(at 200.66 145.0974 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6807,7 +7240,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 196.85 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -6860,7 +7293,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "WiFi")
+					(reference "WiFi1")
 					(unit 1)
 				)
 			)
@@ -6897,7 +7330,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 283.718 181.61 90)
 			(hide yes)
 			(show_name no)
@@ -7144,7 +7577,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 297.18 76.5174 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7155,7 +7588,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 293.37 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -7411,7 +7844,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 201.168 156.21 90)
 			(hide yes)
 			(show_name no)
@@ -7570,7 +8003,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 295.91 112.0774 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7581,7 +8014,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 292.1 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -7751,7 +8184,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 251.46 39.6874 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7762,7 +8195,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 247.65 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -7922,7 +8355,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 151.13 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7933,7 +8366,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 147.32 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -8025,7 +8458,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 30.48 175.768 90)
 			(hide yes)
 			(show_name no)
@@ -8104,7 +8537,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 38.608 49.53 90)
 			(hide yes)
 			(show_name no)
@@ -8164,7 +8597,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "940adb4e-1a1d-43ca-8152-4841fec4ea9c")
-		(property "Reference" "485TX"
+		(property "Reference" "485TX1"
 			(at 344.17 143.8274 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8175,7 +8608,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - AMBER"
 			(at 344.17 146.3674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8186,7 +8619,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 340.36 143.51 0)
 			(hide yes)
 			(show_name no)
@@ -8239,7 +8672,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "485TX")
+					(reference "485TX1")
 					(unit 1)
 				)
 			)
@@ -8276,7 +8709,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 331.978 181.61 90)
 			(hide yes)
 			(show_name no)
@@ -8355,7 +8788,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 41.148 180.34 90)
 			(hide yes)
 			(show_name no)
@@ -8426,7 +8859,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 200.66 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8437,7 +8870,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 196.85 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -8529,7 +8962,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 226.06 175.768 90)
 			(hide yes)
 			(show_name no)
@@ -8608,7 +9041,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 89.408 180.34 90)
 			(hide yes)
 			(show_name no)
@@ -8679,7 +9112,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 102.87 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8690,7 +9123,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 99.06 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -8780,7 +9213,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 36.068 154.94 90)
 			(hide yes)
 			(show_name no)
@@ -8830,6 +9263,96 @@
 	)
 	(symbol
 		(lib_id "Device:LED")
+		(at 82.55 21.59 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a43cda5b-dc05-40be-bc0c-311b6bce280e")
+		(property "Reference" "POWER1"
+			(at 81.534 17.272 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "LTST-C170KGKT - GREEN"
+			(at 78.74 26.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
+			(at 82.55 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 82.55 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Light emitting diode"
+			(at 82.55 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" "1=K 2=A"
+			(at 82.55 21.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7788f193-e064-4ab7-8cda-9d465ca4149f")
+		)
+		(pin "2"
+			(uuid "80be0e2e-3840-47cc-a523-a52ea05f5cd7")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
+					(reference "POWER1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:LED")
 		(at 389.89 110.49 90)
 		(unit 1)
 		(body_style 1)
@@ -8838,7 +9361,6 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "a53b4959-78a3-4428-a7e3-dc0f48bf00a7")
 		(property "Reference" "Q12"
 			(at 393.7 110.8074 90)
@@ -8851,8 +9373,8 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
-			(at 393.7 113.3474 90)
+		(property "Value" "LTST-C191KRKT - RED"
+			(at 393.7 113.3474 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8862,7 +9384,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 389.89 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -8952,7 +9474,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 394.208 160.02 90)
 			(hide yes)
 			(show_name no)
@@ -9101,7 +9623,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 250.19 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9112,7 +9634,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 246.38 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -9261,7 +9783,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "b8482ec8-8afb-47c7-920c-ecc66a0bca48")
-		(property "Reference" "232RX"
+		(property "Reference" "232RX1"
 			(at 295.91 143.8274 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9272,7 +9794,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KGKT - GREEN"
 			(at 295.91 146.3674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9283,7 +9805,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 292.1 143.51 0)
 			(hide yes)
 			(show_name no)
@@ -9336,7 +9858,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "232RX")
+					(reference "232RX1")
 					(unit 1)
 				)
 			)
@@ -9453,7 +9975,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 101.6 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9464,7 +9986,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 97.79 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -9554,7 +10076,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 138.938 180.34 90)
 			(hide yes)
 			(show_name no)
@@ -9625,7 +10147,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 248.92 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9636,7 +10158,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 245.11 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -9726,7 +10248,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 37.338 85.09 90)
 			(hide yes)
 			(show_name no)
@@ -9805,7 +10327,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 53.848 157.48 90)
 			(hide yes)
 			(show_name no)
@@ -9964,7 +10486,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 177.8 175.768 90)
 			(hide yes)
 			(show_name no)
@@ -10046,7 +10568,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 26.67 113.538 90)
 			(hide yes)
 			(show_name no)
@@ -10117,7 +10639,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C191KRKT - RED"
 			(at 344.17 112.0774 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10128,7 +10650,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 340.36 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -10199,7 +10721,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "e0abf73d-a0d6-452b-ace8-bdf69563af97")
-		(property "Reference" "RUN"
+		(property "Reference" "RUN1"
 			(at 101.6 142.5574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10210,7 +10732,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KGKT - GREEN"
 			(at 101.6 145.0974 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10221,7 +10743,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 97.79 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -10274,7 +10796,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "RUN")
+					(reference "RUN1")
 					(unit 1)
 				)
 			)
@@ -10314,7 +10836,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 26.67 147.828 90)
 			(hide yes)
 			(show_name no)
@@ -10551,7 +11073,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 321.31 177.038 90)
 			(hide yes)
 			(show_name no)
@@ -10798,7 +11320,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 346.71 40.9574 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10809,7 +11331,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 342.9 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -10891,7 +11413,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 153.67 39.6874 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10902,7 +11424,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 149.86 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -11062,7 +11584,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "LED"
+		(property "Value" "LTST-C170KSKT - YELLOW"
 			(at 152.4 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11073,7 +11595,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 148.59 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -11163,7 +11685,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 344.678 158.75 90)
 			(hide yes)
 			(show_name no)

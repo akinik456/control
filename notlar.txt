@@ -271,3 +271,12 @@ M2	Q5	Q6	Q7	Q8	Q9	Q10	Q11	Q12
 M3	PWR	RUN	BLE	Wi-Fi	232TX	232RX	485TX	485RX
 
 
+Terminal	Pitch	Toplam pin
+POWER	5,08 mm	2
+RS232	3,81 mm	3
+RS485	3,81 mm	3
+INPUT	3,81 mm	5
+OUTPUT	5,08 mm	8
+Toplam		21
+
+

@@ -5,6 +5,530 @@
 	(uuid "caa3213f-5b0f-4900-9a2b-da8b6bcf0239")
 	(paper "A4")
 	(lib_symbols
+		(symbol "Connector:Screw_Terminal_01x08"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 10.16 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Screw_Terminal_01x08"
+				(at 0 -12.7 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic screw terminal, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "screw terminal"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "TerminalBlock*:*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Screw_Terminal_01x08_1_1"
+				(rectangle
+					(start -1.27 8.89)
+					(end 1.27 -11.43)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 7.9502) (xy 0.3302 7.112)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 5.4102) (xy 0.3302 4.572)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 2.8702) (xy 0.3302 2.032)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 0.3302) (xy 0.3302 -0.508)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 -2.2098) (xy 0.3302 -3.048)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 -4.7498) (xy 0.3302 -5.588)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 -7.2898) (xy 0.3302 -8.128)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.5334 -9.8298) (xy 0.3302 -10.668)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 8.128) (xy 0.508 7.2898)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 5.588) (xy 0.508 4.7498)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 3.048) (xy 0.508 2.2098)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 0.508) (xy 0.508 -0.3302)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 -2.032) (xy 0.508 -2.8702)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 -4.572) (xy 0.508 -5.4102)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 -7.112) (xy 0.508 -7.9502)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -0.3556 -9.652) (xy 0.508 -10.4902)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 7.62)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 5.08)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 2.54)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 0)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 -2.54)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 -5.08)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 -7.62)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 0 -10.16)
+					(radius 0.635)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 7.62 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 5.08 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -7.62 0)
+					(length 3.81)
+					(name "Pin_7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -10.16 0)
+					(length 3.81)
+					(name "Pin_8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Device:R"
 			(pin_numbers
 				(hide yes)
@@ -3309,7 +3833,7 @@
 		)
 		(uuid "fe3b567d-a03f-4de4-968a-4700e2b07dab")
 	)
-	(global_label "Q3"
+	(global_label "Q3 OUT"
 		(shape input)
 		(at 20.32 148.59 180)
 		(fields_autoplaced yes)
@@ -3321,7 +3845,7 @@
 		)
 		(uuid "0453e989-85b3-4d7f-b9e3-034e5052a7cc")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 14.7948 148.59 0)
+			(at 10.1986 148.59 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3330,6 +3854,30 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+			)
+		)
+	)
+	(global_label "R7_NO"
+		(shape input)
+		(at 55.88 184.15 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0755ce64-79b9-402f-ab5b-4568ff1b586a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 64.9733 184.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
@@ -3357,7 +3905,103 @@
 			)
 		)
 	)
-	(global_label "Q1"
+	(global_label "R11_NO"
+		(shape input)
+		(at 80.01 184.15 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "085f7e35-bc3b-4a65-bb61-2b95ba2078d7")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 90.3128 184.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R2_NO"
+		(shape input)
+		(at 31.75 179.07 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0a028938-b3fc-4c58-8601-d144767cb141")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 40.8433 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R8_C"
+		(shape input)
+		(at 55.88 186.69 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0a8402a5-4458-4a21-9eed-74446f657804")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 63.5823 186.69 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R4_C"
+		(shape input)
+		(at 31.75 186.69 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0c579abb-aa17-44db-8bb4-16697838ca8b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 39.4523 186.69 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "Q1 OUT"
 		(shape input)
 		(at 22.86 48.26 180)
 		(fields_autoplaced yes)
@@ -3369,7 +4013,7 @@
 		)
 		(uuid "0f547629-f940-4e65-82a0-156a8726123c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 17.3348 48.26 0)
+			(at 12.7386 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3378,6 +4022,54 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+			)
+		)
+	)
+	(global_label "R8_NO"
+		(shape input)
+		(at 55.88 189.23 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "12165fea-0a7b-40fc-948e-1d0c080e745e")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 64.9733 189.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R1_NO"
+		(shape input)
+		(at 31.75 173.99 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "196b17f6-dfc0-4054-9d02-08b8a4a7960e")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 40.8433 173.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
@@ -3477,6 +4169,30 @@
 			)
 		)
 	)
+	(global_label "R12_C"
+		(shape input)
+		(at 80.01 186.69 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2f9e86ad-4ea5-4170-bd78-e7c7736ea7ed")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 88.9218 186.69 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "R7_C"
 		(shape input)
 		(at 171.45 142.24 0)
@@ -3501,6 +4217,54 @@
 			)
 		)
 	)
+	(global_label "R11_C"
+		(shape input)
+		(at 80.01 181.61 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3420f1fa-4103-4225-8ad5-467cd7eadd10")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 88.9218 181.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R10_C"
+		(shape input)
+		(at 80.01 176.53 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "36590218-5a60-4982-9f72-128c858928e1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 88.9218 176.53 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "R9_C"
 		(shape input)
 		(at 173.99 41.91 0)
@@ -3514,6 +4278,78 @@
 		(uuid "372a6f8e-4316-49c9-8704-6472bac89b48")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 181.6923 41.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R5_C"
+		(shape input)
+		(at 55.88 171.45 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3fd09b8f-fd63-435c-a49b-580b84758eca")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 63.5823 171.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R9_NO"
+		(shape input)
+		(at 80.01 173.99 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "45754c82-a431-48fb-b31f-cac7eaf4e7ae")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 89.1033 173.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R7_C"
+		(shape input)
+		(at 55.88 181.61 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "460e481e-de50-4f03-8bad-222caaf7b59f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 63.5823 181.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3573,7 +4409,7 @@
 			)
 		)
 	)
-	(global_label "Q9"
+	(global_label "Q9 OUT"
 		(shape input)
 		(at 135.89 149.86 180)
 		(fields_autoplaced yes)
@@ -3585,7 +4421,7 @@
 		)
 		(uuid "4cdaea2b-ec89-4793-9d16-36860844264f")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 130.3648 149.86 0)
+			(at 125.7686 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3597,7 +4433,7 @@
 			)
 		)
 	)
-	(global_label "Q2"
+	(global_label "Q2 OUT"
 		(shape input)
 		(at 21.59 96.52 180)
 		(fields_autoplaced yes)
@@ -3609,7 +4445,7 @@
 		)
 		(uuid "58bcd5b6-3d7b-4f95-be0e-347bde9dc55b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 16.0648 96.52 0)
+			(at 11.4686 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3621,7 +4457,7 @@
 			)
 		)
 	)
-	(global_label "Q8"
+	(global_label "Q8 OUT"
 		(shape input)
 		(at 137.16 97.79 180)
 		(fields_autoplaced yes)
@@ -3633,7 +4469,7 @@
 		)
 		(uuid "5a2b9f9b-890e-4edc-84c4-bc95fea6a43d")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 131.6348 97.79 0)
+			(at 127.0386 97.79 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3669,6 +4505,78 @@
 			)
 		)
 	)
+	(global_label "R10_NO"
+		(shape input)
+		(at 80.01 179.07 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "61d4510d-516e-458e-a227-43be562d7646")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 90.3128 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R3_NO"
+		(shape input)
+		(at 31.75 184.15 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "64cfb392-dfb8-4179-a4d5-e74c634078e7")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 40.8433 184.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R3_C"
+		(shape input)
+		(at 31.75 181.61 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "6dca8bc2-e1dd-497c-b120-0eeb677e17b1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 39.4523 181.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "R1_NO"
 		(shape input)
 		(at 60.96 25.4 0)
@@ -3682,6 +4590,30 @@
 		(uuid "743f9821-07d5-48f9-b17d-8a2df882c3fc")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 70.0533 25.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R5_NO"
+		(shape input)
+		(at 55.88 173.99 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7abaf9f3-75fa-4eb7-a540-49a7888ec9c3")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 64.9733 173.99 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3717,7 +4649,7 @@
 			)
 		)
 	)
-	(global_label "Q10"
+	(global_label "Q10 OUT"
 		(shape input)
 		(at 203.2 49.53 180)
 		(fields_autoplaced yes)
@@ -3729,7 +4661,7 @@
 		)
 		(uuid "8663942a-2dd5-4825-abcf-f1748e75f5ee")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 196.4653 49.53 0)
+			(at 191.8691 49.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3741,7 +4673,31 @@
 			)
 		)
 	)
-	(global_label "Q4"
+	(global_label "R1_C"
+		(shape input)
+		(at 31.75 171.45 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "8a8adc93-ef75-49b4-9812-21e35003dcdc")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 39.4523 171.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "Q4 OUT"
 		(shape input)
 		(at 80.01 48.26 180)
 		(fields_autoplaced yes)
@@ -3753,7 +4709,7 @@
 		)
 		(uuid "8d2f198a-8358-4731-915c-090007bb3b47")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 74.4848 48.26 0)
+			(at 69.8886 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3789,7 +4745,7 @@
 			)
 		)
 	)
-	(global_label "Q11"
+	(global_label "Q11 OUT"
 		(shape input)
 		(at 201.93 97.79 180)
 		(fields_autoplaced yes)
@@ -3801,7 +4757,7 @@
 		)
 		(uuid "8eb6dd50-74e8-4411-ac9f-ba5e4d21e9c1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 195.1953 97.79 0)
+			(at 190.5991 97.79 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3813,7 +4769,7 @@
 			)
 		)
 	)
-	(global_label "Q6"
+	(global_label "Q6 OUT"
 		(shape input)
 		(at 77.47 148.59 180)
 		(fields_autoplaced yes)
@@ -3825,7 +4781,7 @@
 		)
 		(uuid "93790737-b685-4735-9f13-7a1728cd4c4a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 71.9448 148.59 0)
+			(at 67.3486 148.59 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3834,6 +4790,30 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+			)
+		)
+	)
+	(global_label "R12_NO"
+		(shape input)
+		(at 80.01 189.23 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "9f196416-dce3-4eae-9de8-aaba728a13ba")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 90.3128 189.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
@@ -3885,7 +4865,7 @@
 			)
 		)
 	)
-	(global_label "Q12"
+	(global_label "Q12 OUT"
 		(shape input)
 		(at 200.66 149.86 180)
 		(fields_autoplaced yes)
@@ -3897,7 +4877,7 @@
 		)
 		(uuid "b43a93f9-2300-4f11-8578-18614c33340d")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 193.9253 149.86 0)
+			(at 189.3291 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4053,6 +5033,30 @@
 			)
 		)
 	)
+	(global_label "R4_NO"
+		(shape input)
+		(at 31.75 189.23 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e0249be8-3f32-4d62-9cae-de1ca2c2d7f6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 40.8433 189.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "R12_C"
 		(shape input)
 		(at 238.76 41.91 0)
@@ -4101,7 +5105,55 @@
 			)
 		)
 	)
-	(global_label "Q5"
+	(global_label "R9_C"
+		(shape input)
+		(at 80.01 171.45 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e9c7108e-680a-4b5f-9ef0-bc0a747e15d5")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 87.7123 171.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "R2_C"
+		(shape input)
+		(at 31.75 176.53 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "ecffe97b-593e-40b9-9915-c0085f472f35")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 39.4523 176.53 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "Q5 OUT"
 		(shape input)
 		(at 78.74 96.52 180)
 		(fields_autoplaced yes)
@@ -4113,7 +5165,7 @@
 		)
 		(uuid "f1d89706-2a8b-4f96-b0a7-97f2af4b701b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 73.2148 96.52 0)
+			(at 68.6186 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4122,6 +5174,30 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+			)
+		)
+	)
+	(global_label "R6_NO"
+		(shape input)
+		(at 55.88 179.07 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f36d833a-7deb-4875-8d28-280223b173d9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 64.9733 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
@@ -4149,7 +5225,31 @@
 			)
 		)
 	)
-	(global_label "Q7"
+	(global_label "R6_C"
+		(shape input)
+		(at 55.88 176.53 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f66223d4-192b-4c88-acf5-73072d3f24d4")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 63.5823 176.53 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "Q7 OUT"
 		(shape input)
 		(at 138.43 49.53 180)
 		(fields_autoplaced yes)
@@ -4161,7 +5261,7 @@
 		)
 		(uuid "fb7060d9-e4b1-43fe-bc0b-e605be05139e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.9048 49.53 0)
+			(at 128.3086 49.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4386,7 +5486,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 30.48 50.038 90)
 			(hide yes)
 			(show_name no)
@@ -4468,7 +5568,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 89.662 157.48 90)
 			(hide yes)
 			(show_name no)
@@ -4551,7 +5651,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 64.77 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -5067,7 +6167,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 215.392 58.42 90)
 			(hide yes)
 			(show_name no)
@@ -5496,7 +6596,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 32.512 157.48 90)
 			(hide yes)
 			(show_name no)
@@ -5736,7 +6836,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 119.38 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -5787,6 +6887,210 @@
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/28937342-d2bb-47a8-a194-5902db667712"
 					(reference "K4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:Screw_Terminal_01x08")
+		(at 74.93 179.07 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "2b05b6d1-59b0-4ff6-b12e-80b1e3980988")
+		(property "Reference" "J13"
+			(at 72.39 179.0699 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "DG127H-5.08-08P-14-00AH"
+			(at 72.39 181.6099 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-08P_1x08_P5.00mm"
+			(at 74.93 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 74.93 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic screw terminal, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 74.93 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "b4ff0302-08f5-4d26-b47e-b5ea19da9370")
+		)
+		(pin "2"
+			(uuid "9f3746b3-98d6-41c7-aaf2-84b5a1d9d7ab")
+		)
+		(pin "4"
+			(uuid "ac5b2a0e-04c3-48b3-8346-1d686b30ae6d")
+		)
+		(pin "5"
+			(uuid "20c090a7-773c-4282-bf3b-de9fffb50f17")
+		)
+		(pin "8"
+			(uuid "9b3fcef2-78fb-4d54-88de-05261c94f294")
+		)
+		(pin "3"
+			(uuid "4c617042-1e60-4f89-962e-1b676da4a663")
+		)
+		(pin "6"
+			(uuid "4aa1127c-0077-49af-a78d-2ea996248316")
+		)
+		(pin "7"
+			(uuid "c083adcf-770a-4feb-85cb-06f926c34a8c")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/28937342-d2bb-47a8-a194-5902db667712"
+					(reference "J13")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:Screw_Terminal_01x08")
+		(at 26.67 179.07 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "304ceba6-b8c2-4444-96b6-4654fbe06e71")
+		(property "Reference" "J2"
+			(at 24.13 179.0699 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "DG127H-5.08-08P-14-00AH"
+			(at 24.13 181.6099 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-08P_1x08_P5.00mm"
+			(at 26.67 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 26.67 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic screw terminal, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 26.67 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "32293243-f2fe-436c-98d8-5a21b6ed2e40")
+		)
+		(pin "2"
+			(uuid "2cc1d96b-cc09-4bb7-af26-ebb40b472092")
+		)
+		(pin "4"
+			(uuid "20a99600-1b3c-446e-8333-8f77495dc947")
+		)
+		(pin "5"
+			(uuid "e665ce2a-2667-4366-a241-5adaca566a49")
+		)
+		(pin "8"
+			(uuid "b15e5a79-5a97-499c-839a-2ea735bceb9c")
+		)
+		(pin "3"
+			(uuid "b4dac4ea-52f7-4cef-8118-141001440636")
+		)
+		(pin "6"
+			(uuid "cd9d4ef6-df26-4602-8ed4-f24d02a083b0")
+		)
+		(pin "7"
+			(uuid "c45bc77a-3446-465b-b180-608c3506bf3b")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/28937342-d2bb-47a8-a194-5902db667712"
+					(reference "J2")
 					(unit 1)
 				)
 			)
@@ -6262,7 +7566,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 149.352 106.68 90)
 			(hide yes)
 			(show_name no)
@@ -6342,7 +7646,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 144.78 99.568 90)
 			(hide yes)
 			(show_name no)
@@ -6797,7 +8101,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 33.782 105.41 90)
 			(hide yes)
 			(show_name no)
@@ -6879,7 +8183,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 214.122 106.68 90)
 			(hide yes)
 			(show_name no)
@@ -6959,7 +8263,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 27.94 150.368 90)
 			(hide yes)
 			(show_name no)
@@ -7041,7 +8345,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 148.082 158.75 90)
 			(hide yes)
 			(show_name no)
@@ -7202,7 +8506,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 212.852 158.75 90)
 			(hide yes)
 			(show_name no)
@@ -7536,7 +8840,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 146.05 51.308 90)
 			(hide yes)
 			(show_name no)
@@ -7619,7 +8923,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 179.07 83.82 0)
 			(hide yes)
 			(show_name no)
@@ -7710,7 +9014,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 63.5 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -7800,7 +9104,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 150.622 58.42 90)
 			(hide yes)
 			(show_name no)
@@ -7952,6 +9256,108 @@
 		)
 	)
 	(symbol
+		(lib_id "Connector:Screw_Terminal_01x08")
+		(at 50.8 179.07 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "85396115-5e1b-469a-8986-d68d4004e298")
+		(property "Reference" "J12"
+			(at 48.26 179.0699 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "DG127H-5.08-08P-14-00AH"
+			(at 48.26 181.6099 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-08P_1x08_P5.00mm"
+			(at 50.8 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic screw terminal, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 50.8 179.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7767f945-0212-49c7-8a85-a574c2362514")
+		)
+		(pin "2"
+			(uuid "54314039-3f89-4932-9ace-4efbd95c1df0")
+		)
+		(pin "4"
+			(uuid "d379d219-7742-4163-af18-2bffa59fa7bf")
+		)
+		(pin "5"
+			(uuid "74d35a0e-5360-454f-b69e-65cdf20baa4d")
+		)
+		(pin "8"
+			(uuid "12c26b81-99e5-4f2b-84c5-3dccfb841481")
+		)
+		(pin "3"
+			(uuid "b87f9b22-89f7-43f5-8ba4-1e0f2b004bcf")
+		)
+		(pin "6"
+			(uuid "c7fcaca0-d25e-405a-976c-206915ce788c")
+		)
+		(pin "7"
+			(uuid "eab098ea-88fd-4506-9230-6bb371545bcf")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/28937342-d2bb-47a8-a194-5902db667712"
+					(reference "J12")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:R")
 		(at 208.28 149.86 90)
 		(unit 1)
@@ -7983,7 +9389,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 208.28 151.638 90)
 			(hide yes)
 			(show_name no)
@@ -8166,7 +9572,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 29.21 98.298 90)
 			(hide yes)
 			(show_name no)
@@ -8246,7 +9652,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 85.09 150.368 90)
 			(hide yes)
 			(show_name no)
@@ -8329,7 +9735,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 62.23 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -8420,7 +9826,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 245.11 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -8510,7 +9916,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 92.202 57.15 90)
 			(hide yes)
 			(show_name no)
@@ -8593,7 +9999,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 121.92 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -8762,7 +10168,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 177.8 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -9016,7 +10422,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 143.51 151.638 90)
 			(hide yes)
 			(show_name no)
@@ -9099,7 +10505,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 242.57 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -9702,7 +11108,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 86.36 98.298 90)
 			(hide yes)
 			(show_name no)
@@ -9785,7 +11191,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 180.34 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -9875,7 +11281,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 90.932 105.41 90)
 			(hide yes)
 			(show_name no)
@@ -9958,7 +11364,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 120.65 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -10149,7 +11555,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 87.63 50.038 90)
 			(hide yes)
 			(show_name no)
@@ -10335,7 +11741,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Relay_THT:Relay_SPST-NO_Fujitsu_FTR-LYAA005x_FormA_Vertical"
+		(property "Footprint" "Relay_THT:Relay_SPST_Omron_G2RL-1A"
 			(at 243.84 83.82 0)
 			(hide yes)
 			(show_name no)
@@ -10423,7 +11829,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 210.82 51.308 90)
 			(hide yes)
 			(show_name no)
@@ -10996,7 +12402,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 35.052 57.15 90)
 			(hide yes)
 			(show_name no)
@@ -11258,7 +12664,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-8_W7.62mm"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 209.55 99.568 90)
 			(hide yes)
 			(show_name no)
