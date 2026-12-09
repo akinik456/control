@@ -2565,10 +2565,16 @@
 		(uuid "3c2c6164-6408-4bce-86b4-891971350333")
 	)
 	(junction
-		(at 26.67 67.31)
+		(at 31.75 67.31)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "51ff405a-7b2b-495b-9bd9-816a2ce81b2c")
+	)
+	(junction
+		(at 31.75 59.69)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "635e43e3-b4f2-4753-b4eb-a10b757c5917")
 	)
 	(junction
 		(at 121.92 31.75)
@@ -2581,12 +2587,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "707f4d83-c681-4100-8e44-dd08947dd9e9")
-	)
-	(junction
-		(at 26.67 59.69)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "b074bee3-7328-47a9-9337-883c0d220713")
 	)
 	(junction
 		(at 119.38 74.93)
@@ -2697,16 +2697,6 @@
 			(type default)
 		)
 		(uuid "1456503d-5ac3-4ab4-aa2b-cbdb343e3aa3")
-	)
-	(wire
-		(pts
-			(xy 26.67 67.31) (xy 44.45 67.31)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "228d353a-f77c-40f4-957c-058c2fc4be7c")
 	)
 	(wire
 		(pts
@@ -2830,16 +2820,6 @@
 	)
 	(wire
 		(pts
-			(xy 26.67 59.69) (xy 44.45 59.69)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "63dee082-1551-4bae-a059-e5bc902b5c54")
-	)
-	(wire
-		(pts
 			(xy 59.69 82.55) (xy 59.69 63.5)
 		)
 		(stroke
@@ -2920,6 +2900,16 @@
 	)
 	(wire
 		(pts
+			(xy 31.75 59.69) (xy 44.45 59.69)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "969f54c2-d245-496f-a327-e7f0ce4c1487")
+	)
+	(wire
+		(pts
 			(xy 139.7 90.17) (xy 139.7 92.71)
 		)
 		(stroke
@@ -2940,7 +2930,7 @@
 	)
 	(wire
 		(pts
-			(xy 19.05 67.31) (xy 26.67 67.31)
+			(xy 19.05 67.31) (xy 44.45 67.31)
 		)
 		(stroke
 			(width 0)
@@ -3040,7 +3030,7 @@
 	)
 	(wire
 		(pts
-			(xy 19.05 59.69) (xy 26.67 59.69)
+			(xy 19.05 59.69) (xy 31.75 59.69)
 		)
 		(stroke
 			(width 0)
@@ -3417,7 +3407,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "B32921C3104M289"
 			(at 62.23 40.6399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3428,7 +3418,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D10.5mm_W5.0mm_P10.00mm"
 			(at 59.3852 43.18 0)
 			(hide yes)
 			(show_name no)
@@ -3478,7 +3468,7 @@
 	)
 	(symbol
 		(lib_id "Device:C_Polarized")
-		(at 26.67 63.5 0)
+		(at 31.75 63.5 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3486,10 +3476,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "10c9c6d7-331b-4fbf-8d1b-c54d089af2e0")
 		(property "Reference" "C34"
-			(at 30.48 61.3409 0)
+			(at 33.782 58.166 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3500,7 +3489,7 @@
 			)
 		)
 		(property "Value" "10uF/25V"
-			(at 30.48 63.8809 0)
+			(at 30.988 69.85 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3510,8 +3499,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
-			(at 27.6352 67.31 0)
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
+			(at 32.7152 67.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3522,7 +3511,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 26.67 63.5 0)
+			(at 31.75 63.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3533,7 +3522,7 @@
 			)
 		)
 		(property "Description" "Polarized capacitor"
-			(at 26.67 63.5 0)
+			(at 31.75 63.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3592,7 +3581,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
 			(at 169.8752 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -3650,10 +3639,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "185883c1-22f9-43fa-8915-5d0a3f9e9226")
 		(property "Reference" "C35"
-			(at 22.86 61.3409 0)
+			(at 15.24 58.928 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3664,7 +3652,7 @@
 			)
 		)
 		(property "Value" "10uF/25V"
-			(at 22.86 63.8809 0)
+			(at 16.002 69.85 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3674,7 +3662,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
 			(at 20.0152 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -3745,7 +3733,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C_Polarized"
+		(property "Value" "220 µF / 10 V"
 			(at 123.19 65.1509 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3756,7 +3744,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
 			(at 120.3452 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -3826,7 +3814,7 @@
 				)
 			)
 		)
-		(property "Value" "Fuse"
+		(property "Value" "Littelfuse 3721125000 TR5"
 			(at 35.56 27.94 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3836,7 +3824,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_LCC:PLCC-84_29.3x29.3mm_P1.27mm"
+		(property "Footprint" "Fuse:Fuseholder_TR5_Littelfuse_No560_No460"
 			(at 35.56 33.528 90)
 			(hide yes)
 			(show_name no)
@@ -3907,7 +3895,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C_Polarized"
+		(property "Value" "220 µF / 25 V"
 			(at 129.54 35.9409 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3918,7 +3906,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
 			(at 126.6952 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -4250,7 +4238,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
 			(at 45.4152 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -4321,7 +4309,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Varistor"
+		(property "Value" "10D471K"
 			(at 45.72 40.8332 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4332,7 +4320,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_QFP:TQFP-44_10x10mm_P0.8mm"
+		(property "Footprint" "Varistor:Varistor_Panasonic_VF"
 			(at 41.402 39.37 90)
 			(hide yes)
 			(show_name no)
@@ -4782,7 +4770,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+		(property "Footprint" "Fuse:Fuseholder_TR5_Littelfuse_No560_No460"
 			(at 129.54 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -4832,7 +4820,7 @@
 	)
 	(symbol
 		(lib_id "power:+12V")
-		(at 26.67 59.69 0)
+		(at 31.75 59.69 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -4843,7 +4831,7 @@
 		(fields_autoplaced yes)
 		(uuid "e1a121d9-9850-4c9e-b4e8-05b8f24c5124")
 		(property "Reference" "#PWR097"
-			(at 26.67 63.5 0)
+			(at 31.75 63.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4854,7 +4842,7 @@
 			)
 		)
 		(property "Value" "+12V"
-			(at 26.67 54.61 0)
+			(at 31.75 54.61 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4864,7 +4852,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 26.67 59.69 0)
+			(at 31.75 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4875,7 +4863,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 26.67 59.69 0)
+			(at 31.75 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4886,7 +4874,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+12V\""
-			(at 26.67 59.69 0)
+			(at 31.75 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5185,7 +5173,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "Capacitor_SMD:CP_Elec_8x5.4"
 			(at 154.6352 91.44 0)
 			(hide yes)
 			(show_name no)

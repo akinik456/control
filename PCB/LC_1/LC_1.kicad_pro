@@ -574,31 +574,31 @@
           "group_by": true,
           "label": "DNP",
           "name": "${DNP}",
-          "show": true
+          "show": false
         },
         {
           "group_by": true,
           "label": "Exclude from BOM",
           "name": "${EXCLUDE_FROM_BOM}",
-          "show": true
+          "show": false
         },
         {
           "group_by": true,
           "label": "Exclude from Board",
           "name": "${EXCLUDE_FROM_BOARD}",
-          "show": true
+          "show": false
         },
         {
           "group_by": true,
           "label": "Exclude from Simulation",
           "name": "${EXCLUDE_FROM_SIM}",
-          "show": true
+          "show": false
         },
         {
           "group_by": true,
           "label": "Exclude from Position Files",
           "name": "${EXCLUDE_FROM_POS_FILES}",
-          "show": true
+          "show": false
         },
         {
           "group_by": true,
@@ -610,13 +610,13 @@
           "group_by": false,
           "label": "Datasheet",
           "name": "Datasheet",
-          "show": true
+          "show": false
         },
         {
           "group_by": false,
           "label": "Açıklama",
           "name": "Description",
-          "show": false
+          "show": true
         },
         {
           "group_by": false,
@@ -703,7 +703,7 @@
         "uuid": "7705a0c8-cc5b-4fff-8765-38dd7100044d"
       }
     ],
-    "used_designators": "U1-14,D1-68,#PWR1-105,C1-38,J1-13,R1-97,SW1-5,Q1-24,232RX1,RUN1,K1-12,RV1,F1,FL1,L1,232TX1,485RX1,485TX1,BLE1,POWER1,STOP1,WiFi1",
+    "used_designators": "U1-14,D1-68,#PWR1-105,C1-38,J1-13,R1-97,SW1-5,Q1-24,Q10LED1,232RX1,RUN1,K1-12,RV1,F1,FL1,Q11LED1,L1,Q5LED1,232TX1,485RX1,Q9LED1,485TX1,BLE1,Q7LED1,POWER1,STOP1,WiFi1,Q12LED1,Q1LED1,Q2LED1,Q3LED1,Q4LED1,Q6LED1,Q8LED1",
     "variants": []
   },
   "sheets": [

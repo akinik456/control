@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "LC_4_4_FootPrints") (type "KiCad") (uri "${KIPRJMOD}/LC_4_4_FootPrints.pretty") (options "") (descr ""))
+)

@@ -1,0 +1,58 @@
+Reference,Qty,Value,Price /1000$ 100 Unit,Total,Footprint,Açıklama
+"232RX1,485RX1,POWER1,RUN1",4,LTST-C170KGKT - GREEN,42,168,LED_SMD:LED_0805_2012Metric,Light emitting diode
+"232TX1,485TX1",2,LTST-C170KSKT - AMBER,15,30,LED_SMD:LED_0805_2012Metric,Light emitting diode
+"BLE1,WiFi1",2,LTST-C230TBKT - BLUE,33,66,LED_SMD:LED_0805_2012Metric,Light emitting diode
+"C1,C4,C5,C6,C7,C16,C21,C22,C23,C24,C25,C26,C29,C32,C38",15,100nF,6,90,Capacitor_SMD:C_0805_2012Metric,Unpolarized capacitor
+"C17,C18,C19,C20",4,470 nF / 16 V X7R,7,28,Capacitor_SMD:C_0805_2012Metric,Polarized capacitor
+C2,1,10uF,10,10,Capacitor_SMD:C_1206_3216Metric,Polarized capacitor
+C27,1,4.7uF,7,7,Capacitor_SMD:C_0805_2012Metric,Unpolarized capacitor
+"C3,C28",2,1uF,7,14,Capacitor_SMD:C_0805_2012Metric,Unpolarized capacitor
+C30,1,B32921C3104M289,150,150,Capacitor_THT:C_Disc_D10.5mm_W5.0mm_P10.00mm,Unpolarized capacitor
+C31,1,220 µF / 25 V,100,100,Capacitor_SMD:CP_Elec_8x5.4,Polarized capacitor
+C33,1,220 µF / 10 V,100,100,Capacitor_SMD:CP_Elec_8x5.4,Polarized capacitor
+"C34,C35",2,10uF/25V,100,200,Capacitor_SMD:CP_Elec_8x5.4,Polarized capacitor
+"C36,C37",2,22uF/10V,100,200,Capacitor_SMD:CP_Elec_8x5.4,Polarized capacitor
+"D1,D4,D7,D8",4,MMSZ5235B-JQ,14,56,Diode_SMD:D_SOD-123,Zener diode
+"D2,D3,D5,D6",4,1N4148,8,32,Diode_SMD:D_SOD-323,"100V 0.15A standard switching diode, DO-35"
+"D25,D26,D27,D28",4,1N4007,8,32,Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal,"1000V 1A General Purpose Rectifier Diode, DO-41"
+D37,1,SET23A03L02-UMW,28,28,Package_TO_SOT_SMD:SOT-23-3,"TVS Diode Array, 5.5V Standoff, 2 Channels, SOT23"
+F1,1,Littelfuse 3721125000 TR5,100,100,Fuse:Fuseholder_TR5_Littelfuse_No560_No460,Fuse
+FL1,1,Choke_Schaffner_RN102-0.3-02-12M,20,20,Inductor_THT:Choke_Schaffner_RN102-04-14.0x14.0mm,"Common mode choke, 300mA, 300VAC, 12mH, 1.1 ohm, RN-102"
+"I1,I2,I3,I4",4,LTST-C170KSKT - YELLOW,15,60,LED_SMD:LED_0805_2012Metric,Light emitting diode
+J1,1,PR,0,0,Connector_PinHeader_1.00mm:PinHeader_1x03_P1.00mm_Vertical,"Generic connector, single row, 01x03, script generated"
+J2,1,DG127H-5.08-08P-14-00AH,600,600,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-08P_1x08_P5.00mm,"Generic screw terminal, single row, 01x08, script generated (kicad-library-utils/schlib/autogen/connector/)"
+J3,1,Conn_01x05_Pin,0,0,Connector_PinHeader_1.00mm:PinHeader_1x05_P1.00mm_Vertical,"Generic connector, single row, 01x05, script generated"
+J4,1,DG127H-5.08-02P-14-00AH,160,160,TerminalBlock_CUI:TerminalBlock_CUI_TB007-508-02_1x02_P5.08mm_Horizontal,"Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+"J5,J7",2,DG381-3.5-03P-14-00AH,230,460,TerminalBlock_Degson:TerminalBlock_Degson_DG250-3.5-03P_1x03_P3.50mm_45Degree,"Generic screw terminal, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+J6,1,DG381-3.5-06P-14-00AH,460,460,TerminalBlock_Degson:TerminalBlock_Degson_DG250-3.5-06P_1x03_P3.50mm_45Degree,"Generic screw terminal, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+"K1,K2,K3,K4",4,Fujitsu_FTR-LYAA005x,260,1040,Relay_THT:Relay_SPST_Omron_G2RL-1A,"Relay, SPST Form A, vertical mount, 5-60V coil, 6A, 250VAC, 28 x 5 x 15mm"
+L1,1,L,200,200,Fuse:Fuseholder_TR5_Littelfuse_No560_No460,Inductor
+"Q1,Q2,Q3,Q6,Q14,Q18,Q19,Q20,Q21,Q22,Q23,Q24",12,AO3400A,50,600,Package_TO_SOT_SMD:SOT-23,"30V Vds, 5.7A Id, N-Channel MOSFET, SOT-23"
+"Q13,Q15,Q17",3,AO3401A,50,150,Package_TO_SOT_SMD:SOT-23,"-4.0A Id, -30V Vds, P-Channel MOSFET, SOT-23"
+"Q1LED1,Q2LED1,Q3LED1,Q4LED1,STOP1",5,LTST-C191KRKT - RED,11,55,LED_SMD:LED_0805_2012Metric,Light emitting diode
+"R1,R2,R3,R4,R32,R33,R34,R35,R36,R37,R40,R42,R48,R62,R64,R65,R69,R72,R74,R76,R78,R80,R82,R84,R95",25,10K,5,125,Resistor_SMD:R_0805_2012Metric,Resistor
+"R29,R30,R31",3,33R,5,15,Resistor_SMD:R_0805_2012Metric,Resistor
+"R38,R39,R41,R45,R61,R63,R66,R70,R71,R73,R75,R77,R79,R81,R83,R97",16,100R,5,80,Resistor_SMD:R_0805_2012Metric,Resistor
+"R5,R7,R9,R10",4,3K3 / 0.5W,5,20,Resistor_SMD:R_0805_2012Metric,Resistor
+"R6,R8,R11,R12",4,22K,5,20,Resistor_SMD:R_0805_2012Metric,Resistor
+"R85,R86,R87,R88,R89,R90,R91,R92",8,68R,5,40,Resistor_SMD:R_0805_2012Metric,Resistor
+"R93,R94",2,R,5,10,Resistor_SMD:R_0805_2012Metric,Resistor
+R96,1,120R,5,5,Resistor_SMD:R_0805_2012Metric,Resistor
+RV1,1,10D471K,10,10,Varistor:Varistor_Panasonic_VF,Voltage dependent resistor
+SW1,1,B3U-1000P,210,210,Button_Switch_SMD:SW_SPST_TS-1088-xR020,"Push button switch, generic, two pins"
+"SW2,SW3,SW4",3,SW_Push,210,630,Button_Switch_SMD:SW_SPST_TS-1088-xR020,"Push button switch, generic, two pins"
+SW5,1,SW_SPST,210,210,Button_Switch_THT:SW_DIP_SPSTx01_Slide_6.7x4.1mm_W7.62mm_P2.54mm_LowProfile,Single Pole Single Throw (SPST) switch
+U1,1,ESP32-WROOM-32E,4500,4500,RF_Module:ESP32-WROOM-32E,"RF Module, ESP32-D0WD-V3 SoC, without PSRAM, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 2.7-3.6V, onboard antenna, SMD"
+U2,1,STM32F030C8T6,950,950,Package_QFP:LQFP-48_7x7mm_P0.5mm,"STMicroelectronics Arm Cortex-M0 MCU, 64KB flash, 8KB RAM, 48 MHz, 2.4-3.6V, 39 GPIO, LQFP48"
+U3,1,LTV-847,210,210,Package_DIP:SMDIP-16_W9.53mm,"Quad DC Optocoupler, Vce 35V, CTR 50%, DIP-16"
+U6,1,TPT3232E,250,250,Package_SO:SOP-16_4.55x10.3mm_P1.27mm,"3.0V to 5.5V, Low-Power, up to 1Mbps, True RS-232 Transceivers Using Four 0.1μF External Capacitors"
+U7,1,HLK-5M12,3500,3500,Converter_ACDC:Converter_ACDC_Hi-Link_HLK-5Mxx,"Compact AC/DC board mount power module 5W, 12V 0.420A"
+U8,1,TPP38002,250,250,Package_TO_SOT_SMD:SOT-23-6,"2.7..18V, 2A, 79mohms On-Resistance Load Switch With Thermal Protection, SOT-23-6"
+U9,1,TPT487L1-SO1R,150,150,Package_SO:SOIC-8_5.3x5.3mm_P1.27mm,"True RS-485/RS-422, 10Mbps, Slew-Rate Limited, with low-power shutdown, with receiver/driver enable, 32 receiver drive capacitity, DIP-8 and SOIC-8"
+,,,,16401,,
+,1,PCB,1500,1500,,
+,1,DİZGİ,2000,2000,,
+,1,KUTU,2500,2500,,
+,1,"Ambalaj,Etiket vs",2000,2000,,
+,,,,8000,,
+,,,,24401,,

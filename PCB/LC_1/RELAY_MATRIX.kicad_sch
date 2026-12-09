@@ -4930,7 +4930,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "19f460c3-be6b-4e1c-895e-78b23ba3fe0c")
-		(property "Reference" "Q4"
+		(property "Reference" "Q4LED1"
 			(at 394.97 75.2474 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5005,7 +5005,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q4")
+					(reference "Q4LED1")
 					(unit 1)
 				)
 			)
@@ -5537,7 +5537,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "275629ce-c2a6-4e3d-a2fc-b7c751e7fb28")
-		(property "Reference" "Q5"
+		(property "Reference" "Q5LED1"
 			(at 53.34 108.2674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5612,7 +5612,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q5")
+					(reference "Q5LED1")
 					(unit 1)
 				)
 			)
@@ -5708,7 +5708,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "2904c827-6610-4d71-b422-a485ffdb4931")
-		(property "Reference" "Q3"
+		(property "Reference" "Q3LED1"
 			(at 345.44 73.9774 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5783,7 +5783,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q3")
+					(reference "Q3LED1")
 					(unit 1)
 				)
 			)
@@ -7566,7 +7566,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "5f111d69-9284-406b-aa01-be5dbed77d00")
-		(property "Reference" "Q2"
+		(property "Reference" "Q2LED1"
 			(at 297.18 73.9774 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7641,7 +7641,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q2")
+					(reference "Q2LED1")
 					(unit 1)
 				)
 			)
@@ -7992,7 +7992,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "81912c8a-f7b6-4560-93f6-91093f0b965a")
-		(property "Reference" "Q10"
+		(property "Reference" "Q10LED1"
 			(at 295.91 109.5374 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8067,7 +8067,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q10")
+					(reference "Q10LED1")
 					(unit 1)
 				)
 			)
@@ -8344,7 +8344,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "90015db0-22f3-41ac-a507-0921173071ab")
-		(property "Reference" "Q7"
+		(property "Reference" "Q7LED1"
 			(at 151.13 108.2674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8419,7 +8419,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q7")
+					(reference "Q7LED1")
 					(unit 1)
 				)
 			)
@@ -8848,7 +8848,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "991937e8-4839-4608-a19c-09fb8a3812e1")
-		(property "Reference" "Q8"
+		(property "Reference" "Q8LED1"
 			(at 200.66 108.2674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8923,7 +8923,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q8")
+					(reference "Q8LED1")
 					(unit 1)
 				)
 			)
@@ -9362,7 +9362,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "a53b4959-78a3-4428-a7e3-dc0f48bf00a7")
-		(property "Reference" "Q12"
+		(property "Reference" "Q12LED1"
 			(at 393.7 110.8074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9437,7 +9437,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q12")
+					(reference "Q12LED1")
 					(unit 1)
 				)
 			)
@@ -9612,7 +9612,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "a99f6755-4d84-427a-9f0b-215f99803469")
-		(property "Reference" "Q1"
+		(property "Reference" "Q1LED1"
 			(at 250.19 72.7074 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9687,7 +9687,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q1")
+					(reference "Q1LED1")
 					(unit 1)
 				)
 			)
@@ -9964,7 +9964,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c0baf750-ea78-40c2-858a-8fce0cef2a47")
-		(property "Reference" "Q6"
+		(property "Reference" "Q6LED1"
 			(at 101.6 108.2674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10039,7 +10039,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q6")
+					(reference "Q6LED1")
 					(unit 1)
 				)
 			)
@@ -10136,7 +10136,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "cc0891ad-424f-4ac3-a89b-63d9a51a8578")
-		(property "Reference" "Q9"
+		(property "Reference" "Q9LED1"
 			(at 248.92 108.2674 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10211,7 +10211,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q9")
+					(reference "Q9LED1")
 					(unit 1)
 				)
 			)
@@ -10628,7 +10628,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "deef9b81-f737-4638-a36b-f34df1c6506f")
-		(property "Reference" "Q11"
+		(property "Reference" "Q11LED1"
 			(at 344.17 109.5374 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10703,7 +10703,7 @@
 		(instances
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/6ee981c8-22cb-4e5c-9e4b-774f608995f6"
-					(reference "Q11")
+					(reference "Q11LED1")
 					(unit 1)
 				)
 			)

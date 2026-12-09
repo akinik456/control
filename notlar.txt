@@ -279,4 +279,16 @@ INPUT	3,81 mm	5
 OUTPUT	5,08 mm	8
 Toplam		21
 
+Model	Kullanım	Adet	Fiyat
+RT-101	Konvertör	1	95,13 ₺
+RT-014	Konvertör	1	111 ₺
+RT-102	Konvertör	1	133 ₺
+RT-202	Konvertör	1	146 ₺
+RT-104-C	LC-44	1	156 ₺
+RT-204	LC-44	1	188 ₺
+RT-106-C	LC-88	1	189 ₺
+RT-106-S	LC-88	1	167 ₺
+RT-206-C	LC-88	1	229 ₺
+TOPLAM		9	1.414,13 ₺
+
 
