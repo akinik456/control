@@ -3733,7 +3733,7 @@
 				)
 			)
 		)
-		(property "Value" "Littelfuse 3721125000 TR5"
+		(property "Value" "Littelfuse 37211000411 TR5"
 			(at 35.56 27.94 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4228,7 +4228,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10D471K"
+		(property "Value" "10D561K"
 			(at 45.72 40.8332 0)
 			(show_name no)
 			(do_not_autoplace no)

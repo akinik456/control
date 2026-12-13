@@ -1,0 +1,54 @@
+Endüstriyel bir elektronik cihaz için kompakt, izole flyback SMPS tasarlıyoruz.
+
+**Güç kaynağı özellikleri:**
+
+- Giriş gerilimi: 85–265 VAC, 50/60 Hz
+- Çıkış gerilimi: 12 VDC
+- Sürekli çıkış gücü: minimum 5 W
+- Tek regüleli çıkış
+- Galvanik izolasyonlu
+- PCB montajlı
+- Küçük boyutlu (tercihen EE13, EF16, EFD15 veya benzeri)
+- Hedef ortam sıcaklığı: 70°C
+
+Özel üretim yerine, mevcut seri üretiminizde bulunan uygun bir flyback trafosu arıyoruz.
+
+**Talep edilen bilgiler:**
+
+- Ürün kodu ve datasheet
+- Mekanik ölçüler
+- Primer endüktansı ve sarım oranları
+- Çalışma frekansı
+- Doyma akımı ve kaçak endüktans
+- İzolasyon gerilimi ve izolasyon sınıfı
+- Önerilen kontrol entegresi
+- Varsa referans devre şeması
+- Numune temin imkânı
+- 100, 500 ve 1000 adet fiyatları
+
+- EL-KOM
+- ASLAN Elektronik
+- MEKSAY
+- MAKOSAN
+- TAMSA
+
+PCB notlar
+
+BLE enable switch
+ESP BOOT1
+
+ST datasheet'ine göre F051'in ilgili pinleri şöyle: 
+STMicroelectronics+1
+
+Pin	Mevcut F030	Yeni F051
+1	VDD	VBAT
+3	PC14 (boş)	LSE_IN
+4	PC15 (LE​​DN6)	LSE_OUT
+5	PF0 (boş)	PF0
+6	PF1 (boş)	PF1
+
+Bizim tasarımda yapacağımız değişiklik oldukça küçük:
+- LEDN6'yı PC15'ten PF0'a taşıyalım.
+- PC14 ve PC15'e 32.768 kHz kristal bağlayalım.
+- Pin 1'i VBAT için ayıralım.
+- Pilsiz modelde VBAT'ı 0 Ω üzerinden 3V3'e bağlayalım. Pilli modelde bu direnç dizilmesin.

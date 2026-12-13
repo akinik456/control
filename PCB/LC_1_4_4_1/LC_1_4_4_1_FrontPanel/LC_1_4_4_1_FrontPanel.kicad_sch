@@ -1,0 +1,153 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "68482c80-a53d-4f64-8a4b-3ac321ec902b")
+	(paper "A4")
+	(lib_symbols)
+	(sheet
+		(at 46.99 33.02)
+		(size 15.24 3.81)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "891b661c-12a4-4b9d-8020-50d58067fd0c")
+		(property "Sheetname" "ESP32"
+			(at 46.99 32.3084 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "ESP32.kicad_sch"
+			(at 46.99 37.4146 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1_FrontPanel"
+				(path "/68482c80-a53d-4f64-8a4b-3ac321ec902b"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 46.99 45.72)
+		(size 17.78 5.08)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ed68a4d1-ed2c-4e3e-aa16-357f19d9ec7f")
+		(property "Sheetname" "LED MATRIX"
+			(at 46.99 45.0084 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "LED MATRIX.kicad_sch"
+			(at 46.99 51.3846 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1_FrontPanel"
+				(path "/68482c80-a53d-4f64-8a4b-3ac321ec902b"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 46.99 59.69)
+		(size 12.7 3.81)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f9bcf572-f8f7-4ade-9cec-34ba009bd56a")
+		(property "Sheetname" "RS232"
+			(at 46.99 58.9784 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "RS232.kicad_sch"
+			(at 46.99 64.0846 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1_FrontPanel"
+				(path "/68482c80-a53d-4f64-8a4b-3ac321ec902b"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,175 @@
+(footprint "DG381-3.5-06P-14-00AH"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "J*"
+		(at 0 -5.2 0)
+		(layer "F.SilkS")
+		(uuid "d9d44bbe-6db8-4628-8a03-6d934783ea6e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "DG381-3.5-06P-14-00AH"
+		(at 8.6 4.8 0)
+		(layer "F.Fab")
+		(uuid "92ff9a79-a0c3-4696-8987-cdd9a8b27210")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "31244f86-8fae-4d08-b5dd-0b69fdf30a72")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a2523da1-88c9-46b4-b644-fd7335c6c5e5")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "KiLib_Generator" "terminal_block/CUI"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "11002726-853c-408d-963c-1c9523245d5e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.75 -3.9)
+		(end 19.25 -3.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "2091d54b-8885-4168-8eac-e8e74a6f84b3")
+	)
+	(fp_line
+		(start -1.75 -2.9)
+		(end 19.25 -2.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "3ba38a6e-6441-4b44-af21-7c972af9c3f8")
+	)
+	(fp_line
+		(start -1.75 3.9)
+		(end -1.75 -3.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "8121f417-0084-4392-805a-e37a654545ba")
+	)
+	(fp_line
+		(start -1.75 3.9)
+		(end 19.25 3.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "332d0b4c-26bd-46f4-833a-e4da84229ec4")
+	)
+	(fp_line
+		(start 19.25 -3.9)
+		(end 19.25 3.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "043f73e5-0372-4e3b-8947-d103425fe047")
+	)
+	(pad "1" thru_hole roundrect
+		(at 0 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(roundrect_rratio 0.104167)
+		(uuid "e77722c7-1104-4335-b35f-5e946f91fdc5")
+	)
+	(pad "2" thru_hole rect
+		(at 3.5 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "bc7e8b7b-87f7-430d-a7c4-4e21de40e75f")
+	)
+	(pad "3" thru_hole rect
+		(at 7 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "09c5b75f-40e9-4086-b0d1-74f4fe860c22")
+	)
+	(pad "4" thru_hole rect
+		(at 10.5 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "79e73255-3c98-4c66-b433-1898c0b836a6")
+	)
+	(pad "5" thru_hole rect
+		(at 14 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "edf04e38-cee5-4ad3-8c2b-c98395b5c6be")
+	)
+	(pad "6" thru_hole rect
+		(at 17.5 0)
+		(size 2.6 3)
+		(drill 1.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c3278d0c-b181-44e3-958a-3f8d0c7cc41c")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/TerminalBlock_CUI.3dshapes/TerminalBlock_CUI_TB007-508-02_1x02_P5.08mm_Horizontal.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

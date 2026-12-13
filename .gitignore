@@ -8,4 +8,13 @@
 **/wifi_config.h
 /esp32s3_test/
 native/build-windows/
+# KiCad temporary and local files
+**/.history/
+**/*.kicad_prl
+**/*.lck
+**/*-backups/
 
+# LibreOffice temporary files
+**/.~lock.*
+**/*.bak
+**/_restore_backup_*/

@@ -5,7 +5,7 @@
 	(uuid "26c694db-1896-4911-a04b-f9b3a575c4a9")
 	(paper "A4")
 	(lib_symbols
-		(symbol "Connector:Screw_Terminal_01x06"
+		(symbol "Connector:Screw_Terminal_01x05"
 			(pin_names
 				(offset 1.016)
 				(hide yes)
@@ -25,8 +25,8 @@
 					)
 				)
 			)
-			(property "Value" "Screw_Terminal_01x06"
-				(at 0 -10.16 0)
+			(property "Value" "Screw_Terminal_01x05"
+				(at 0 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -57,7 +57,7 @@
 					)
 				)
 			)
-			(property "Description" "Generic screw terminal, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic screw terminal, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -90,10 +90,10 @@
 					)
 				)
 			)
-			(symbol "Screw_Terminal_01x06_1_1"
+			(symbol "Screw_Terminal_01x05_1_1"
 				(rectangle
 					(start -1.27 6.35)
-					(end 1.27 -8.89)
+					(end 1.27 -6.35)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -164,18 +164,6 @@
 				)
 				(polyline
 					(pts
-						(xy -0.5334 -7.2898) (xy 0.3302 -8.128)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
 						(xy -0.3556 5.588) (xy 0.508 4.7498)
 					)
 					(stroke
@@ -234,18 +222,6 @@
 						(type none)
 					)
 				)
-				(polyline
-					(pts
-						(xy -0.3556 -7.112) (xy 0.508 -7.9502)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
 				(circle
 					(center 0 5.08)
 					(radius 0.635)
@@ -292,17 +268,6 @@
 				)
 				(circle
 					(center 0 -5.08)
-					(radius 0.635)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(circle
-					(center 0 -7.62)
 					(radius 0.635)
 					(stroke
 						(width 0.1524)
@@ -395,24 +360,6 @@
 						)
 					)
 					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -7.62 0)
-					(length 3.81)
-					(name "Pin_6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "6"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2784,7 +2731,7 @@
 	)
 	(global_label "INPUT2"
 		(shape input)
-		(at 229.87 72.39 0)
+		(at 219.71 76.2 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2794,7 +2741,7 @@
 		)
 		(uuid "2534350e-471e-4246-96b9-45fbc039cc29")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 239.5681 72.39 0)
+			(at 229.4081 76.2 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2928,7 +2875,7 @@
 	)
 	(global_label "COM(-)"
 		(shape input)
-		(at 229.87 74.93 0)
+		(at 219.71 71.12 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2938,7 +2885,7 @@
 		)
 		(uuid "753ddeba-4fef-4f0e-af6f-eb10a03af0a4")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 240.1729 74.93 0)
+			(at 230.0129 71.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2976,7 +2923,7 @@
 	)
 	(global_label "INPUT1"
 		(shape input)
-		(at 229.87 69.85 0)
+		(at 219.71 73.66 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2986,7 +2933,7 @@
 		)
 		(uuid "b10f01c2-b591-4dbc-8d60-cf49944f42c2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 239.5681 69.85 0)
+			(at 229.4081 73.66 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3024,7 +2971,7 @@
 	)
 	(global_label "INPUT3"
 		(shape input)
-		(at 229.87 77.47 0)
+		(at 219.71 78.74 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3034,7 +2981,7 @@
 		)
 		(uuid "b6d9fa79-b003-4008-992b-98921101ed88")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 239.5681 77.47 0)
+			(at 229.4081 78.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3048,7 +2995,7 @@
 	)
 	(global_label "INPUT4"
 		(shape input)
-		(at 229.87 80.01 0)
+		(at 219.71 81.28 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3058,7 +3005,7 @@
 		)
 		(uuid "c688d504-d0c5-4741-9751-fe3abef017b7")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 239.5681 80.01 0)
+			(at 229.4081 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3083,30 +3030,6 @@
 		(uuid "cdadefcf-f498-4f49-8cf6-a1ad7524bb99")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 117.8295 55.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(global_label "COM(-)"
-		(shape input)
-		(at 229.87 82.55 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d5ae53f6-21bb-4b68-84cc-b3b9c61461a1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 240.1729 82.55 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5585,6 +5508,98 @@
 		)
 	)
 	(symbol
+		(lib_id "Connector:Screw_Terminal_01x05")
+		(at 214.63 76.2 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "d7c6d07d-5d71-46e9-9a91-a089f32a06f5")
+		(property "Reference" "J6"
+			(at 214.63 67.31 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Screw_Terminal_01x05"
+			(at 212.09 77.4699 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "LC_4_4_FootPrints:DG127H-5.08-05P-14-00AH"
+			(at 214.63 76.2 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 214.63 76.2 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic screw terminal, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 214.63 76.2 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "3"
+			(uuid "e1fed8ca-08aa-4b2b-adb1-f89e201e6d89")
+		)
+		(pin "1"
+			(uuid "138e765a-4612-469c-a39e-f01ff732c57f")
+		)
+		(pin "2"
+			(uuid "6b23e7c7-9c14-4c50-93a1-198389215498")
+		)
+		(pin "4"
+			(uuid "b1cf22a4-70ed-4662-a1b2-55df8b13387f")
+		)
+		(pin "5"
+			(uuid "2189b9df-5bf7-40b7-9c09-da28e3826397")
+		)
+		(instances
+			(project "LC_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
+					(reference "J6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:GND")
 		(at 95.25 106.68 0)
 		(unit 1)
@@ -5897,100 +5912,6 @@
 			(project "LC_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
 					(reference "R6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Connector:Screw_Terminal_01x06")
-		(at 224.79 74.93 0)
-		(mirror y)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "f537aff2-4fd6-47f2-b293-58e730be2896")
-		(property "Reference" "J6"
-			(at 226.06 67.31 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "DG381-3.5-06P-14-00AH"
-			(at 221.996 90.17 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "LC_4_4_FootPrints:DG381-3.5-06P-14-00AH"
-			(at 224.79 74.93 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 224.79 74.93 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic screw terminal, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 224.79 74.93 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "3"
-			(uuid "b59e10a3-58c3-4135-9aa8-02be03811de5")
-		)
-		(pin "1"
-			(uuid "203790c2-f0a7-4250-b61b-615d2c4eac65")
-		)
-		(pin "5"
-			(uuid "9477d062-5266-4668-a8f3-c03992672e9b")
-		)
-		(pin "2"
-			(uuid "0f277ae6-46d3-4d8b-acad-3ab4dcba73ef")
-		)
-		(pin "4"
-			(uuid "ddeb483e-41de-44b6-b908-0ee7923a4c7c")
-		)
-		(pin "6"
-			(uuid "9a53c088-96a6-40ce-b32c-512dc10e4415")
-		)
-		(instances
-			(project "LC_1"
-				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
-					(reference "J6")
 					(unit 1)
 				)
 			)

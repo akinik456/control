@@ -6,53 +6,6 @@
 	(paper "A4")
 	(lib_symbols)
 	(sheet
-		(at 44.45 45.72)
-		(size 12.7 3.81)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "0a3a3218-e013-4b9c-a81f-75fa44ef7f3a")
-		(property "Sheetname" "RS485"
-			(at 44.45 45.0084 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "RS485.kicad_sch"
-			(at 44.45 50.1146 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "LC_1"
-				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
-					(page "9")
-				)
-			)
-		)
-	)
-	(sheet
 		(at 24.13 35.56)
 		(size 12.7 3.81)
 		(exclude_from_sim no)
