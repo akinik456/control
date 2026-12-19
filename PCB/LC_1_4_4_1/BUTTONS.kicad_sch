@@ -300,18 +300,16 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "SW_DIP_x01_1"
+		(symbol "Switch:SW_DIP_x01"
 			(pin_names
-				(offset 0.002)
+				(offset 0)
+				(hide yes)
 			)
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
-			(jumper_pin_groups
-				()
-			)
 			(property "Reference" "SW"
 				(at 0 3.81 0)
 				(show_name no)
@@ -332,7 +330,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Button_Switch_SMD:SW_DIP_SPSTx02_Slide_"
+			(property "Footprint" ""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -365,16 +363,6 @@
 					)
 				)
 			)
-			(property "ki_locked" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
 			(property "ki_keywords" "dip switch"
 				(at 0 0 0)
 				(show_name no)
@@ -397,7 +385,7 @@
 					)
 				)
 			)
-			(symbol "SW_DIP_x01_1_0_0"
+			(symbol "SW_DIP_x01_0_0"
 				(circle
 					(center -2.032 0)
 					(radius 0.508)
@@ -433,7 +421,7 @@
 					)
 				)
 			)
-			(symbol "SW_DIP_x01_1_0_1"
+			(symbol "SW_DIP_x01_0_1"
 				(rectangle
 					(start -3.81 2.54)
 					(end 3.81 -2.54)
@@ -446,7 +434,7 @@
 					)
 				)
 			)
-			(symbol "SW_DIP_x01_1_1_1"
+			(symbol "SW_DIP_x01_1_1"
 				(pin passive line
 					(at -7.62 0 0)
 					(length 5.08)
@@ -476,44 +464,6 @@
 						)
 					)
 					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(symbol "SW_DIP_x01_1_2_1"
-				(pin passive line
-					(at -7.62 0 0)
-					(length 5.08)
-					(name ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 7.62 0 180)
-					(length 5.08)
-					(name ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -786,16 +736,16 @@
 		(uuid "06c12363-3c83-465d-8c89-379be870e85c")
 	)
 	(junction
+		(at 50.8 50.8)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "3846c667-be71-49f3-8dfa-a1612853e2c3")
+	)
+	(junction
 		(at 68.58 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4383e325-ba9f-4a67-acc0-fee338302d2a")
-	)
-	(junction
-		(at 50.8 50.8)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "f2cb3157-e7e5-4fcf-85ed-9f02d9066e06")
 	)
 	(wire
 		(pts
@@ -898,6 +848,88 @@
 					(size 1.27 1.27)
 				)
 				(justify left)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Switch:SW_DIP_x01")
+		(at 50.8 58.42 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "16919905-d208-4288-a42a-58e73de1e58c")
+		(property "Reference" "SW1"
+			(at 54.61 57.1499 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "L-KLS7-SS031B-01C-12"
+			(at 54.61 59.6899 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Button_Switch_THT:SW_Slide-03_Wuerth-WS-SLTV_10x2.5x6.4_P2.54mm"
+			(at 50.8 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1x DIP Switch, Single Pole Single Throw (SPST) switch, small symbol"
+			(at 50.8 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "6ac0d1d1-6f68-44ce-9cb5-6cf6733d0835")
+		)
+		(pin "2"
+			(uuid "4e014f89-1e05-4ff4-88d0-5016104a4118")
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/aba5d373-02e7-4903-9a21-564a4693c3c4"
+					(reference "SW1")
+					(unit 1)
+				)
 			)
 		)
 	)
@@ -1058,95 +1090,6 @@
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/aba5d373-02e7-4903-9a21-564a4693c3c4"
 					(reference "R33")
 					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_name "SW_DIP_x01_1")
-		(lib_id "LC_4_4_SchLib:SW_DIP_x01")
-		(at 50.8 58.42 270)
-		(unit 2)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "3860d40a-b17c-482a-92d8-90419cf77849")
-		(property "Reference" "SW3"
-			(at 54.61 57.1499 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "SW_DIP_x01"
-			(at 54.61 59.6899 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Button_Switch_THT:SW_DIP_SPSTx02_Slide_9.78x7.26mm_W7.62mm_P2.54mm"
-			(at 50.8 58.42 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 50.8 58.42 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "1x DIP Switch, Single Pole Single Throw (SPST) switch, small symbol"
-			(at 50.8 58.42 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "6523bf97-2044-4ef5-bdb1-495582cf202c")
-		)
-		(pin "4"
-			(uuid "89c2672b-b267-43df-a1cc-f5a4005e31a9")
-		)
-		(pin "2"
-			(uuid "51a0b163-3b14-4a78-b30b-8fa9240a6a26")
-		)
-		(pin "3"
-			(uuid "06cf1f6c-6ac6-4426-aaaa-f11ead8d2bc8")
-		)
-		(instances
-			(project "LC_1_4_4_1"
-				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/aba5d373-02e7-4903-9a21-564a4693c3c4"
-					(reference "SW3")
-					(unit 2)
 				)
 			)
 		)

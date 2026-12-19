@@ -1,0 +1,163 @@
+(footprint "SMPS1"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "ACDC-Converter, 5W, Hi-Link, HLK-5Mxx, THT, https://h.hlktech.com/download/ACDC%E7%94%B5%E6%BA%90%E6%A8%A1%E5%9D%975W%E7%B3%BB%E5%88%97/1/%E6%B5%B7%E5%87%8C%E7%A7%915W%E7%B3%BB%E5%88%97%E7%94%B5%E6%BA%90%E6%A8%A1%E5%9D%97%E8%A7%84%E6%A0%BC%E4%B9%A6V2.8.pdf")
+	(tags "ACDC-Converter 5W THT Hi-Link board mount module")
+	(property "Reference" "REF**"
+		(at 2.64 27.19 0)
+		(layer "F.SilkS")
+		(uuid "4644d6ab-0b7c-4458-854e-9e9c643fab73")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "Converter_ACDC_Hi-Link_HLK-5Mxx"
+		(at 16.8 16.7 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "72b6cfc6-b64a-4717-8077-1abbfc490b2f")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b75992a7-1969-4829-b343-dded26637ccd")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "319c86f5-43dd-48a1-b409-0a94b5036073")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "KiLib_Generator" "converter_ACDC_DCDC"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "007d96f9-ed3f-4558-96f7-2ffad27fe144")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start 0 0)
+		(end 0 25)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b0e296ac-c259-4b02-b8c9-0f87ac9270d0")
+	)
+	(fp_line
+		(start 0 0)
+		(end 40 0)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "73239853-8e30-4b51-ad9e-02a0616d59d8")
+	)
+	(fp_line
+		(start 0 25)
+		(end 40 25)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "6c42d0be-3b73-48c8-aa1e-6e93f296fdae")
+	)
+	(fp_line
+		(start 40 0)
+		(end 40 25)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "6055a605-4059-45ec-947f-f9f7106376c4")
+	)
+	(fp_rect
+		(start 0 0)
+		(end 40 25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "14cc6454-52b0-4f87-a98e-8d4857f9ebd3")
+	)
+	(pad "1" thru_hole roundrect
+		(at 4 4)
+		(size 1.7 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(roundrect_rratio 0.147059)
+		(uuid "1ceb2b62-a49c-425b-9e66-69ef2487f160")
+	)
+	(pad "2" thru_hole oval
+		(at 8 4)
+		(size 1.7 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "087882d4-9a02-49e5-8e4c-2452fe3e63fe")
+	)
+	(pad "3" thru_hole oval
+		(at 32 4)
+		(size 1.7 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "0a524e53-f069-4e34-a287-aa66eb4a9707")
+	)
+	(pad "4" thru_hole oval
+		(at 36 4)
+		(size 1.7 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "654131f3-8d6e-4803-aead-741404d9010f")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/Converter_ACDC.3dshapes/Converter_ACDC_Hi-Link_HLK-5Mxx.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

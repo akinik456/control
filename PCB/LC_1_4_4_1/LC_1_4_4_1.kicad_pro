@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 0.8,
-          "height": 1.27,
-          "width": 1.27
+          "drill": 0.5,
+          "height": 0.7,
+          "width": 0.85
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -114,9 +114,9 @@
         "padstack": "warning",
         "pth_inside_courtyard": "error",
         "shorting_items": "error",
-        "silk_edge_clearance": "warning",
+        "silk_edge_clearance": "ignore",
         "silk_over_copper": "warning",
-        "silk_overlap": "warning",
+        "silk_overlap": "ignore",
         "skew_out_of_range": "error",
         "solder_mask_bridge": "error",
         "starved_thermal": "error",
@@ -142,7 +142,7 @@
         "max_error": 0.005,
         "min_clearance": 0.0,
         "min_connection": 0.0,
-        "min_copper_edge_clearance": 0.5,
+        "min_copper_edge_clearance": 0.2,
         "min_groove_width": 0.0,
         "min_hole_clearance": 0.25,
         "min_hole_to_hole": 0.25,
@@ -154,7 +154,7 @@
         "min_text_thickness": 0.08,
         "min_through_hole_diameter": 0.3,
         "min_track_width": 0.2,
-        "min_via_annular_width": 0.1,
+        "min_via_annular_width": 0.0,
         "min_via_diameter": 0.5,
         "solder_mask_to_copper_clearance": 0.0,
         "use_height_for_length_calcs": true
@@ -520,7 +520,9 @@
     "meta": {
       "version": 5
     },
-    "net_colors": null,
+    "net_colors": {
+      "+3V3": "rgb(255, 115, 17)"
+    },
     "netclass_assignments": null,
     "netclass_patterns": []
   },
@@ -707,7 +709,7 @@
         "uuid": "7705a0c8-cc5b-4fff-8765-38dd7100044d"
       }
     ],
-    "used_designators": "U1-14,T1,#PWR1-112,D1-68,C1-39,R1-101,J1-13,SW1-5,Q1-24,K1-12,RUN1,232RX1,Q10LED1,F1,RV1,FL1,L1,Q11LED1,232TX1,Q5LED1,485RX1,485TX1,Q9LED1,BLE1,POWER1,Q7LED1,STOP1,WiFi1,Q12LED1,Q1LED1-2,Q2LED1-2,Q3LED1-2,Q4LED1-2,Q6LED1,Q8LED1,I5-8",
+    "used_designators": "U1-14,T1,#PWR1-112,D1-68,C1-39,R1-101,J1-13,SW1-5,Q1-24,K1-12,RUN1,232RX1,Q10LED1,F1,RV1,FL1,L1,Q11LED1,232TX1,Q5LED1,485RX1,485TX1,Q9LED1,BLE1,POWER1,Q7LED1,STOP1,WiFi1,Q12LED1,Q1LED1-2,BT1,Q2LED1-2,Q3LED1-2,Q4LED1-2,Q6LED1,Q8LED1,I5-8,Y1",
     "variants": []
   },
   "sheets": [
@@ -730,10 +732,6 @@
     [
       "28937342-d2bb-47a8-a194-5902db667712",
       "RELAY OUTPUTS"
-    ],
-    [
-      "aba5d373-02e7-4903-9a21-564a4693c3c4",
-      "BUTTONS"
     ]
   ],
   "text_variables": {},

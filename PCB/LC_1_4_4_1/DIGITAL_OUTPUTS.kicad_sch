@@ -2586,7 +2586,7 @@
 	)
 	(global_label "R3_C"
 		(shape input)
-		(at 189.23 69.85 0)
+		(at 191.77 54.61 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2596,7 +2596,7 @@
 		)
 		(uuid "4c0cb65a-c9e3-497f-b007-5a35fcafa119")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 196.9323 69.85 0)
+			(at 199.4723 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2778,7 +2778,7 @@
 	)
 	(global_label "R4_C"
 		(shape input)
-		(at 248.92 71.12 0)
+		(at 251.46 55.88 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2788,7 +2788,7 @@
 		)
 		(uuid "8d91db01-5b96-4f64-b62c-23f2d303fdf9")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 256.6223 71.12 0)
+			(at 259.1623 55.88 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2802,7 +2802,7 @@
 	)
 	(global_label "R3_NO"
 		(shape input)
-		(at 191.77 54.61 0)
+		(at 189.23 69.85 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2812,7 +2812,7 @@
 		)
 		(uuid "ae97e7c7-a1c4-491d-aa11-6b87a0020815")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 200.8633 54.61 0)
+			(at 198.3233 69.85 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2826,7 +2826,7 @@
 	)
 	(global_label "R4_NO"
 		(shape input)
-		(at 251.46 55.88 0)
+		(at 248.92 71.12 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2836,7 +2836,7 @@
 		)
 		(uuid "bdd822a6-c43b-416d-b2a2-426fa0e1974c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 260.5533 55.88 0)
+			(at 258.0133 71.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

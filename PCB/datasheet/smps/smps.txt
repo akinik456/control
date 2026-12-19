@@ -52,3 +52,85 @@ Bizim tasarımda yapacağımız değişiklik oldukça küçük:
 - PC14 ve PC15'e 32.768 kHz kristal bağlayalım.
 - Pin 1'i VBAT için ayıralım.
 - Pilsiz modelde VBAT'ı 0 Ω üzerinden 3V3'e bağlayalım. Pilli modelde bu direnç dizilmesin.
+
+************
+Brom, üst PCB için 35 µm (1 oz) bakır kalınlığı kabul ederek şu değerleri öneriyorum:
+Hat	Tercih edilen	Minimum
+3V3 ana besleme	0,80 mm	0,50 mm
+GND ana hat	0,80 mm	0,50 mm
+ESP32 besleme	0,50 mm	0,30 mm
+LED matrix ortak hatları	0,30 mm	0,25 mm
+RS485 A/B	0,25 mm	0,20 mm
+SPI, UART, dijital I/O	0,25 mm	0,20 mm
+Diğer sinyal hatları	0,25 mm	0,20 mm
+
+KiCad default değerlerimiz:
+- Track width: 0,25 mm
+- Clearance: 0,20 mm
+- Via çapı: 0,60 mm
+- Via delik çapı: 0,30 mm
+GND için her iki yüzeyde polygon kullanalım. ESP32 anten keepout bölgesi hariç tabii.
+
+Çok sıkıştığımız noktalarda 0,20 mm sinyal yolu kullanmaktan çekinmeyelim. 
+Besleme hatlarında ise özellikle ESP32'nin Wi-Fi sırasında çektiği anlık akımlar nedeniyle mümkün olduğunca geniş yollar tercih edelim.
+
+Bunlar tasarım hedeflerim; üreticinin PCB üretim limitlerini ayrıca doğrularız.
+
+******************************
+
+Teşekkür ederim. Numune üretimini onaylıyorum.
+
+Devre özellikleri:
+
+- Giriş: 85–265 VAC, 50/60 Hz
+- Çıkış: 12 VDC / 5 W
+- Topoloji: İzole Flyback
+- Kontrol entegresi: VIPer122LS
+- Anahtarlama frekansı: 60 kHz (54–66 kHz)
+- Yardımcı sargı: 15 V
+- Primer endüktansı: 2,5 mH ±%10
+- Primer/sekonder sarım oranı: 5,57:1
+- Primer/yardımcı sargı oranı: 4,49:1
+- Primer doyum akımı: 530 mA
+- Kaçak endüktans: Maks. 125 µH
+- Primer/sekonder izolasyon test gerilimi: 3000 VAC
+
+Referans trafomuz Würth 7508110351, referans devremiz ST AN5441.
+
+Gönderdiğim trafo dokümanındaki elektriksel ve izolasyon özelliklerinin korunmasını istiyoruz. Numune ücretini de bildirirseniz sevinirim.
+***************
+
+TÜBİTAK	1812 BiGG Yatırım
+TÜBİTAK	1507 KOBİ Ar-Ge Başlangıç
+TÜBİTAK	1505 Üniversite-Sanayi İşbirliği
+Sanayi ve Teknoloji Bakanlığı	Teknoloji ve Ar-Ge destekleri
+KOSGEB	Girişimci Destek Programı
+Teknokentler	Ön kuluçka ve girişimcilik programları
+
+******************
+Program	Destek türü	İlk değerlendirme
+TÜBİTAK 1812	Hisse karşılığı yatırım	Beklemede
+KOSGEB İş Kurma	Hibe	Tutarı düşük
+KOSGEB İş Geliştirme	Faizsiz, geri ödemeli	İncelenmeli
+TÜBİTAK 1507	Ar-Ge hibesi	İncelenmeli
+TÜBİTAK 1501	Ar-Ge hibesi	İncelenmeli
+TÜBİTAK 1505	Üniversite-sanayi iş birliği	İncelenmeli
+TÜBİTAK 1707	Siparişe dayalı Ar-Ge	İncelenmeli
+Kalkınma ajansları	Çağrıya bağlı destek	Araştırılmalı
+Özel yatırımcılar	Hisse karşılığı yatırım	Araştırılmalı
+*********************
+
+Mobil uygulamadan girişlerin çalışma şeklini seçebiliriz:
+- Normal dijital giriş
+- Hızlı sayıcı
+- Encoder A/B (iki giriş birlikte)
+Asıl incelememiz gereken optokuplörlü giriş devremiz. Optokuplörün hızı ve RC filtre değerleri, ulaşabileceğimiz giriş frekansını belirleyecek.
+
+PCB'yi bitirmeden bunu netleştirelim.
+
+SMPS mekanik sabitleme
+*************
+GMT GLC-196R	71$
+GMT GLC-296R	91$
+GMT GLC-396R	133$
+GMT GLC-496R	177$

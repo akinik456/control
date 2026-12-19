@@ -3173,7 +3173,7 @@
 	)
 	(global_label "T_RX"
 		(shape input)
-		(at 227.33 99.06 0)
+		(at 227.33 109.22 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3183,7 +3183,7 @@
 		)
 		(uuid "274a77b9-8ba0-4c12-8f7b-245148f1310a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 234.7299 99.06 0)
+			(at 234.7299 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3293,7 +3293,7 @@
 	)
 	(global_label "TERM"
 		(shape input)
-		(at 227.33 109.22 0)
+		(at 227.33 96.52 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3303,7 +3303,7 @@
 		)
 		(uuid "6250b724-e32b-49c8-b2ea-699e822902a2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 235.1532 109.22 0)
+			(at 235.1532 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3341,7 +3341,7 @@
 	)
 	(global_label "485_B"
 		(shape input)
-		(at 227.33 106.68 0)
+		(at 227.33 99.06 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3351,7 +3351,7 @@
 		)
 		(uuid "6edd8224-0ff2-46b1-a72c-c23d9ea04452")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 236.1813 106.68 0)
+			(at 236.1813 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3413,7 +3413,7 @@
 	)
 	(global_label "485_A"
 		(shape input)
-		(at 227.33 104.14 0)
+		(at 227.33 101.6 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3423,7 +3423,7 @@
 		)
 		(uuid "acb48c7e-daf2-4eeb-af10-eeb91681fddb")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 235.9999 104.14 0)
+			(at 235.9999 101.6 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3557,7 +3557,7 @@
 	)
 	(global_label "T_TX"
 		(shape input)
-		(at 227.33 96.52 0)
+		(at 227.33 106.68 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3567,7 +3567,7 @@
 		)
 		(uuid "cec765f4-2825-4089-adb9-3d4d70194ff1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 234.4275 96.52 0)
+			(at 234.4275 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3605,7 +3605,7 @@
 	)
 	(global_label "GND"
 		(shape input)
-		(at 227.33 101.6 0)
+		(at 227.33 104.14 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3615,7 +3615,7 @@
 		)
 		(uuid "e4a0f5ca-a802-44d1-a353-48de64124d39")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 234.1857 101.6 0)
+			(at 234.1857 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3629,7 +3629,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 46.99 67.31 90)
+		(at 46.99 67.31 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3637,30 +3637,31 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "007b8255-8f64-426b-9208-5584e0f1684e")
 		(property "Reference" "R7"
-			(at 46.99 60.96 90)
+			(at 44.45 62.992 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify right)
 			)
 		)
 		(property "Value" "3K3 / 0.5W"
-			(at 46.99 63.5 90)
+			(at 52.324 64.77 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify right)
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 46.99 69.088 90)
+			(at 46.99 65.532 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3974,7 +3975,7 @@
 	(symbol
 		(lib_id "Isolator:LTV-847")
 		(at 72.39 78.74 0)
-		(unit 3)
+		(unit 2)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4091,7 +4092,7 @@
 			(project "LC_1_4_4_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
 					(reference "U3")
-					(unit 3)
+					(unit 2)
 				)
 			)
 		)
@@ -4181,7 +4182,7 @@
 	(symbol
 		(lib_id "Isolator:LTV-847")
 		(at 73.66 43.18 0)
-		(unit 4)
+		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4298,7 +4299,7 @@
 			(project "LC_1_4_4_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
 					(reference "U3")
-					(unit 4)
+					(unit 1)
 				)
 			)
 		)
@@ -4628,7 +4629,7 @@
 	(symbol
 		(lib_id "Isolator:LTV-847")
 		(at 72.39 118.11 0)
-		(unit 2)
+		(unit 3)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4745,7 +4746,7 @@
 			(project "LC_1_4_4_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
 					(reference "U3")
-					(unit 2)
+					(unit 3)
 				)
 			)
 		)
@@ -5072,7 +5073,7 @@
 	(symbol
 		(lib_id "Isolator:LTV-847")
 		(at 71.12 153.67 0)
-		(unit 1)
+		(unit 4)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5189,7 +5190,7 @@
 			(project "LC_1_4_4_1"
 				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d/1334a485-c62b-4618-bdb6-110a8e40042b"
 					(reference "U3")
-					(unit 1)
+					(unit 4)
 				)
 			)
 		)
@@ -6513,7 +6514,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "LC_4_4_FootPrints:DG127H-5.08-06P-14-00AH"
+		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1-6-3.81_1x06_P3.81mm_Horizontal"
 			(at 222.25 104.14 0)
 			(hide yes)
 			(show_name no)

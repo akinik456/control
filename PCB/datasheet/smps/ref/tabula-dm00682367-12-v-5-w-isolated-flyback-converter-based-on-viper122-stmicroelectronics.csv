@@ -1,0 +1,71 @@
+Item,Q.ty,Ref.,Part / Value,,,Description,Manufacturer,Order code
+1,1,BR,RMB6S,150,150,"Full Wave Diode
+Bridge, MBS","Taiwan
+Semiconductor",RMB6S RCG
+2,1,C1,"15uF, 400V,
+±20%",130,130,"ELCAP, Dia 10mm x
+H 18mm Pitch 5mm",Rubycon,400AX15MEFC10X16
+3,1,C2,"100pF, 50V,
+±10%",10,10,"Ceramic Capacitor
+X7R, 0603",Wurth Elektronik,885012206077
+4,1,C3,"22uF, 50V, ±20%",15,15,"ELCAP, Dia 5mm x H
+11mm Pitch 2mm",Rubycon,50YXM22MEFC5X11
+5,1,C4,"1.5nF, 50V, ±5%",10,10,"Ceramic Capacitor
+C0G, 0603",Murata,GRM1885C1H152JA01D
+6,1,C5,"220uF, 25V,
+±20%",50,50,"ELCAP, Dia 8mm x H
+11.5mm Pitch 3.5mm",Rubycon,25ZL220MEFC8X11.5
+7,1,C6,"33nF, 50V, ±10%",10,10,"Ceramic Capacitor
+X7R, 0603",KEMET,C0603C333K5RACTU
+8,1,C7,"220pF, 50V,
+±10%",10,10,"Ceramic Capacitor
+X7R, 0603",Wurth Elektronik,885012206079
+9,1,C8,"220pF, 1000V,
+±10%",10,10,"Ceramic Capacitor
+X7R, 0805",Knowles Syfer,0805J1K00221KJT
+10,1,C9,"2.2nF, 250Vrms,
+±20%",10,10,"Ceramic Capacitor
+X1/Y2 Class, Through
+Hole",Murata,DE2E3KY222MA2BM01F
+11,1,D1,"BAT41ZFILM,
+100V",60,60,"Schottky Diode,
+SOD-123",ST,BAT41ZFILM
+12,1,D2,"STPS1H100A,
+100V",100,100,"Ultrafast Rectifier
+Diode, SMA",ST,STPS1H100A
+13,1,D3,"18V, 0.5W, ±5%",10,10,"Diodo zener,
+SOD-123",ON Semiconductor,MMSZ5248BT1G
+14,1,IC1,,900,900,"Integrato, SSO10",ST,VIPer122LSTR
+15,1,L1,"1mH, ±5%",60,60,"Axial Inductor,
+Through Hole",EPCOS,B82144A2105J000
+16,2,"M1, M2","Connector,
+250Vca, 13.5A",0,0,"Input Connector,
+Output Connector,
+Through Hole
+5.08mm pitch",TE Connectivity,282837-2
+17,1,OPTO,SFH6106 – LTV-817S-TA1-C,50,50,"Optocoupler, SMD",Vishay,SFH6106-2T
+18,1,R1,"22Ω, 1W, ±5%",500,500,"Power Metal Oxide
+Film Resistor
+300ppm/°C, Through
+Hole",TE Connectivity,ROX1SJ22R
+19,1,R2,"1.2kΩ, 0.1W, ±5%",0,0,"Stand. Film Resistor
+200ppm/°C, 0603",Panasonic,ERJ3GEYJ122V
+20,1,R3,"10kΩ, 0.1W, ±5%",0,0,"Stand. Film Resistor
+200ppm/°C, 0603",Panasonic,ERJ3GEYJ103V
+21,1,R4,"130kΩ, 0.1W,
+±1%",0,0,"Stand. Film Resistor
+100ppm/°C, 0603",Panasonic,ERJ3EKF1303V
+22,1,R5,"15kΩ, 0.1W, ±1%",0,0,"Stand. Film Resistor
+100ppm/°C, 0603",Panasonic,ERJU03F1502V
+23,1,R6,"620Ω, 0.66W,
+±1%",0,0,"Stand. Film Resistor
+200ppm/°C, 1206",Panasonic,ERJP08F6200V
+24,1,R7,"220kΩ, 0.33W,
+±5%",0,0,"Stand. Film Resistor
+200ppm/°C, 0805",TE Connectivity,CRGH0805J220K
+25,1,R8,"22Ω, 0.1W, ±5%",0,0,"Stand. Film Resistor
+200ppm/°C, 0603",Panasonic,ERJ3GEYJ220V
+26,1,REF,TS432ILT-ZTL431AFTA,110,110,"Voltage reference,
+SOT-23-3",ST,TS432ILT
+27,1,T1,,2000,2000,Transformer,Wurth Elektronik,7508110351
+,,,,,4195,,,

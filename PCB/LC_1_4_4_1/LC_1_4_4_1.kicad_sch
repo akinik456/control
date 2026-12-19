@@ -193,53 +193,6 @@
 			)
 		)
 	)
-	(sheet
-		(at 63.5 35.56)
-		(size 12.7 3.81)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "aba5d373-02e7-4903-9a21-564a4693c3c4")
-		(property "Sheetname" "BUTTONS"
-			(at 63.5 34.8484 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "BUTTONS.kicad_sch"
-			(at 63.5 39.9546 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "LC_1_4_4_1"
-				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
-					(page "10")
-				)
-			)
-		)
-	)
 	(sheet_instances
 		(path "/"
 			(page "1")

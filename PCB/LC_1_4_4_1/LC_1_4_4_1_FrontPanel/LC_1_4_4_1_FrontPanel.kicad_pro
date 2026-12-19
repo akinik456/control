@@ -146,11 +146,11 @@
       },
       "rules": {
         "max_error": 0.005,
-        "min_clearance": 0.0,
+        "min_clearance": 0.2,
         "min_connection": 0.0,
         "min_copper_edge_clearance": 0.5,
         "min_groove_width": 0.0,
-        "min_hole_clearance": 0.25,
+        "min_hole_clearance": 0.2,
         "min_hole_to_hole": 0.25,
         "min_microvia_diameter": 0.2,
         "min_microvia_drill": 0.1,
@@ -692,7 +692,7 @@
         "uuid": "68482c80-a53d-4f64-8a4b-3ac321ec902b"
       }
     ],
-    "used_designators": "#PWR1-19,#PWR21,#PWR23,#PWR26-27,#PWR36-41,#PWR80-82,#PWR84-91,#PWR104-105,#PWR107-112,RUN1,232RX1,C1-4,C16-20,C39,R1-4,R29-30,R32,R61-66,R69-92,R97,R100-101,J1-6,J9,SW1-3,U1,U6,U10,232TX1,485RX1,485TX1,BLE1,I1-4,POWER1,Q13-15,Q17-24,Q1LED1,Q2LED1,Q3LED1,Q4LED1,STOP1,WiFi1,D38",
+    "used_designators": "#PWR1-19,#PWR21,#PWR23,#PWR26-27,#PWR36-41,#PWR80-82,#PWR84-91,#PWR104-105,#PWR107-112,C1-4,C16-20,C39,RUN1,232RX1,J1-6,J9,R1-4,R29-30,R32,R61-66,R69-92,R97,R100-101,SW1-3,U1,U6,U10,232TX1,485RX1,485TX1,BLE1,I1-4,POWER1,Q13-15,Q17-24,Q1LED1,Q2LED1,Q3LED1,Q4LED1,STOP1,WiFi1,D38",
     "variants": []
   },
   "sheets": [
