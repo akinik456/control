@@ -299,4 +299,54 @@ Ana PCB	63 × 85 mm
 Füme panel	44 × 60 mm
 Görünür panel alanı	38 × 58,7 mm
 
+*********
+
+Sanal girişler	Telefondan verilen komutun doğrudan röleyi değil, bir otomasyon senaryosunu başlatması
+Özellikle sanal girişler bence değerli. Kullanıcı telefondan pompayı çalıştırmak istediğinde doğrudan röleyi açmak yerine programı tetikler. 
+Program gerekli şartları kontrol eder, uygunsa pompayı çalıştırır.
+
+
+Shunt
+- 100–120 Ω
+- Tolerans: ≤ %0,1
+- TCR: tercihen ≤ 10 ppm/°C
+- Güç: en az 0,25 W, tercihen 0,5 W
+- Kılıf: 1206 veya 2010
+
+PTC FSMD005-1206-R
+TVS SM6T12CA  ST
+CLAMP Nexperia BAS70-04 
+REF LM4132AQ1MFR2.5 TI
+
+DAC MCP4922 
+V/I converter XTR111AIDGQT
+
+output2 de TLV9151 yerine OPA197IDBVR
+
+BSS138N'i OD pinini kontrol eden 2N7002 yerine kullanabiliriz.
+
+output3
+Garantici seçimim BSP613P, ekonomik adayım PJA3441.
+
+Donanım:
+- 4 × 4–20 mA / 0–10 V seçilebilir giriş
+- 2 bağımsız analog çıkış
+- 2 SSR sürme çıkışı
+- 2 röle
+- 2.4″ renkli TFT
+- RS232 / RS485
+- Wi-Fi / Bluetooth
+- Pil destekli RTC
+Yazılım:
+- Gösterge ve sinyal konvertörü
+- Matematiksel işlemler
+- Alarm ve çıkış kontrolü
+- PID
+- Profil kontrolü
+- Veri kaydı ve grafikler
+- Mobil konfigürasyon
+- Uzaktan izleme
+
+NADC24D003FA
+
 

@@ -120,15 +120,12 @@ Kalkınma ajansları	Çağrıya bağlı destek	Araştırılmalı
 Özel yatırımcılar	Hisse karşılığı yatırım	Araştırılmalı
 *********************
 
-Mobil uygulamadan girişlerin çalışma şeklini seçebiliriz:
-- Normal dijital giriş
-- Hızlı sayıcı
-- Encoder A/B (iki giriş birlikte)
-Asıl incelememiz gereken optokuplörlü giriş devremiz. Optokuplörün hızı ve RC filtre değerleri, ulaşabileceğimiz giriş frekansını belirleyecek.
-
-PCB'yi bitirmeden bunu netleştirelim.
 
 SMPS mekanik sabitleme
+
+wattlı smd dirençler check
+1n4148 footprint
+BOM'da mutlaka 6N137S-TA1-L belirtelim. Standart 6N137 ile karışmasın.
 *************
 GMT GLC-196R	71$
 GMT GLC-296R	91$

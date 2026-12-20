@@ -2978,16 +2978,6 @@
 	)
 	(wire
 		(pts
-			(xy 157.48 96.52) (xy 170.18 96.52)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a611c156-d485-4ca5-89cc-542a1209fad0")
-	)
-	(wire
-		(pts
 			(xy 180.34 73.66) (xy 180.34 78.74)
 		)
 		(stroke
@@ -3386,7 +3376,7 @@
 	)
 	(global_label "DI2"
 		(shape input)
-		(at 170.18 96.52 0)
+		(at 157.48 109.22 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -3396,7 +3386,7 @@
 		)
 		(uuid "4a6991b3-e38e-4723-8063-b4e5a57fe8a9")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 176.2495 96.52 0)
+			(at 163.5495 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
