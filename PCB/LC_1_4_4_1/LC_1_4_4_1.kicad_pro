@@ -41,7 +41,7 @@
         "pads": {
           "drill": 0.5,
           "height": 0.7,
-          "width": 0.85
+          "width": 1.0
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -50,23 +50,23 @@
         "silk_text_thickness": 0.1,
         "silk_text_upright": false,
         "zones": {
-          "border_display_style": 2,
+          "border_display_style": 0,
           "border_hatch_pitch": 0.5,
           "corner_radius": 0.0,
-          "corner_smoothing": 0,
+          "corner_smoothing": 2,
           "fill_mode": 0,
           "hatch_gap": 1.5,
           "hatch_orientation": 0.0,
           "hatch_smoothing_level": 0,
           "hatch_smoothing_value": 0.1,
           "hatch_thickness": 1.0,
-          "min_clearance": 0.5,
+          "min_clearance": 0.3,
           "min_island_area": 10.0,
           "min_thickness": 0.25,
-          "pad_connection": 1,
-          "remove_islands": 0,
-          "thermal_relief_gap": 0.5,
-          "thermal_relief_spoke_width": 0.5
+          "pad_connection": 2,
+          "remove_islands": 2,
+          "thermal_relief_gap": 0.4,
+          "thermal_relief_spoke_width": 0.4
         }
       },
       "diff_pair_dimensions": [],
@@ -530,7 +530,7 @@
     "last_paths": {
       "idf": "",
       "netlist": "",
-      "plot": "",
+      "plot": "C:/control/PCB/LC_1_4_4_1/gerber/",
       "specctra_dsn": "",
       "step": "",
       "vrml": ""
@@ -709,7 +709,7 @@
         "uuid": "7705a0c8-cc5b-4fff-8765-38dd7100044d"
       }
     ],
-    "used_designators": "U1-14,T1,#PWR1-112,D1-68,C1-39,R1-101,J1-13,SW1-5,Q1-24,K1-12,RUN1,232RX1,Q10LED1,F1,RV1,FL1,L1,Q11LED1,232TX1,Q5LED1,485RX1,485TX1,Q9LED1,BLE1,POWER1,Q7LED1,STOP1,WiFi1,Q12LED1,Q1LED1-2,BT1,Q2LED1-2,Q3LED1-2,Q4LED1-2,Q6LED1,Q8LED1,I5-8,Y1,TH1",
+    "used_designators": "U1-14,D1-68,T1,#PWR1-112,C1-39,J1-13,R1-101,SW1-5,Q1-24,Q10LED1,232RX1,RUN1,K1-12,RV1,F1,FL1,Q11LED1,L1,Q5LED1,232TX1,485RX1,Q9LED1,485TX1,BLE1,Q7LED1,POWER1,STOP1,WiFi1,Q12LED1,Q1LED1-2,Q2LED1-2,BT1,Q3LED1-2,Q4LED1-2,Q6LED1,Q8LED1,I5-8,Y1,TH1",
     "variants": []
   },
   "sheets": [
