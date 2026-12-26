@@ -2,3 +2,4 @@
 
 bool bleInit();
 void bleLoop();
+bool bleIsConnected();

@@ -104,6 +104,8 @@ static TaskHandle_t bleWorker = nullptr;
 static std::atomic<bool> connected{false};
 static std::atomic<bool> disconnectPending{false};
 
+bool bleIsConnected() { return connected.load(); }
+
 #if !defined(CONFIG_BT_NIMBLE_ENABLED)
 class ServerCallbacks : public BLEServerCallbacks
 {

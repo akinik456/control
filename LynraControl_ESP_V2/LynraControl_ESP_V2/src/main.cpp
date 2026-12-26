@@ -19,6 +19,9 @@
 #include "device_api.h"
 #include "device_config.h"
 #include "program_identity.h"
+#if defined(CONFIG_IDF_TARGET_ESP32)
+#include "display_service.h"
+#endif
 
 // 907069F8C1C4
 //n0EwCOBq3qxRUke0hq8fiZ4vYc-E4-aGofN7Zl4p-V4eLHCD50c_nY-aSJ5DUBIKGRd30Top5s2FQ7JuHVy5Mw
@@ -184,6 +187,9 @@ void setup()
   {
     Serial.println("WIFI TASK INIT FAILED");
   }
+#if defined(CONFIG_IDF_TARGET_ESP32)
+  if (!displayServiceStart()) Serial.println("TFT TASK INIT FAILED");
+#endif
 }
 
 void loop()
