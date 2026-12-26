@@ -1,6 +1,6 @@
 # TFT is enabled only for the ESP32-WROOM-32D/32E PCB.
 if(CONFIG_IDF_TARGET_ESP32)
-    set(LYNRA_TFT_SOURCES "display_service.cpp" "lynra_display.c" "st7735.c")
+    set(LYNRA_TFT_SOURCES "display_service.cpp" "display_config.cpp" "lynra_display.c" "st7735.c")
 else()
     set(LYNRA_TFT_SOURCES "")
 endif()

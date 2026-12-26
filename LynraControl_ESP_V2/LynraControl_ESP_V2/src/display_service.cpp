@@ -1,4 +1,5 @@
 #include "display_service.h"
+#include "display_config.h"
 #include "board_pins.h"
 #include "lynra_display.h"
 #include "device_api.h"
@@ -9,72 +10,55 @@
 #include "freertos/task.h"
 #include <time.h>
 #include <stdio.h>
+#include <string.h>
 #include "lynra_PLC_engine.h"
 
 namespace {
 constexpr char tag[] = "LYNRA_TFT";
-constexpr uint8_t rotation = 0; // 0,1,2,3 = successive 90-degree turns.
 constexpr int spiFrequencyHz = 10000000;
 constexpr unsigned refreshMs = 200;
+// Step-5 bench test only: first boot with no display record saves MIX 2/4.
+// Already saved or invalid records are never overwritten by this test.
+constexpr bool seedFirstBootTest = true;
+using DisplayConfig::Config;
+using DisplayConfig::Field;
+using DisplayConfig::Format;
+using DisplayConfig::Policy;
 
-// First page-policy test. Next step will load these settings from NVS.
-enum class ScreenPolicy : uint8_t { Standard, Custom, Mix };
-constexpr ScreenPolicy screenPolicy = ScreenPolicy::Custom;
-constexpr uint32_t standardSeconds = 3;
-constexpr uint32_t customSeconds = 4;
-constexpr lynra_layout_t customLayout = LYNRA_LAYOUT_3;
-static_assert(rotation < 4, "Invalid TFT rotation");
-static_assert(standardSeconds > 0 && customSeconds > 0, "MIX duration must be positive");
-
-lynra_screen_t selectPage(ScreenPolicy policy, bool customReady, uint64_t elapsedMs) {
-    if (!customReady || policy == ScreenPolicy::Standard) return LYNRA_SCREEN_STANDARD;
-    if (policy == ScreenPolicy::Custom) return LYNRA_SCREEN_CUSTOM;
-    constexpr uint64_t standardMs = uint64_t(standardSeconds) * 1000;
-    constexpr uint64_t cycleMs = standardMs + uint64_t(customSeconds) * 1000;
+lynra_screen_t selectPage(const Config &c, bool customReady, uint64_t elapsedMs) {
+    if (!customReady || c.policy == Policy::Standard) return LYNRA_SCREEN_STANDARD;
+    if (c.policy == Policy::Custom) return LYNRA_SCREEN_CUSTOM;
+    const uint64_t standardMs = uint64_t(c.standardSeconds) * 1000;
+    const uint64_t cycleMs = standardMs + uint64_t(c.customSeconds) * 1000;
     return (elapsedMs % cycleMs < standardMs) ? LYNRA_SCREEN_STANDARD : LYNRA_SCREEN_CUSTOM;
 }
 
-enum class ValueFormat : uint8_t { SignedCount, Seconds1, Hours3 };
-struct Binding {
-    uint8_t rule; // One-based rule number, as in mobile/serial menus.
-    uint8_t action; // One-based function number.
-    LynraActionType expectedType;
-    LynraFieldId field;
-    ValueFormat format;
-    lynra_field_config_t appearance;
-};
-
-constexpr Binding bindings[] = {
-    {1, 1, LYNRA_COUNTER_UP_DOWN, LYNRA_FIELD_COUNTER_VALUE, ValueFormat::SignedCount,
-     {"ÜRETİM", "ADET", LYNRA_VALUE_INT32, 0, 3, 0x07E0}},
-    {2, 1, LYNRA_TIMER_STOPWATCH, LYNRA_FIELD_ELAPSED_MS, ValueFormat::Seconds1,
-     {"SÜRE", "SN", LYNRA_VALUE_TEXT, 0, 2, 0x07FF}},
-    {3, 1, LYNRA_COUNTER_HOURS, LYNRA_FIELD_HOURS_TOTAL_MS, ValueFormat::Hours3,
-     {"ÇALIŞMA", "SAAT", LYNRA_VALUE_TEXT, 0, 2, 0xFFE0}}
-};
-constexpr size_t bindingCount = sizeof(bindings) / sizeof(bindings[0]);
-static_assert(bindingCount == static_cast<size_t>(customLayout), "CUSTOM layout mismatch");
-static_assert(bindingCount <= LYNRA_FIELD_COUNT, "CUSTOM field count");
-
-esp_err_t configureCustom() {
-    esp_err_t err = lynra_display_set_layout(customLayout);
-    if (err != ESP_OK) return err;
-    for (size_t i = 0; i < bindingCount; ++i) {
-        err = lynra_display_config_field(static_cast<uint8_t>(i), &bindings[i].appearance);
-        if (err != ESP_OK) return err;
+bool configureCustom(const Config &c) {
+    if (c.policy == Policy::Standard) return false;
+    esp_err_t err = lynra_display_set_layout(static_cast<lynra_layout_t>(c.layout));
+    for (uint8_t i = 0; err == ESP_OK && i < c.layout; ++i) {
+        const auto &f = c.fields[i];
+        lynra_field_config_t appearance{};
+        memcpy(appearance.title, f.title, sizeof appearance.title);
+        memcpy(appearance.unit, f.unit, sizeof appearance.unit);
+        appearance.type = f.format == Format::Boolean ? LYNRA_VALUE_BOOL : LYNRA_VALUE_TEXT;
+        appearance.decimals = f.decimals;
+        appearance.font_size = f.fontSize;
+        appearance.color = f.color;
+        err = lynra_display_config_field(i, &appearance);
     }
-    return ESP_OK;
+    if (err != ESP_OK)
+        ESP_LOGE(tag, "CUSTOM config failed, using STANDARD: %s", esp_err_to_name(err));
+    return err == ESP_OK;
 }
 
-bool readBoundValue(const Binding &b, int64_t &value) {
-    if (!b.rule || !b.action) return false;
+bool readBoundValue(const Field &f, int64_t &value) {
     DeviceApi::ActionValues data{};
-    DeviceApi::readActionValues(b.rule - 1, b.action - 1, data);
-    // Reject missing programs, unavailable fields and wrong function types.
-    if (data.status != 0 || data.type != static_cast<uint8_t>(b.expectedType) ||
+    DeviceApi::readActionValues(f.rule - 1, f.action - 1, data);
+    if (data.status != 0 || data.type != f.actionType ||
         data.count > sizeof(data.items) / sizeof(data.items[0])) return false;
     for (uint8_t i = 0; i < data.count; ++i) {
-        if (data.items[i].id == static_cast<uint8_t>(b.field)) {
+        if (data.items[i].id == f.fieldId) {
             value = data.items[i].value;
             return true;
         }
@@ -82,37 +66,47 @@ bool readBoundValue(const Binding &b, int64_t &value) {
     return false;
 }
 
-esp_err_t setBoundValue(uint8_t i, ValueFormat format, int64_t value) {
-    if (format == ValueFormat::SignedCount) {
-        if (value < INT32_MIN || value > INT32_MAX)
-            return lynra_display_clear_field_value(i);
-        return lynra_display_set_int32(i, static_cast<int32_t>(value));
-    }
-    if (value < 0) return lynra_display_clear_field_value(i);
-    // Exact integer conversion (truncate, not round). No float precision loss
-    // when displaying a long-running 64-bit millisecond counter.
-    const auto ms = static_cast<unsigned long long>(value);
+esp_err_t setBoundValue(uint8_t i, const Field &f, int64_t value) {
+    if (f.format == Format::Boolean)
+        return (value == 0 || value == 1)
+            ? lynra_display_set_bool(i, value != 0) : lynra_display_clear_field_value(i);
     char buf[LYNRA_TEXT_CAP];
     int n;
-    if (format == ValueFormat::Seconds1) {
-        n = snprintf(buf, sizeof buf, "%llu.%01llu", ms / 1000, (ms % 1000) / 100);
+    if (f.format == Format::Integer) {
+        // Do not narrow the engine's signed 64-bit diagnostics.
+        n = snprintf(buf, sizeof buf, "%lld", static_cast<long long>(value));
     } else {
-        n = snprintf(buf, sizeof buf, "%llu.%03llu", ms / 3600000, (ms % 3600000) / 3600);
+        if (value < 0) return lynra_display_clear_field_value(i);
+        unsigned long long divisor;
+        switch (f.format) {
+        case Format::Seconds: divisor = 1000; break;
+        case Format::Minutes: divisor = 60000; break;
+        case Format::Hours: divisor = 3600000; break;
+        default: return lynra_display_clear_field_value(i);
+        }
+        const auto ms = static_cast<unsigned long long>(value);
+        // Validated decimals 0..6; integer math avoids long-timer float loss.
+        const unsigned decimals = f.decimals % 7;
+        if (!decimals) n = snprintf(buf, sizeof buf, "%llu", ms / divisor);
+        else {
+            unsigned long long scale = 1;
+            for (unsigned d = 0; d < decimals; ++d) scale *= 10;
+            const auto fraction = (ms % divisor) * scale / divisor;
+            n = snprintf(buf, sizeof buf, "%llu.%0*llu",
+                         ms / divisor, static_cast<int>(decimals), fraction);
+        }
     }
     if (n < 0 || static_cast<size_t>(n) >= sizeof buf)
         return lynra_display_clear_field_value(i);
     return lynra_display_set_text(i, buf);
 }
 
-esp_err_t updateCustom(lynra_mode_t mode) {
-    for (size_t i = 0; i < bindingCount; ++i) {
-        const uint8_t index = static_cast<uint8_t>(i);
+esp_err_t updateCustom(const Config &c, lynra_mode_t mode) {
+    for (uint8_t i = 0; i < c.layout; ++i) {
         int64_t value = 0;
-        // Avoid reading a program while it is being replaced. A missing/no
-        // longer matching action must show --, not an old or invented count.
-        const esp_err_t err = mode != LYNRA_PROGRAMMING && readBoundValue(bindings[i], value)
-            ? setBoundValue(index, bindings[i].format, value)
-            : lynra_display_clear_field_value(index);
+        const esp_err_t err = mode != LYNRA_PROGRAMMING && readBoundValue(c.fields[i], value)
+            ? setBoundValue(i, c.fields[i], value)
+            : lynra_display_clear_field_value(i);
         if (err != ESP_OK) return err;
     }
     return ESP_OK;
@@ -151,6 +145,10 @@ bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs) {
 }
 
 void displayTask(void *) {
+    Config active{};
+    DisplayConfig::defaults(active);
+    uint32_t revision = 0;
+    DisplayConfig::read(active, revision);
     const st7735_config_t config = {
         SPI3_HOST,
         static_cast<gpio_num_t>(BoardPins::tftSck),
@@ -158,7 +156,7 @@ void displayTask(void *) {
         static_cast<gpio_num_t>(BoardPins::tftCs),
         static_cast<gpio_num_t>(BoardPins::tftDc),
         static_cast<gpio_num_t>(BoardPins::tftRst),
-        spiFrequencyHz, rotation
+        spiFrequencyHz, active.rotation
     };
     const esp_err_t init = st7735_init(&config);
     if (init != ESP_OK) {
@@ -167,21 +165,31 @@ void displayTask(void *) {
         return;
     }
     ESP_LOGI(tag, "READY: SPI %d Hz, rotation %u", spiFrequencyHz,
-             static_cast<unsigned>(rotation));
+             static_cast<unsigned>(active.rotation));
 
-    // Configuration only; no SPI drawing until the first valid snapshot.
-    bool customReady = false;
-    if (screenPolicy != ScreenPolicy::Standard) {
-        const esp_err_t err = configureCustom();
-        customReady = err == ESP_OK;
-        if (!customReady)
-            ESP_LOGE(tag, "CUSTOM config failed, using STANDARD: %s", esp_err_to_name(err));
-    }
-
+    bool customReady = configureCustom(active);
     bool haveEpoch = false;
     uint64_t epochMs = 0;
     bool loggedError = false;
     for (;;) {
+        Config incoming{};
+        uint32_t nextRevision = 0;
+        if (DisplayConfig::read(incoming, nextRevision) && nextRevision != revision) {
+            const esp_err_t rotate = (active.rotation == incoming.rotation)
+                ? ESP_OK : lynra_display_set_rotation(incoming.rotation);
+            if (rotate == ESP_OK) {
+                active = incoming;
+                revision = nextRevision;
+                customReady = configureCustom(active);
+                haveEpoch = false; // new config starts its page cycle afresh
+                ESP_LOGI(tag, "CONFIG APPLIED: rev=%lu mode=%u standard=%u custom=%u",
+                         static_cast<unsigned long>(revision), static_cast<unsigned>(active.policy),
+                         static_cast<unsigned>(active.standardSeconds), static_cast<unsigned>(active.customSeconds));
+            } else if (!loggedError) {
+                ESP_LOGE(tag, "Rotation failed: %s", esp_err_to_name(rotate));
+                loggedError = true;
+            }
+        }
         lynra_display_state_t state{};
         uint64_t uptimeMs = 0;
         // The API releases its PLC mutex before any SPI calls.
@@ -191,9 +199,9 @@ void displayTask(void *) {
                 epochMs = uptimeMs;
                 haveEpoch = true;
             }
-            const lynra_screen_t page = selectPage(screenPolicy, customReady, uptimeMs - epochMs);
+            const lynra_screen_t page = selectPage(active, customReady, uptimeMs - epochMs);
             // Read action data only when CUSTOM is about to be drawn.
-            esp_err_t err = page == LYNRA_SCREEN_CUSTOM ? updateCustom(state.mode) : ESP_OK;
+            esp_err_t err = page == LYNRA_SCREEN_CUSTOM ? updateCustom(active, state.mode) : ESP_OK;
             if (err == ESP_OK) err = lynra_display_update_page(page, &state);
             if (err != ESP_OK) {
                 if (!loggedError) ESP_LOGE(tag, "Render failed: %s", esp_err_to_name(err));
@@ -208,6 +216,30 @@ void displayTask(void *) {
 }
 
 bool displayServiceStart() {
+    const auto loaded = DisplayConfig::init();
+    if (loaded == DisplayConfig::LoadResult::Loaded) {
+        ESP_LOGI(tag, "DISPLAY NVS: LOADED");
+    } else if (loaded == DisplayConfig::LoadResult::Missing) {
+        ESP_LOGI(tag, "DISPLAY NVS: NO RECORD");
+        if (seedFirstBootTest) {
+            Config seed{};
+            DisplayConfig::defaults(seed);
+            seed.standardSeconds = 2;
+            seed.customSeconds = 4;
+            if (DisplayConfig::save(seed)) ESP_LOGI(tag, "DISPLAY NVS: TEST SETTINGS SAVED");
+            else ESP_LOGE(tag, "DISPLAY NVS: TEST SAVE FAILED");
+        }
+    } else {
+        ESP_LOGE(tag, "DISPLAY NVS: %s, using defaults",
+                 loaded == DisplayConfig::LoadResult::Invalid ? "INVALID RECORD" : "STORAGE ERROR");
+    }
+    Config boot{};
+    uint32_t rev = 0;
+    if (!DisplayConfig::read(boot, rev)) return false;
+    ESP_LOGI(tag, "DISPLAY SETTINGS: mode=%u standard=%u custom=%u rotation=%u layout=%u",
+             static_cast<unsigned>(boot.policy), static_cast<unsigned>(boot.standardSeconds),
+             static_cast<unsigned>(boot.customSeconds), static_cast<unsigned>(boot.rotation),
+             static_cast<unsigned>(boot.layout));
     return xTaskCreate(displayTask, "lynra_tft", 6144, nullptr,
                        tskIDLE_PRIORITY + 1, nullptr) == pdPASS;
 }
