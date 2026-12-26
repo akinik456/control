@@ -1,7 +1,22 @@
 #pragma once
 #include <stdint.h>
 #include "esp_err.h"
-esp_err_t st7735_init(void);
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+
+typedef struct {
+    spi_host_device_t spi_host;
+    gpio_num_t pin_sck;
+    gpio_num_t pin_mosi;
+    gpio_num_t pin_cs;
+    gpio_num_t pin_dc;
+    gpio_num_t pin_rst;
+    int clock_speed_hz;
+    uint8_t rotation;
+} st7735_config_t;
+
+/* Initialize once, using a dedicated SPI bus. Configuration is copied. */
+esp_err_t st7735_init(const st7735_config_t *config);
 esp_err_t st7735_fill(uint16_t color);
 esp_err_t st7735_draw_pixel(int16_t x, int16_t y, uint16_t color);
 esp_err_t st7735_draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color);

@@ -12,8 +12,18 @@
 #define YELLOW 0xFFE0
 #define CYAN 0x07FF
 void app_main(void) {
-    E(st7735_init());
-    for(unsigned r=0;;r=(r+1)%4) {
+    const st7735_config_t config = {
+        .spi_host = SPI3_HOST,
+        .pin_sck = GPIO_NUM_18,
+        .pin_mosi = GPIO_NUM_23,
+        .pin_cs = GPIO_NUM_5,
+        .pin_dc = GPIO_NUM_19,
+        .pin_rst = GPIO_NUM_13,
+        .clock_speed_hz = 10000000,
+        .rotation = 0
+    };
+    E(st7735_init(&config));
+    for(unsigned r=config.rotation;;r=(r+1)%4) {
         E(st7735_set_rotation(r));
         int w=st7735_get_width(), h=st7735_get_height();
         E(st7735_fill(BG));

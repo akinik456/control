@@ -4,21 +4,17 @@
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#define PIN_DC 19
-#define PIN_RST 13
 static uint16_t WIDTH = 160;
 static uint16_t HEIGHT = 128;
 #define X_OFFSET 0
 #define Y_OFFSET 0
 #define TRY(x) do { esp_err_t e = (x); if(e != ESP_OK) return e; } while(0)
-#define PIN_CS 5
-#define PIN_SCK 18
-#define PIN_MOSI 23
 static void delay_ms(unsigned ms) { vTaskDelay(pdMS_TO_TICKS(ms)+1); }
 static spi_device_handle_t spi;
+static st7735_config_t hw;
 static esp_err_t send(int dc, const void *data, size_t len) {
     if (!len) return ESP_OK;
-    gpio_set_level(PIN_DC, dc);
+    gpio_set_level(hw.pin_dc, dc);
     spi_transaction_t t = {.length = len * 8, .tx_buffer = data};
     return spi_device_polling_transmit(spi, &t);
 }
@@ -39,23 +35,36 @@ esp_err_t st7735_set_rotation(uint8_t rotation) {
 uint16_t st7735_get_width(void) { return WIDTH; }
 uint16_t st7735_get_height(void) { return HEIGHT; }
 
-esp_err_t st7735_init(void) {
-    gpio_config_t g = {.pin_bit_mask = (1ULL << PIN_DC) | (1ULL << PIN_RST), .mode = GPIO_MODE_OUTPUT};
+esp_err_t st7735_init(const st7735_config_t *config) {
+    if (!config || config->rotation > 3 || config->clock_speed_hz <= 0)
+        return ESP_ERR_INVALID_ARG;
+    if (spi) return ESP_ERR_INVALID_STATE;
+    if (config->spi_host != SPI2_HOST && config->spi_host != SPI3_HOST)
+        return ESP_ERR_INVALID_ARG;
+    const gpio_num_t pins[] = {config->pin_sck, config->pin_mosi,
+        config->pin_cs, config->pin_dc, config->pin_rst};
+    for (int i=0; i<5; i++) {
+        if (!GPIO_IS_VALID_OUTPUT_GPIO(pins[i])) return ESP_ERR_INVALID_ARG;
+        for (int j=0; j<i; j++)
+            if (pins[i]==pins[j]) return ESP_ERR_INVALID_ARG;
+    }
+    hw = *config;
+    gpio_config_t g = {.pin_bit_mask = (1ULL << hw.pin_dc) | (1ULL << hw.pin_rst), .mode = GPIO_MODE_OUTPUT};
     TRY(gpio_config(&g));
     spi_bus_config_t bus = {
-        .mosi_io_num = PIN_MOSI, .miso_io_num = -1,
-        .sclk_io_num = PIN_SCK, .quadwp_io_num = -1,
+        .mosi_io_num = hw.pin_mosi, .miso_io_num = -1,
+        .sclk_io_num = hw.pin_sck, .quadwp_io_num = -1,
         .quadhd_io_num = -1, .max_transfer_sz = 64
     };
     spi_device_interface_config_t dev = {
-        .clock_speed_hz = 10000000, .mode = 0,
-        .spics_io_num = PIN_CS, .queue_size = 1
+        .clock_speed_hz = hw.clock_speed_hz, .mode = 0,
+        .spics_io_num = hw.pin_cs, .queue_size = 1
     };
-    TRY(spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_DISABLED));
-    TRY(spi_bus_add_device(SPI3_HOST, &dev, &spi));
-    TRY(gpio_set_level(PIN_RST, 1)); delay_ms(10);
-    TRY(gpio_set_level(PIN_RST, 0)); delay_ms(20);
-    TRY(gpio_set_level(PIN_RST, 1)); delay_ms(120);
+    TRY(spi_bus_initialize(hw.spi_host, &bus, SPI_DMA_DISABLED));
+    TRY(spi_bus_add_device(hw.spi_host, &dev, &spi));
+    TRY(gpio_set_level(hw.pin_rst, 1)); delay_ms(10);
+    TRY(gpio_set_level(hw.pin_rst, 0)); delay_ms(20);
+    TRY(gpio_set_level(hw.pin_rst, 1)); delay_ms(120);
     TRY(cmd(0x01,0,0)); delay_ms(150);
     TRY(cmd(0x11,0,0)); delay_ms(150);
     TRY(cmd(0xB1,(uint8_t[]){0x01,0x2C,0x2D},3));
@@ -63,7 +72,7 @@ esp_err_t st7735_init(void) {
     TRY(cmd(0xC0,(uint8_t[]){0xA2,0x02,0x84},3));
     TRY(cmd(0xC1,(uint8_t[]){0xC5},1));
     TRY(cmd(0xC5,(uint8_t[]){0x0E},1));
-    TRY(st7735_set_rotation(0));
+    TRY(st7735_set_rotation(hw.rotation));
     TRY(cmd(0x3A,(uint8_t[]){0x05},1));
     TRY(cmd(0x20,0,0));
     TRY(cmd(0x13,0,0)); delay_ms(10);
