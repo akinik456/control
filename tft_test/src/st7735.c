@@ -6,8 +6,8 @@
 #include "freertos/task.h"
 #define PIN_DC 19
 #define PIN_RST 13
-#define WIDTH 160
-#define HEIGHT 128
+static uint16_t WIDTH = 160;
+static uint16_t HEIGHT = 128;
 #define X_OFFSET 0
 #define Y_OFFSET 0
 #define TRY(x) do { esp_err_t e = (x); if(e != ESP_OK) return e; } while(0)
@@ -26,6 +26,19 @@ static esp_err_t cmd(uint8_t c, const uint8_t *data, size_t n) {
     TRY(send(0, &c, 1));
     return send(1, data, n);
 }
+/* Rotation 0 preserves the verified landscape orientation. */
+esp_err_t st7735_set_rotation(uint8_t rotation) {
+    static const uint8_t madctl[] = {0x60, 0xC0, 0xA0, 0x00};
+    if (rotation > 3) return ESP_ERR_INVALID_ARG;
+    if (!spi) return ESP_ERR_INVALID_STATE;
+    TRY(cmd(0x36, &madctl[rotation], 1));
+    WIDTH = (rotation & 1) ? 128 : 160;
+    HEIGHT = (rotation & 1) ? 160 : 128;
+    return ESP_OK;
+}
+uint16_t st7735_get_width(void) { return WIDTH; }
+uint16_t st7735_get_height(void) { return HEIGHT; }
+
 esp_err_t st7735_init(void) {
     gpio_config_t g = {.pin_bit_mask = (1ULL << PIN_DC) | (1ULL << PIN_RST), .mode = GPIO_MODE_OUTPUT};
     TRY(gpio_config(&g));
@@ -50,7 +63,7 @@ esp_err_t st7735_init(void) {
     TRY(cmd(0xC0,(uint8_t[]){0xA2,0x02,0x84},3));
     TRY(cmd(0xC1,(uint8_t[]){0xC5},1));
     TRY(cmd(0xC5,(uint8_t[]){0x0E},1));
-    TRY(cmd(0x36,(uint8_t[]){0x60},1));
+    TRY(st7735_set_rotation(0));
     TRY(cmd(0x3A,(uint8_t[]){0x05},1));
     TRY(cmd(0x20,0,0));
     TRY(cmd(0x13,0,0)); delay_ms(10);
@@ -61,11 +74,11 @@ esp_err_t st7735_fill(uint16_t color) {
     uint8_t x[]={0,X_OFFSET,0,X_OFFSET+WIDTH-1};
     uint8_t y[]={0,Y_OFFSET,0,Y_OFFSET+HEIGHT-1};
     TRY(cmd(0x2A,x,4)); TRY(cmd(0x2B,y,4)); TRY(cmd(0x2C,0,0));
-    uint8_t line[WIDTH*2];
+    uint8_t line[320];
     for(int i=0;i<WIDTH;i++){line[2*i]=color>>8;line[2*i+1]=color;}
     // Preserve original transfer boundaries for comparison.
-    for(int j=0;j<HEIGHT;j++) for(int i=0;i<sizeof(line);i+=64) {
-        size_t n=sizeof(line)-i; if(n>64)n=64;
+    for(int j=0;j<HEIGHT;j++) for(int i=0;i<WIDTH*2;i+=64) {
+        size_t n=WIDTH*2-i; if(n>64)n=64;
         TRY(send(1,line+i,n));
     }
     return ESP_OK;
@@ -213,16 +226,25 @@ esp_err_t st7735_draw_char(int16_t x, int16_t y, char ch, uint8_t scale, uint16_
     unsigned code = (unsigned char)ch;
     if (code < 32 || code > 126) code = '?';
     if (x >= WIDTH || y >= HEIGHT || (int)x + 6*scale <= 0 || (int)y + 8*scale <= 0) return ESP_OK;
-    TRY(st7735_fill_rect(x,y,6*scale,8*scale,bg));
-    for (int row=0; row<7; row++) {
-        uint8_t bits = font5x7[code-32][row];
-        for (int col=0; col<5;) {
-            if (!(bits & (0x10 >> col))) { col++; continue; }
-            int start=col++;
-            while (col<5 && (bits & (0x10 >> col))) col++;
-            TRY(st7735_fill_rect(x+start*scale,y+row*scale,(col-start)*scale,scale,fg));
+    int x0=x<0?0:x, y0=y<0?0:y;
+    int x1=(int)x+6*scale-1, y1=(int)y+8*scale-1;
+    if(x1>=WIDTH)x1=WIDTH-1;
+    if(y1>=HEIGHT)y1=HEIGHT-1;
+    uint8_t xa[]={0,x0+X_OFFSET,0,x1+X_OFFSET};
+    uint8_t ya[]={0,y0+Y_OFFSET,0,y1+Y_OFFSET};
+    uint8_t buf[64]; size_t n=0;
+    TRY(cmd(0x2A,xa,4)); TRY(cmd(0x2B,ya,4)); TRY(cmd(0x2C,0,0));
+    for(int py=y0;py<=y1;py++) {
+        int row=(py-y)/scale;
+        uint8_t bits=row<7?font5x7[code-32][row]:0;
+        for(int px=x0;px<=x1;px++) {
+            int col=(px-x)/scale;
+            uint16_t c=(col<5 && (bits & (0x10 >> col)))?fg:bg;
+            buf[n++]=c>>8; buf[n++]=c;
+            if(n==sizeof(buf)){TRY(send(1,buf,n));n=0;}
         }
     }
+    if(n)TRY(send(1,buf,n));
     return ESP_OK;
 }
 
