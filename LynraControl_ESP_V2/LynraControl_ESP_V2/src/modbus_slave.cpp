@@ -7,16 +7,13 @@
 #include "driver/uart.h"
 #include "driver/gpio.h"
 #include "sdkconfig.h"
+#include "board_pins.h"
 #include <cstring>
 
 namespace {
-constexpr uart_port_t port = UART_NUM_1;
-constexpr int rxPin = 13, txPin = 14;
-#if defined(CONFIG_IDF_TARGET_ESP32)
-constexpr int dePin = 23;
-#else
-constexpr int dePin = 12;
-#endif
+constexpr uart_port_t port = static_cast<uart_port_t>(BoardPins::rs485Uart);
+constexpr int rxPin = BoardPins::rs485Rx, txPin = BoardPins::rs485Tx;
+constexpr int dePin = BoardPins::rs485De;
 ModbusSettings settings{9600,1,0,1};
 bool ready=false;
 uint32_t generation=0;

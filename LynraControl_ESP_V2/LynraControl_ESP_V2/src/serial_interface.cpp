@@ -1,6 +1,7 @@
 #include "device_identity.h"
 #include <Arduino.h>
 #include "sdkconfig.h"
+#include "board_pins.h"
 #include <string.h>
 #include "serial_interface.h"
 #include "device_api.h"
@@ -8,6 +9,13 @@
 #include <stdio.h>
 
 namespace {
+#if defined(CONFIG_IDF_TARGET_ESP32)
+static_assert(BoardPins::rs232Uart == 1, "RS232 UART assignment");
+HardwareSerial &rs232 = Serial1;
+#else
+static_assert(BoardPins::rs232Uart == 2, "RS232 UART assignment");
+HardwareSerial &rs232 = Serial2;
+#endif
 constexpr size_t kLineSize = 64;
 constexpr size_t kRxBudget = 64;
 char line[kLineSize];
@@ -31,42 +39,42 @@ void printAction(uint8_t rule, uint8_t action, bool all) {
     DeviceApi::ActionValues result{};
     DeviceApi::readActionValues(rule, action, result);
     if (result.status == 1) {
-        if (all) Serial2.printf("ERR RULE=%u ACTION=%u ACTION_UNAVAILABLE\r\n", unsigned(rule)+1, unsigned(action)+1);
-        else Serial2.println("ERR ACTION_UNAVAILABLE");
+        if (all) rs232.printf("ERR RULE=%u ACTION=%u ACTION_UNAVAILABLE\r\n", unsigned(rule)+1, unsigned(action)+1);
+        else rs232.println("ERR ACTION_UNAVAILABLE");
         return;
     }
     if (result.status == 2) {
-        if (all) Serial2.printf("ERR RULE=%u ACTION=%u NO_VALUES\r\n", unsigned(rule)+1, unsigned(action)+1);
-        else Serial2.println("ERR NO_VALUES");
+        if (all) rs232.printf("ERR RULE=%u ACTION=%u NO_VALUES\r\n", unsigned(rule)+1, unsigned(action)+1);
+        else rs232.println("ERR NO_VALUES");
         return;
     }
     if (result.status != 0 || result.count > 22) {
-        if (all) Serial2.printf("ERR RULE=%u ACTION=%u ACTION_RESPONSE\r\n", unsigned(rule)+1, unsigned(action)+1);
-        else Serial2.println("ERR ACTION_RESPONSE");
+        if (all) rs232.printf("ERR RULE=%u ACTION=%u ACTION_RESPONSE\r\n", unsigned(rule)+1, unsigned(action)+1);
+        else rs232.println("ERR ACTION_RESPONSE");
         return;
     }
-    Serial2.printf("OK RULE=%u ACTION=%u TYPE=%u COUNT=%u",
+    rs232.printf("OK RULE=%u ACTION=%u TYPE=%u COUNT=%u",
                    static_cast<unsigned>(rule) + 1,
                    static_cast<unsigned>(action) + 1,
                    static_cast<unsigned>(result.type),
                    static_cast<unsigned>(result.count));
     for (uint8_t i = 0; i < result.count; ++i) {
-        Serial2.printf(" V%u=%lld", static_cast<unsigned>(result.items[i].id),
+        rs232.printf(" V%u=%lld", static_cast<unsigned>(result.items[i].id),
                        static_cast<long long>(result.items[i].value));
     }
-    Serial2.print("\r\n");
+    rs232.print("\r\n");
 }
 
 void handleAction() {
     const char *p = line + 11;
     uint8_t rule, action;
     if (!parseActionIndex(p, rule) || *p != ' ') {
-        Serial2.println("ERR INVALID_ACTION");
+        rs232.println("ERR INVALID_ACTION");
         return;
     }
     ++p;
     if (!parseActionIndex(p, action) || *p != '\0') {
-        Serial2.println("ERR INVALID_ACTION");
+        rs232.println("ERR INVALID_ACTION");
         return;
     }
     printAction(rule, action, false);
@@ -79,15 +87,15 @@ bool allPending = false;
 void handleRules(bool all) {
     size_t count = 0;
     if (!DeviceApi::readRules(allCounts, sizeof(allCounts), count)) {
-        Serial2.println("ERR RULES_UNAVAILABLE");
+        rs232.println("ERR RULES_UNAVAILABLE");
         return;
     }
-    Serial2.printf("OK RULES=%u", static_cast<unsigned>(count));
+    rs232.printf("OK RULES=%u", static_cast<unsigned>(count));
     if (!all) {
         for (size_t r = 0; r < count; ++r)
-            Serial2.printf(" R%u=%u", unsigned(r)+1, unsigned(allCounts[r]));
+            rs232.printf(" R%u=%u", unsigned(r)+1, unsigned(allCounts[r]));
     }
-    Serial2.print("\r\n");
+    rs232.print("\r\n");
     if (all) { allRules = count; allRule = allAction = 0; allPending = true; }
 }
 
@@ -96,7 +104,7 @@ void serviceAll() {
         ++allRule; allAction = 0;
     }
     if (allRule == allRules) {
-        Serial2.println("END"); allPending = false; return;
+        rs232.println("END"); allPending = false; return;
     }
     printAction(static_cast<uint8_t>(allRule), static_cast<uint8_t>(allAction++), true);
 }
@@ -105,39 +113,39 @@ void handleEvents() {
     const char *p = line + 11;
     uint32_t cursor = 0;
     if (*p < '0' || *p > '9') {
-        Serial2.println("ERR INVALID_CURSOR");
+        rs232.println("ERR INVALID_CURSOR");
         return;
     }
     while (*p >= '0' && *p <= '9') {
         const uint32_t digit = static_cast<uint32_t>(*p++ - '0');
         if (cursor > (UINT32_MAX - digit) / 10U) {
-            Serial2.println("ERR INVALID_CURSOR");
+            rs232.println("ERR INVALID_CURSOR");
             return;
         }
         cursor = cursor * 10U + digit;
     }
     if (*p != '\0') {
-        Serial2.println("ERR INVALID_CURSOR");
+        rs232.println("ERR INVALID_CURSOR");
         return;
     }
     DeviceApi::IoEventBatch batch{};
     if (!DeviceApi::readEvents(cursor, batch) || batch.count > 10) {
-        Serial2.println("ERR EVENTS_UNAVAILABLE");
+        rs232.println("ERR EVENTS_UNAVAILABLE");
         return;
     }
-    Serial2.printf("OK FIRST=%lu COUNT=%u LOST=%u\r\n",
+    rs232.printf("OK FIRST=%lu COUNT=%u LOST=%u\r\n",
                    static_cast<unsigned long>(batch.first),
                    static_cast<unsigned>(batch.count),
                    static_cast<unsigned>(batch.lost));
     for (uint8_t i = 0; i < batch.count; ++i) {
         const auto &e = batch.records[i];
-        Serial2.printf("EVENT=%lu TIME_MS=%llu IN=0x%08lX OUT=0x%08lX\r\n",
+        rs232.printf("EVENT=%lu TIME_MS=%llu IN=0x%08lX OUT=0x%08lX\r\n",
                        static_cast<unsigned long>(batch.first + i),
                        static_cast<unsigned long long>(e.ms),
                        static_cast<unsigned long>(e.inputs),
                        static_cast<unsigned long>(e.outputs));
     }
-    Serial2.printf("END NEXT=%lu\r\n",
+    rs232.printf("END NEXT=%lu\r\n",
                    static_cast<unsigned long>(batch.first + batch.count));
 }
 
@@ -145,10 +153,10 @@ void handleEvents() {
 void handleProgramInfo() {
     uint32_t size = 0, crc = 0;
     if (!DeviceApi::programInfo(DeviceAccess::Channel::Serial, size, crc)) {
-        Serial2.println("ERR PROGRAM_UNAVAILABLE");
+        rs232.println("ERR PROGRAM_UNAVAILABLE");
         return;
     }
-    Serial2.printf("OK SIZE=%lu CRC=%08lX\r\n",
+    rs232.printf("OK SIZE=%lu CRC=%08lX\r\n",
                    static_cast<unsigned long>(size), static_cast<unsigned long>(crc));
 }
 
@@ -156,21 +164,21 @@ void handleProgramData() {
     const char *p = line + 17;
     uint32_t offset = 0;
     if (*p < '0' || *p > '9') {
-        Serial2.println("ERR INVALID_OFFSET"); return;
+        rs232.println("ERR INVALID_OFFSET"); return;
     }
     while (*p >= '0' && *p <= '9') {
         const uint32_t digit = static_cast<uint32_t>(*p++ - '0');
         if (offset > (UINT32_MAX - digit) / 10U) {
-            Serial2.println("ERR INVALID_OFFSET"); return;
+            rs232.println("ERR INVALID_OFFSET"); return;
         }
         offset = offset * 10U + digit;
     }
-    if (*p != '\0') { Serial2.println("ERR INVALID_OFFSET"); return; }
+    if (*p != '\0') { rs232.println("ERR INVALID_OFFSET"); return; }
     uint8_t data[200];
     const size_t count = DeviceApi::programChunk(DeviceAccess::Channel::Serial,
                                                   offset, data, sizeof(data));
     if (!count || count > sizeof(data)) {
-        Serial2.println("ERR PROGRAM_DATA_UNAVAILABLE"); return;
+        rs232.println("ERR PROGRAM_DATA_UNAVAILABLE"); return;
     }
     char hex[401];
     constexpr char digits[] = "0123456789ABCDEF";
@@ -179,7 +187,7 @@ void handleProgramData() {
         hex[2*i+1] = digits[data[i] & 15];
     }
     hex[2*count] = '\0';
-    Serial2.printf("OK OFFSET=%lu COUNT=%u DATA=%s\r\n",
+    rs232.printf("OK OFFSET=%lu COUNT=%u DATA=%s\r\n",
                    static_cast<unsigned long>(offset), static_cast<unsigned>(count), hex);
 }
 
@@ -195,8 +203,8 @@ constexpr uint8_t kStreamMaxLines = 10;
 uint8_t streamLines = 0;
 
 bool sendEventLine(const char *text, int n) {
-    if (n <= 0 || n >= 128 || Serial2.availableForWrite() < n) return false;
-    return Serial2.write(reinterpret_cast<const uint8_t *>(text), static_cast<size_t>(n)) == static_cast<size_t>(n);
+    if (n <= 0 || n >= 128 || rs232.availableForWrite() < n) return false;
+    return rs232.write(reinterpret_cast<const uint8_t *>(text), static_cast<size_t>(n)) == static_cast<size_t>(n);
 }
 
 bool serviceIoEvent() {
@@ -293,7 +301,7 @@ bool serviceSystemEvent() {
 }
 
 void serviceEventStream() {
-    if (!eventStreaming || length || invalid || Serial2.available() > 0) return;
+    if (!eventStreaming || length || invalid || rs232.available() > 0) return;
     const uint32_t now = millis();
     if (uint32_t(now - lastStreamMs) >= kStreamPeriodMs) {
         lastStreamMs = now;
@@ -329,26 +337,26 @@ void syncEventStream() {
 
 void handleCommand() {
     if (strcmp(line, "GET STREAM") == 0) {
-        Serial2.println(DeviceApi::readRs232Events() ? "OK STREAM=ON" : "OK STREAM=OFF");
+        rs232.println(DeviceApi::readRs232Events() ? "OK STREAM=ON" : "OK STREAM=OFF");
     } else if (strcmp(line, "STREAM ON") == 0 || strcmp(line, "STREAM OFF") == 0) {
         const bool enabled = strcmp(line, "STREAM ON") == 0;
         if (!DeviceApi::setRs232Events(DeviceAccess::Channel::Serial, enabled)) {
-            Serial2.println("ERR STREAM_UNAVAILABLE"); return;
+            rs232.println("ERR STREAM_UNAVAILABLE"); return;
         }
         syncEventStream();
-        Serial2.println(enabled ? "OK STREAM=ON" : "OK STREAM=OFF");
+        rs232.println(enabled ? "OK STREAM=ON" : "OK STREAM=OFF");
     } else if (strcmp(line, "GET HARDWARE") == 0) {
         const auto& id=DeviceIdentity_Get();
-        Serial2.printf("OK PCB=%s REV=%s PROFILE=%lu PRODUCTION=%lu DI=%u DO=%u AI=%u AO=%u RS232=%u RS485=%u BLE=%u WIFI=%u RTC=%u\r\n",
+        rs232.printf("OK PCB=%s REV=%s PROFILE=%lu PRODUCTION=%lu DI=%u DO=%u AI=%u AO=%u RS232=%u RS485=%u BLE=%u WIFI=%u RTC=%u\r\n",
             id.pcbId,id.pcbRevision,(unsigned long)id.hardwareProfile,(unsigned long)id.productionTime,
             unsigned(id.di),unsigned(id.dout),unsigned(id.ai),unsigned(id.ao),unsigned(id.rs232),unsigned(id.rs485),unsigned(id.ble),unsigned(id.wifi),unsigned(id.rtc));
     } else if (strcmp(line, "GET INFO") == 0) {
         DeviceApi::DeviceInfo info{};
         if (!DeviceApi::readInfo(info)) {
-            Serial2.println("ERR INFO_UNAVAILABLE");
+            rs232.println("ERR INFO_UNAVAILABLE");
             return;
         }
-        Serial2.printf("OK MODEL=%s SERIAL=%s FW=%s HW=%s DEVICE_ID=%02X%02X%02X%02X%02X%02X INPUTS=%u OUTPUTS=%u\r\n",
+        rs232.printf("OK MODEL=%s SERIAL=%s FW=%s HW=%s DEVICE_ID=%02X%02X%02X%02X%02X%02X INPUTS=%u OUTPUTS=%u\r\n",
                        info.model, info.serial, info.firmware, info.hardware,
                        unsigned(info.deviceId[0]), unsigned(info.deviceId[1]),
                        unsigned(info.deviceId[2]), unsigned(info.deviceId[3]),
@@ -358,33 +366,33 @@ void handleCommand() {
 				char code[20] = {};
 
 				if (!DeviceApi::readPairingCode(code, sizeof(code))) {
-						Serial2.println("ERR PAIRING_CODE_UNAVAILABLE");
+						rs232.println("ERR PAIRING_CODE_UNAVAILABLE");
 						return;
 				}
 
-				Serial2.printf("OK PAIRING_CODE=%s\r\n", code);
+				rs232.printf("OK PAIRING_CODE=%s\r\n", code);
 
 		} else if (strcmp(line, "GET PROGRAM INFO") == 0) {
         handleProgramInfo();
     } else if (strncmp(line, "GET PROGRAM DATA ", 17) == 0) {
         handleProgramData();
     } else if (strcmp(line, "GET PROGRAM DATA") == 0) {
-        Serial2.println("ERR INVALID_OFFSET");
+        rs232.println("ERR INVALID_OFFSET");
     } else if (strcmp(line, "GET STATE") == 0) {
         const uint8_t state = DeviceApi::getState();
         switch (state) {
-            case 0: Serial2.println("OK STATE=STOP"); break;
-            case 1: Serial2.println("OK STATE=PROGRAMMING"); break;
-            case 2: Serial2.println("OK STATE=RUN"); break;
-            default: Serial2.println("ERR STATE"); break;
+            case 0: rs232.println("OK STATE=STOP"); break;
+            case 1: rs232.println("OK STATE=PROGRAMMING"); break;
+            case 2: rs232.println("OK STATE=RUN"); break;
+            default: rs232.println("ERR STATE"); break;
         }
     } else if (strcmp(line, "GET IO") == 0) {
         DeviceApi::IoSnapshot io{};
         if (!DeviceApi::readIo(io)) {
-            Serial2.println("ERR IO_UNAVAILABLE");
+            rs232.println("ERR IO_UNAVAILABLE");
             return;
         }
-        Serial2.printf("OK IN=0x%08lX OUT=0x%08lX MANUAL=%u TIME_MS=%llu\r\n",
+        rs232.printf("OK IN=0x%08lX OUT=0x%08lX MANUAL=%u TIME_MS=%llu\r\n",
                        static_cast<unsigned long>(io.inputs),
                        static_cast<unsigned long>(io.outputs),
                        static_cast<unsigned>(io.manual),
@@ -392,7 +400,7 @@ void handleCommand() {
     } else if (strncmp(line, "GET EVENTS ", 11) == 0) {
         handleEvents();
     } else if (strcmp(line, "GET EVENTS") == 0) {
-        Serial2.println("ERR INVALID_CURSOR");
+        rs232.println("ERR INVALID_CURSOR");
     } else if (strcmp(line, "GET RULES") == 0) {
         handleRules(false);
     } else if (strcmp(line, "GET ACTION ALL") == 0) {
@@ -400,49 +408,45 @@ void handleCommand() {
     } else if (strncmp(line, "GET ACTION ", 11) == 0) {
         handleAction();
     } else if (strcmp(line, "GET ACTION") == 0) {
-        Serial2.println("ERR INVALID_ACTION");
+        rs232.println("ERR INVALID_ACTION");
     } else if (strcmp(line, "RUN") == 0) {
-        Serial2.println(DeviceApi::run(DeviceAccess::Channel::Serial) ? "OK" : "ERR RUN_REJECTED");
+        rs232.println(DeviceApi::run(DeviceAccess::Channel::Serial) ? "OK" : "ERR RUN_REJECTED");
     } else if (strcmp(line, "STOP") == 0) {
-        Serial2.println(DeviceApi::stop(DeviceAccess::Channel::Serial) ? "OK" : "ERR STOP_REJECTED");
+        rs232.println(DeviceApi::stop(DeviceAccess::Channel::Serial) ? "OK" : "ERR STOP_REJECTED");
     } else if (strcmp(line, "MANUAL ON") == 0 || strcmp(line, "MANUAL OFF") == 0) {
         const bool enabled = strcmp(line, "MANUAL ON") == 0;
-        Serial2.println(DeviceApi::setManualMode(DeviceAccess::Channel::Serial, enabled) ? "OK" : "ERR MANUAL_REJECTED");
+        rs232.println(DeviceApi::setManualMode(DeviceAccess::Channel::Serial, enabled) ? "OK" : "ERR MANUAL_REJECTED");
     } else if (strncmp(line, "SET I", 5) == 0) {
         if (strlen(line) != 8 || line[5] < '1' || line[5] > '4' || line[6] != ' ' || (line[7] != '0' && line[7] != '1')) {
-            Serial2.println("ERR INVALID_INPUT");
+            rs232.println("ERR INVALID_INPUT");
             return;
         }
-        Serial2.println(DeviceApi::setInput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR INPUT_REJECTED");
+        rs232.println(DeviceApi::setInput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR INPUT_REJECTED");
     } else if (strncmp(line, "SET Q", 5) == 0) {
         if (strlen(line) != 8 || line[5] < '1' || line[5] > '4' || line[6] != ' ' || (line[7] != '0' && line[7] != '1')) {
-            Serial2.println("ERR INVALID_OUTPUT");
+            rs232.println("ERR INVALID_OUTPUT");
             return;
         }
-        Serial2.println(DeviceApi::setOutput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR OUTPUT_REJECTED");
+        rs232.println(DeviceApi::setOutput(DeviceAccess::Channel::Serial, static_cast<uint8_t>(line[5] - '1'), line[7] == '1') ? "OK" : "ERR OUTPUT_REJECTED");
     } else {
-        Serial2.println("ERR UNKNOWN_COMMAND");
+        rs232.println("ERR UNKNOWN_COMMAND");
     }
 }
 }
 
 void serialInterfaceInit() {
-#if defined(CONFIG_IDF_TARGET_ESP32)
-    Serial2.begin(115200, SERIAL_8N1, 16, 17);
-#else
-    Serial2.begin(115200, SERIAL_8N1, 17, 18);
-#endif
+    rs232.begin(115200, SERIAL_8N1, BoardPins::rs232Rx, BoardPins::rs232Tx);
     syncEventStream();
 }
 
 void serialInterfaceLoop() {
     syncEventStream();
     if (allPending) { serviceAll(); return; }
-    for (size_t i = 0; i < kRxBudget && Serial2.available() > 0; ++i) {
-        const int c = Serial2.read();
+    for (size_t i = 0; i < kRxBudget && rs232.available() > 0; ++i) {
+        const int c = rs232.read();
         if (c < 0) break;
         if (c == '\r' || c == '\n') {
-            if (invalid) Serial2.println("ERR INVALID_LINE");
+            if (invalid) rs232.println("ERR INVALID_LINE");
             else if (length != 0) {
                 line[length] = '\0';
                 handleCommand();

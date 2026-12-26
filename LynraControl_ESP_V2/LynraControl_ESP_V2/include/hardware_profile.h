@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include "sdkconfig.h"
+#include "board_pins.h"
 
 // Profile IDs identify electrical interfaces, not product or PCB revisions.
 namespace HardwareProfile {
@@ -15,18 +16,21 @@ struct Descriptor {
 namespace Direct44 {
 #if defined(CONFIG_IDF_TARGET_ESP32)
 constexpr uint32_t id = 1;
-constexpr uint8_t inputs[] = {25,26,27,32};
-constexpr uint8_t outputs[] = {18,19,21,22};
 #elif defined(CONFIG_IDF_TARGET_ESP32S3)
 constexpr uint32_t id = 2;
-constexpr uint8_t inputs[] = {4,5,6,7};
-constexpr uint8_t outputs[] = {8,9,10,11};
 #else
 #error Unsupported hardware target
 #endif
+using BoardPins::inputs;
+using BoardPins::outputs;
 inline bool begin() {
     for (uint8_t pin : outputs) { digitalWrite(pin, LOW); pinMode(pin, OUTPUT); }
+#if defined(CONFIG_IDF_TARGET_ESP32)
+    // GPIO34/35/36/39 are input-only with no internal pull resistors.
+    for (uint8_t pin : inputs) pinMode(pin, INPUT);
+#else
     for (uint8_t pin : inputs) pinMode(pin, INPUT_PULLDOWN);
+#endif
     return true;
 }
 inline uint32_t readInputs() {
