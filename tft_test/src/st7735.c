@@ -230,10 +230,32 @@ static const uint8_t font5x7[95][7] = {
     {0x00, 0x00, 0x09, 0x16, 0x00, 0x00, 0x00}, /* ASCII 126 */
 };
 
-esp_err_t st7735_draw_char(int16_t x, int16_t y, char ch, uint8_t scale, uint16_t fg, uint16_t bg) {
+/* Uppercase 5x7 glyphs, preserving the existing 6x8 character cell. */
+static const uint8_t turkish_font[6][7] = {
+    {0x0E,0x11,0x10,0x10,0x11,0x0E,0x04}, /* C cedilla */
+    {0x0A,0x04,0x0E,0x10,0x17,0x11,0x0F}, /* G breve */
+    {0x04,0x00,0x0E,0x04,0x04,0x04,0x0E}, /* dotted I */
+    {0x0A,0x00,0x0E,0x11,0x11,0x11,0x0E}, /* O umlaut */
+    {0x0F,0x10,0x0E,0x01,0x01,0x1E,0x04}, /* S cedilla */
+    {0x0A,0x00,0x11,0x11,0x11,0x11,0x0E}  /* U umlaut */
+};
+static const uint8_t *glyph_for(unsigned code) {
+    switch(code) {
+        case 0x00C7: case 0x00E7: return turkish_font[0];
+        case 0x011E: case 0x011F: return turkish_font[1];
+        case 0x0130: return turkish_font[2];
+        case 0x0131: return font5x7['I'-32];
+        case 0x00D6: case 0x00F6: return turkish_font[3];
+        case 0x015E: case 0x015F: return turkish_font[4];
+        case 0x00DC: case 0x00FC: return turkish_font[5];
+        default:
+            if(code<32 || code>126) code='?';
+            return font5x7[code-32];
+    }
+}
+static esp_err_t draw_glyph(int16_t x,int16_t y,unsigned code,uint8_t scale,uint16_t fg,uint16_t bg) {
     if (scale < 1 || scale > 3) return ESP_ERR_INVALID_ARG;
-    unsigned code = (unsigned char)ch;
-    if (code < 32 || code > 126) code = '?';
+    const uint8_t *glyph=glyph_for(code);
     if (x >= WIDTH || y >= HEIGHT || (int)x + 6*scale <= 0 || (int)y + 8*scale <= 0) return ESP_OK;
     int x0=x<0?0:x, y0=y<0?0:y;
     int x1=(int)x+6*scale-1, y1=(int)y+8*scale-1;
@@ -245,7 +267,7 @@ esp_err_t st7735_draw_char(int16_t x, int16_t y, char ch, uint8_t scale, uint16_
     TRY(cmd(0x2A,xa,4)); TRY(cmd(0x2B,ya,4)); TRY(cmd(0x2C,0,0));
     for(int py=y0;py<=y1;py++) {
         int row=(py-y)/scale;
-        uint8_t bits=row<7?font5x7[code-32][row]:0;
+        uint8_t bits=row<7?glyph[row]:0;
         for(int px=x0;px<=x1;px++) {
             int col=(px-x)/scale;
             uint16_t c=(col<5 && (bits & (0x10 >> col)))?fg:bg;
@@ -257,14 +279,23 @@ esp_err_t st7735_draw_char(int16_t x, int16_t y, char ch, uint8_t scale, uint16_
     return ESP_OK;
 }
 
-esp_err_t st7735_draw_text(int16_t x, int16_t y, const char *text, uint8_t scale, uint16_t fg, uint16_t bg) {
-    if (!text || scale < 1 || scale > 3) return ESP_ERR_INVALID_ARG;
-    int cx=x, cy=y;
-    for (; *text; text++) {
-        if (*text=='\n') { cx=x; cy+=8*scale; if(cy>=HEIGHT) break; continue; }
-        if (cx < WIDTH && cy < HEIGHT && cx+6*scale>0 && cy+8*scale>0)
-            TRY(st7735_draw_char(cx,cy,*text,scale,fg,bg));
-        if (cx < WIDTH) cx+=6*scale;
+esp_err_t st7735_draw_char(int16_t x,int16_t y,char ch,uint8_t scale,uint16_t fg,uint16_t bg) {
+    return draw_glyph(x,y,(unsigned char)ch,scale,fg,bg);
+}
+
+esp_err_t st7735_draw_text(int16_t x,int16_t y,const char *text,uint8_t scale,uint16_t fg,uint16_t bg) {
+    if(!text || scale<1 || scale>3) return ESP_ERR_INVALID_ARG;
+    int cx=x,cy=y;
+    while(*text) {
+        if(*text=='\n') { text++; cx=x; cy+=8*scale; if(cy>=HEIGHT) break; continue; }
+        size_t n=st7735_utf8_char_size(text);
+        unsigned code='?';
+        if(n==1) code=(unsigned char)text[0];
+        else if(n==2) code=(((unsigned char)text[0]&0x1F)<<6)|((unsigned char)text[1]&0x3F);
+        if(cx<WIDTH && cy<HEIGHT && cx+6*scale>0 && cy+8*scale>0)
+            TRY(draw_glyph(cx,cy,code,scale,fg,bg));
+        if(cx<WIDTH) cx+=6*scale;
+        text+=n?n:1;
     }
     return ESP_OK;
 }
