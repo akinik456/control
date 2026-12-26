@@ -5,6 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #define PIN_DC 19
+#define PIN_RST 13
 #define WIDTH 160
 #define HEIGHT 128
 #define X_OFFSET 0
@@ -26,7 +27,7 @@ static esp_err_t cmd(uint8_t c, const uint8_t *data, size_t n) {
     return send(1, data, n);
 }
 esp_err_t st7735_init(void) {
-    gpio_config_t g = {.pin_bit_mask = (1ULL << PIN_DC), .mode = GPIO_MODE_OUTPUT};
+    gpio_config_t g = {.pin_bit_mask = (1ULL << PIN_DC) | (1ULL << PIN_RST), .mode = GPIO_MODE_OUTPUT};
     TRY(gpio_config(&g));
     spi_bus_config_t bus = {
         .mosi_io_num = PIN_MOSI, .miso_io_num = -1,
@@ -39,8 +40,9 @@ esp_err_t st7735_init(void) {
     };
     TRY(spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_DISABLED));
     TRY(spi_bus_add_device(SPI3_HOST, &dev, &spi));
-    // TFT RES is externally tied to 3.3 V.
-    delay_ms(150);
+    TRY(gpio_set_level(PIN_RST, 1)); delay_ms(10);
+    TRY(gpio_set_level(PIN_RST, 0)); delay_ms(20);
+    TRY(gpio_set_level(PIN_RST, 1)); delay_ms(120);
     TRY(cmd(0x01,0,0)); delay_ms(150);
     TRY(cmd(0x11,0,0)); delay_ms(150);
     TRY(cmd(0xB1,(uint8_t[]){0x01,0x2C,0x2D},3));
