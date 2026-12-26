@@ -1,0 +1,247 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "7705a0c8-cc5b-4fff-8765-38dd7100044d")
+	(paper "A4")
+	(lib_symbols)
+	(sheet
+		(at 24.13 35.56)
+		(size 12.7 3.81)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "1334a485-c62b-4618-bdb6-110a8e40042b")
+		(property "Sheetname" "DIGITAL INPUTS"
+			(at 24.13 34.8484 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "DIGITAL_INPUTS.kicad_sch"
+			(at 24.13 39.9546 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 49.53 35.56)
+		(size 12.7 3.81)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "28937342-d2bb-47a8-a194-5902db667712")
+		(property "Sheetname" "RELAY OUTPUTS"
+			(at 49.53 34.8484 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "DIGITAL_OUTPUTS.kicad_sch"
+			(at 49.53 39.9546 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 49.53 22.86)
+		(size 12.7 3.81)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8b4b2d17-0fe5-4bfc-953b-dce3c69f576d")
+		(property "Sheetname" "POWER SUPPLY"
+			(at 49.53 22.1484 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "POWER_SUPPLY.kicad_sch"
+			(at 49.53 27.2546 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 21.59 43.18)
+		(size 17.78 6.35)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8ccfb95f-074a-4916-8874-b62532acdda4")
+		(property "Sheetname" "RS232"
+			(at 21.59 42.4684 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "RS232.kicad_sch"
+			(at 21.59 50.1146 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 22.86 21.59)
+		(size 16.51 5.08)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "928135c0-3b5d-42e2-8d70-f4e916b9e674")
+		(property "Sheetname" "ESP32"
+			(at 22.86 20.8784 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "ESP32.kicad_sch"
+			(at 22.86 27.2546 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "LC_1_4_4_1"
+				(path "/7705a0c8-cc5b-4fff-8765-38dd7100044d"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
