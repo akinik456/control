@@ -50,6 +50,8 @@ typedef struct {
 } lynra_field_config_t;
 
 esp_err_t lynra_display_show(lynra_screen_t screen);
+/* Select and render with fresh state in one operation; draws only target page. */
+esp_err_t lynra_display_update_page(lynra_screen_t screen, const lynra_display_state_t *state);
 esp_err_t lynra_display_set_layout(lynra_layout_t layout);
 /* Reconfiguring a field clears its previous value. Index: 0..3. */
 esp_err_t lynra_display_config_field(uint8_t index, const lynra_field_config_t *config);

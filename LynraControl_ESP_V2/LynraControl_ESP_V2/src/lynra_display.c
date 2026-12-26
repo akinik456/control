@@ -298,10 +298,16 @@ esp_err_t lynra_display_show(lynra_screen_t page) {
     if(page!=screen) { screen=page; valid=false; custom_valid=false; }
     return render_selected();
 }
-esp_err_t lynra_display_update(const lynra_display_state_t *s) {
-    if(!s || (unsigned)s->mode>LYNRA_PROGRAMMING ||
+esp_err_t lynra_display_update_page(lynra_screen_t page,const lynra_display_state_t *s) {
+    if((page!=LYNRA_SCREEN_STANDARD && page!=LYNRA_SCREEN_CUSTOM) ||
+       !s || (unsigned)s->mode>LYNRA_PROGRAMMING ||
        (s->seconds_of_day>=86400 && s->seconds_of_day!=LYNRA_CLOCK_UNAVAILABLE))
         return ESP_ERR_INVALID_ARG;
+    // Cache the new state and select the page before rendering once.
+    if(page!=screen) { screen=page; valid=false; custom_valid=false; }
     latest=*s; have_latest=true;
     return render_selected();
+}
+esp_err_t lynra_display_update(const lynra_display_state_t *s) {
+    return lynra_display_update_page(screen,s);
 }

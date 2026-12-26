@@ -17,10 +17,22 @@ constexpr uint8_t rotation = 0; // 0,1,2,3 = successive 90-degree turns.
 constexpr int spiFrequencyHz = 10000000;
 constexpr unsigned refreshMs = 200;
 
-// First live CUSTOM test. Restore STANDARD here if desired.
-// Page policy and persistent configuration will be added in the next steps.
-constexpr lynra_screen_t testScreen = LYNRA_SCREEN_CUSTOM;
+// First page-policy test. Next step will load these settings from NVS.
+enum class ScreenPolicy : uint8_t { Standard, Custom, Mix };
+constexpr ScreenPolicy screenPolicy = ScreenPolicy::Custom;
+constexpr uint32_t standardSeconds = 3;
+constexpr uint32_t customSeconds = 4;
 constexpr lynra_layout_t customLayout = LYNRA_LAYOUT_3;
+static_assert(rotation < 4, "Invalid TFT rotation");
+static_assert(standardSeconds > 0 && customSeconds > 0, "MIX duration must be positive");
+
+lynra_screen_t selectPage(ScreenPolicy policy, bool customReady, uint64_t elapsedMs) {
+    if (!customReady || policy == ScreenPolicy::Standard) return LYNRA_SCREEN_STANDARD;
+    if (policy == ScreenPolicy::Custom) return LYNRA_SCREEN_CUSTOM;
+    constexpr uint64_t standardMs = uint64_t(standardSeconds) * 1000;
+    constexpr uint64_t cycleMs = standardMs + uint64_t(customSeconds) * 1000;
+    return (elapsedMs % cycleMs < standardMs) ? LYNRA_SCREEN_STANDARD : LYNRA_SCREEN_CUSTOM;
+}
 
 enum class ValueFormat : uint8_t { SignedCount, Seconds1, Hours3 };
 struct Binding {
@@ -51,7 +63,7 @@ esp_err_t configureCustom() {
         err = lynra_display_config_field(static_cast<uint8_t>(i), &bindings[i].appearance);
         if (err != ESP_OK) return err;
     }
-    return lynra_display_show(LYNRA_SCREEN_CUSTOM);
+    return ESP_OK;
 }
 
 bool readBoundValue(const Binding &b, int64_t &value) {
@@ -113,7 +125,7 @@ bool wifiConnected() {
            state == WifiState::CloudOnline;
 }
 
-bool readDisplayState(lynra_display_state_t &state) {
+bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs) {
     DeviceApi::LiveSnapshot snapshot{};
     if (!DeviceApi::readLiveSnapshot(snapshot)) return false;
     // PROGRAMMING takes precedence; otherwise show manual mode if active.
@@ -123,6 +135,7 @@ bool readDisplayState(lynra_display_state_t &state) {
     else if (snapshot.state == 0) state.mode = LYNRA_STOP;
     else return false;
 
+    uptimeMs = snapshot.uptimeMs;
     state.inputs = static_cast<uint8_t>(snapshot.inputs & 0x0fU);
     state.outputs = static_cast<uint8_t>(snapshot.outputs & 0x0fU);
     state.wifi = wifiConnected();
@@ -156,25 +169,32 @@ void displayTask(void *) {
     ESP_LOGI(tag, "READY: SPI %d Hz, rotation %u", spiFrequencyHz,
              static_cast<unsigned>(rotation));
 
-    // Select the test page before any state has been rendered. If the
-    // custom configuration is invalid, fall back to the standard page.
-    bool customActive = false;
-    if (testScreen == LYNRA_SCREEN_CUSTOM) {
+    // Configuration only; no SPI drawing until the first valid snapshot.
+    bool customReady = false;
+    if (screenPolicy != ScreenPolicy::Standard) {
         const esp_err_t err = configureCustom();
-        customActive = err == ESP_OK;
-        if (!customActive) {
-            ESP_LOGE(tag, "CUSTOM config failed: %s", esp_err_to_name(err));
-            lynra_display_show(LYNRA_SCREEN_STANDARD);
-        }
+        customReady = err == ESP_OK;
+        if (!customReady)
+            ESP_LOGE(tag, "CUSTOM config failed, using STANDARD: %s", esp_err_to_name(err));
     }
+
+    bool haveEpoch = false;
+    uint64_t epochMs = 0;
     bool loggedError = false;
     for (;;) {
         lynra_display_state_t state{};
-        // The API releases its PLC mutex before any of the SPI calls below.
-        // On a busy snapshot, keep the last valid frame and retry next tick.
-        if (readDisplayState(state)) {
-            esp_err_t err = customActive ? updateCustom(state.mode) : ESP_OK;
-            if (err == ESP_OK) err = lynra_display_update(&state);
+        uint64_t uptimeMs = 0;
+        // The API releases its PLC mutex before any SPI calls.
+        // If busy, hold the last frame; schedule uses real monotonic time.
+        if (readDisplayState(state, uptimeMs)) {
+            if (!haveEpoch || uptimeMs < epochMs) {
+                epochMs = uptimeMs;
+                haveEpoch = true;
+            }
+            const lynra_screen_t page = selectPage(screenPolicy, customReady, uptimeMs - epochMs);
+            // Read action data only when CUSTOM is about to be drawn.
+            esp_err_t err = page == LYNRA_SCREEN_CUSTOM ? updateCustom(state.mode) : ESP_OK;
+            if (err == ESP_OK) err = lynra_display_update_page(page, &state);
             if (err != ESP_OK) {
                 if (!loggedError) ESP_LOGE(tag, "Render failed: %s", esp_err_to_name(err));
                 loggedError = true;
