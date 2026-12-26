@@ -42,4 +42,7 @@ bool read(Config &out, uint32_t &revision);
 // Save only when changed (or no valid persistent record exists).
 // RAM revision changes only after a successful write. No display/engine calls.
 bool save(const Config &config);
+enum class SaveResult : uint8_t { Ok, Invalid, Conflict, Busy, StorageError };
+// Compare expected RAM revision under the same mutex as the NVS write.
+SaveResult saveIfRevision(const Config &config, uint32_t expectedRevision, uint32_t &resultRevision);
 }

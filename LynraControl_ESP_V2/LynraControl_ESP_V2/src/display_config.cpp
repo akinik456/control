@@ -160,16 +160,22 @@ bool read(Config &out, uint32_t &revision) {
     return true;
 }
 
-bool save(const Config &config) {
+namespace {
+SaveResult saveInternal(const Config &config, bool checkRevision, uint32_t expectedRevision,
+                        uint32_t &resultRevision) {
     uint8_t raw[RecordBytes];
-    if (!encode(config, raw, sizeof raw)) return false;
-    // Store and publish a canonical copy, not caller-owned padding/unused fields.
+    if (!encode(config, raw, sizeof raw)) return SaveResult::Invalid;
     Config canonical{};
-    if (!decode(raw, sizeof raw, canonical)) return false;
-    if (!mutex || xSemaphoreTake(mutex, pdMS_TO_TICKS(1000)) != pdTRUE) return false;
+    if (!decode(raw, sizeof raw, canonical)) return SaveResult::Invalid;
+    if (!mutex || xSemaphoreTake(mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+        return SaveResult::Busy;
+    resultRevision = generation;
+    if (checkRevision && generation != expectedRevision) {
+        xSemaphoreGive(mutex); return SaveResult::Conflict;
+    }
     uint8_t previous[RecordBytes];
     const bool same = encode(current, previous, sizeof previous) && !memcmp(raw, previous, sizeof raw);
-    if (persisted && same) { xSemaphoreGive(mutex); return true; }
+    if (persisted && same) { xSemaphoreGive(mutex); return SaveResult::Ok; }
 
     Preferences prefs;
     bool ok = false;
@@ -181,8 +187,18 @@ bool save(const Config &config) {
         current = canonical;
         persisted = true;
         if (!same) ++generation;
+        resultRevision = generation;
     }
     xSemaphoreGive(mutex);
-    return ok;
+    return ok ? SaveResult::Ok : SaveResult::StorageError;
+}
+}
+bool save(const Config &config) {
+    uint32_t revision = 0;
+    return saveInternal(config, false, 0, revision) == SaveResult::Ok;
+}
+SaveResult saveIfRevision(const Config &config, uint32_t expectedRevision, uint32_t &resultRevision) {
+    resultRevision = 0;
+    return saveInternal(config, true, expectedRevision, resultRevision);
 }
 }

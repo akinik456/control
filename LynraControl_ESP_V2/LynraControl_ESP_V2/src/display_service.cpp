@@ -17,9 +17,6 @@ namespace {
 constexpr char tag[] = "LYNRA_TFT";
 constexpr int spiFrequencyHz = 10000000;
 constexpr unsigned refreshMs = 200;
-// Step-5 bench test only: first boot with no display record saves MIX 2/4.
-// Already saved or invalid records are never overwritten by this test.
-constexpr bool seedFirstBootTest = true;
 using DisplayConfig::Config;
 using DisplayConfig::Field;
 using DisplayConfig::Format;
@@ -221,14 +218,6 @@ bool displayServiceStart() {
         ESP_LOGI(tag, "DISPLAY NVS: LOADED");
     } else if (loaded == DisplayConfig::LoadResult::Missing) {
         ESP_LOGI(tag, "DISPLAY NVS: NO RECORD");
-        if (seedFirstBootTest) {
-            Config seed{};
-            DisplayConfig::defaults(seed);
-            seed.standardSeconds = 2;
-            seed.customSeconds = 4;
-            if (DisplayConfig::save(seed)) ESP_LOGI(tag, "DISPLAY NVS: TEST SETTINGS SAVED");
-            else ESP_LOGE(tag, "DISPLAY NVS: TEST SAVE FAILED");
-        }
     } else {
         ESP_LOGE(tag, "DISPLAY NVS: %s, using defaults",
                  loaded == DisplayConfig::LoadResult::Invalid ? "INVALID RECORD" : "STORAGE ERROR");

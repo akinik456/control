@@ -12,6 +12,9 @@
 
 
 #include "sdkconfig.h"
+#if defined(CONFIG_IDF_TARGET_ESP32)
+#include "display_ble.h"
+#endif
 #if defined(CONFIG_BT_NIMBLE_ENABLED)
 #include "esp_nimble_hci.h"
 #include "nimble/nimble_port.h"
@@ -443,6 +446,20 @@ static void processPacket(const std::string& value)
             ((uint32_t)data[19] << 16) |
             ((uint32_t)data[20] << 24);
 
+#if defined(CONFIG_IDF_TARGET_ESP32)
+        // Display settings cannot interleave a program, OTA or restart.
+        // The existing DeviceAccess mutex serializes worker/timeout/reset.
+        if (DisplayBle::isCommand(type)) {
+            const bool allowed = DeviceConfig::hardwareReady() && !restartPending &&
+                !fwReady && !FirmwareUpdate::active() && !DeviceApi::programActive() &&
+                DeviceAccess::currentLock() == Lock::None;
+            DisplayBle::handle(type,seq,data+23,uint16_t(data[21]) | (uint16_t(data[22])<<8),
+                               millis(),allowed,sendReadFrame);
+            unlockAccess(); return;
+        }
+        if (type == 0x10 || type == 0x51 || type == 0x38)
+            DisplayBle::reset();
+#endif
         if (!DeviceConfig::hardwareReady() && type != 0x01 && type != 0x31 && type != 0x38 &&
             type != 0x62 && type != 0x70 && type != 0x72 && type != 0x74 && type != 0x76 &&
             type != 0x80 && type != 0x82 && type != 0x84) {
@@ -1013,6 +1030,9 @@ static void bleWorkerTask(void*)
                 }
                 Serial.println("BLE CLIENT DISCONNECTED");
                 clearProductionTransfer();
+#if defined(CONFIG_IDF_TARGET_ESP32)
+                DisplayBle::reset();
+#endif
                 if (FirmwareUpdate::active()) fwAbort();
                 DeviceApi::clearProgramRead(BLE_CHANNEL);
                 DeviceApi::abortProgram(BLE_CHANNEL);
@@ -1094,6 +1114,9 @@ void bleLoop()
         return;
 
     expireProductionTransfer();
+#if defined(CONFIG_IDF_TARGET_ESP32)
+    DisplayBle::expire(millis());
+#endif
     DeviceApi::serviceManualTimeout();
     if (FirmwareUpdate::active() && (uint32_t)(millis()-fwLastMs)>FW_TIMEOUT_MS) fwAbort();
 
