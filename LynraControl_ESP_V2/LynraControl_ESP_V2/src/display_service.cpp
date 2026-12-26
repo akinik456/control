@@ -8,12 +8,103 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <time.h>
+#include <stdio.h>
+#include "lynra_PLC_engine.h"
 
 namespace {
 constexpr char tag[] = "LYNRA_TFT";
 constexpr uint8_t rotation = 0; // 0,1,2,3 = successive 90-degree turns.
 constexpr int spiFrequencyHz = 10000000;
 constexpr unsigned refreshMs = 200;
+
+// First live CUSTOM test. Restore STANDARD here if desired.
+// Page policy and persistent configuration will be added in the next steps.
+constexpr lynra_screen_t testScreen = LYNRA_SCREEN_CUSTOM;
+constexpr lynra_layout_t customLayout = LYNRA_LAYOUT_3;
+
+enum class ValueFormat : uint8_t { SignedCount, Seconds1, Hours3 };
+struct Binding {
+    uint8_t rule; // One-based rule number, as in mobile/serial menus.
+    uint8_t action; // One-based function number.
+    LynraActionType expectedType;
+    LynraFieldId field;
+    ValueFormat format;
+    lynra_field_config_t appearance;
+};
+
+constexpr Binding bindings[] = {
+    {1, 1, LYNRA_COUNTER_UP_DOWN, LYNRA_FIELD_COUNTER_VALUE, ValueFormat::SignedCount,
+     {"ÜRETİM", "ADET", LYNRA_VALUE_INT32, 0, 3, 0x07E0}},
+    {2, 1, LYNRA_TIMER_STOPWATCH, LYNRA_FIELD_ELAPSED_MS, ValueFormat::Seconds1,
+     {"SÜRE", "SN", LYNRA_VALUE_TEXT, 0, 2, 0x07FF}},
+    {3, 1, LYNRA_COUNTER_HOURS, LYNRA_FIELD_HOURS_TOTAL_MS, ValueFormat::Hours3,
+     {"ÇALIŞMA", "SAAT", LYNRA_VALUE_TEXT, 0, 2, 0xFFE0}}
+};
+constexpr size_t bindingCount = sizeof(bindings) / sizeof(bindings[0]);
+static_assert(bindingCount == static_cast<size_t>(customLayout), "CUSTOM layout mismatch");
+static_assert(bindingCount <= LYNRA_FIELD_COUNT, "CUSTOM field count");
+
+esp_err_t configureCustom() {
+    esp_err_t err = lynra_display_set_layout(customLayout);
+    if (err != ESP_OK) return err;
+    for (size_t i = 0; i < bindingCount; ++i) {
+        err = lynra_display_config_field(static_cast<uint8_t>(i), &bindings[i].appearance);
+        if (err != ESP_OK) return err;
+    }
+    return lynra_display_show(LYNRA_SCREEN_CUSTOM);
+}
+
+bool readBoundValue(const Binding &b, int64_t &value) {
+    if (!b.rule || !b.action) return false;
+    DeviceApi::ActionValues data{};
+    DeviceApi::readActionValues(b.rule - 1, b.action - 1, data);
+    // Reject missing programs, unavailable fields and wrong function types.
+    if (data.status != 0 || data.type != static_cast<uint8_t>(b.expectedType) ||
+        data.count > sizeof(data.items) / sizeof(data.items[0])) return false;
+    for (uint8_t i = 0; i < data.count; ++i) {
+        if (data.items[i].id == static_cast<uint8_t>(b.field)) {
+            value = data.items[i].value;
+            return true;
+        }
+    }
+    return false;
+}
+
+esp_err_t setBoundValue(uint8_t i, ValueFormat format, int64_t value) {
+    if (format == ValueFormat::SignedCount) {
+        if (value < INT32_MIN || value > INT32_MAX)
+            return lynra_display_clear_field_value(i);
+        return lynra_display_set_int32(i, static_cast<int32_t>(value));
+    }
+    if (value < 0) return lynra_display_clear_field_value(i);
+    // Exact integer conversion (truncate, not round). No float precision loss
+    // when displaying a long-running 64-bit millisecond counter.
+    const auto ms = static_cast<unsigned long long>(value);
+    char buf[LYNRA_TEXT_CAP];
+    int n;
+    if (format == ValueFormat::Seconds1) {
+        n = snprintf(buf, sizeof buf, "%llu.%01llu", ms / 1000, (ms % 1000) / 100);
+    } else {
+        n = snprintf(buf, sizeof buf, "%llu.%03llu", ms / 3600000, (ms % 3600000) / 3600);
+    }
+    if (n < 0 || static_cast<size_t>(n) >= sizeof buf)
+        return lynra_display_clear_field_value(i);
+    return lynra_display_set_text(i, buf);
+}
+
+esp_err_t updateCustom(lynra_mode_t mode) {
+    for (size_t i = 0; i < bindingCount; ++i) {
+        const uint8_t index = static_cast<uint8_t>(i);
+        int64_t value = 0;
+        // Avoid reading a program while it is being replaced. A missing/no
+        // longer matching action must show --, not an old or invented count.
+        const esp_err_t err = mode != LYNRA_PROGRAMMING && readBoundValue(bindings[i], value)
+            ? setBoundValue(index, bindings[i].format, value)
+            : lynra_display_clear_field_value(index);
+        if (err != ESP_OK) return err;
+    }
+    return ESP_OK;
+}
 
 bool wifiConnected() {
     const auto state = wifiInterfaceGetState();
@@ -65,13 +156,25 @@ void displayTask(void *) {
     ESP_LOGI(tag, "READY: SPI %d Hz, rotation %u", spiFrequencyHz,
              static_cast<unsigned>(rotation));
 
+    // Select the test page before any state has been rendered. If the
+    // custom configuration is invalid, fall back to the standard page.
+    bool customActive = false;
+    if (testScreen == LYNRA_SCREEN_CUSTOM) {
+        const esp_err_t err = configureCustom();
+        customActive = err == ESP_OK;
+        if (!customActive) {
+            ESP_LOGE(tag, "CUSTOM config failed: %s", esp_err_to_name(err));
+            lynra_display_show(LYNRA_SCREEN_STANDARD);
+        }
+    }
     bool loggedError = false;
     for (;;) {
         lynra_display_state_t state{};
         // The API releases its PLC mutex before any of the SPI calls below.
         // On a busy snapshot, keep the last valid frame and retry next tick.
         if (readDisplayState(state)) {
-            const esp_err_t err = lynra_display_update(&state);
+            esp_err_t err = customActive ? updateCustom(state.mode) : ESP_OK;
+            if (err == ESP_OK) err = lynra_display_update(&state);
             if (err != ESP_OK) {
                 if (!loggedError) ESP_LOGE(tag, "Render failed: %s", esp_err_to_name(err));
                 loggedError = true;
