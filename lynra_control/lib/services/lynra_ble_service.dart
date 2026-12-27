@@ -8,6 +8,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/control_program.dart';
+import '../models/display_settings.dart';
 
 class LynraBleService extends ChangeNotifier {
   static final LynraBleService instance = LynraBleService._();
@@ -256,7 +257,10 @@ class LynraBleService extends ChangeNotifier {
     type == 0x79 ||
     type == 0x7B ||
     type == 0x7D ||
-    type == 0x7F) {
+    type == 0x7F ||
+    type == 0x91 ||
+    type == 0x93 ||
+    type == 0x9A) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -903,6 +907,181 @@ Future<bool> setRs232Events(bool enabled) async {
   }
   return data[0] == 1;
 }
+
+  // TFT V1: use the same pending-response slot and exclusive command gate
+  // as program/OTA/I/O. Retries intentionally keep the same sequence number.
+  bool get supportsDisplaySettings =>
+      isConnected && hardwareReady && deviceTarget == 'ESP32';
+
+  void _checkDisplayLink(BluetoothCharacteristic rx) {
+    if (_disposed || !supportsDisplaySettings || !identical(connectedRx, rx)) {
+      throw StateError('TFT BLE disconnected');
+    }
+  }
+
+  Future<T> _withDisplay<T>(
+      Future<T> Function(BluetoothCharacteristic rx, int chunk) operation) async {
+    final rx = connectedRx;
+    if (_disposed || !supportsDisplaySettings || rx == null ||
+        connecting || commandBusy || pendingAck != null) {
+      throw StateError('TFT BLE device not ready');
+    }
+    _update(() => commandBusy = true);
+    try {
+      while (_ioResponse != null) {
+        _checkDisplayLink(rx);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      _checkDisplayLink(rx);
+      final mtu = connectedDevice?.mtuNow ?? 23;
+      if (mtu < 46) throw StateError('TFT requires ATT MTU >= 46 (MTU=$mtu)');
+      final chunk = (mtu - 37).clamp(1, 192).toInt();
+      return await operation(rx, chunk);
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
+
+  Future<List<int>> _displayRequest(BluetoothCharacteristic rx,
+      int command, int reply, int seq, List<int> payload) async {
+    final response = Completer<List<int>>();
+    _readSeq = seq;
+    _readType = reply;
+    _readResponse = response;
+    try {
+      final frame = buildFrame(command, seq, payload);
+      for (var attempt = 0; attempt < 3; attempt++) {
+        _checkDisplayLink(rx);
+        if (!response.isCompleted) await rx.write(frame);
+        try {
+          final data = await response.future.timeout(const Duration(seconds: 3));
+          _checkDisplayLink(rx);
+          return data;
+        } on TimeoutException {
+          debugPrint('TFT TIMEOUT: CMD=$command SEQ=$seq');
+        }
+      }
+      throw TimeoutException('TFT command 0x${command.toRadixString(16)}');
+    } finally {
+      _readSeq = null;
+      _readType = null;
+      _readResponse = null;
+    }
+  }
+
+  int _tftU16(List<int> p, int o) => p[o] | (p[o+1] << 8);
+  int _tftU32(List<int> p, int o) =>
+      p[o] | (p[o+1] << 8) | (p[o+2] << 16) | (p[o+3] << 24);
+  List<int> _tftLe(int value, int size) =>
+      [for (var i = 0; i < size; i++) (value >> (8*i)) & 255];
+
+  void _tftStatus(int status) {
+    const reasons = ['OK', 'INVALID', 'BUSY', 'NO_SESSION', 'CONFLICT',
+      'OFFSET', 'CRC', 'STORAGE'];
+    if (status != 0) {
+      throw StateError('TFT: ${status < reasons.length ? reasons[status] : status}');
+    }
+  }
+
+  Future<DisplaySettings> _readDisplayLocked(
+      BluetoothCharacteristic rx, int chunk) async {
+    final seq = nextSeq++;
+    final info = await _displayRequest(rx, 0x90, 0x91, seq, []);
+    if (info.length != 16) throw const FormatException('TFT INFO');
+    _tftStatus(info[0]);
+    final size = _tftU16(info, 2);
+    final crc = _tftU32(info, 4);
+    final revision = _tftU32(info, 8);
+    final token = _tftU32(info, 12);
+    if (info[1] != 1 || size != DisplaySettings.recordSize || token != seq) {
+      throw const FormatException('TFT record version, size or token');
+    }
+    final bytes = <int>[];
+    while (bytes.length < size) {
+      final offset = bytes.length;
+      final count = (size - offset).clamp(1, chunk).toInt();
+      final data = await _displayRequest(rx, 0x92, 0x93, nextSeq++,
+          [..._tftLe(token, 4), ..._tftLe(offset, 2), count]);
+      if (data.length < 7) throw const FormatException('TFT DATA');
+      _tftStatus(data[0]);
+      if (_tftU32(data, 1) != token || _tftU16(data, 5) != offset ||
+          data.length != 7 + count) {
+        throw const FormatException('TFT DATA offset/token/length');
+      }
+      bytes.addAll(data.sublist(7));
+    }
+    if (calculateCRC32(bytes) != crc) throw const FormatException('TFT record CRC');
+    return DisplaySettings(bytes, revision);
+  }
+
+  Future<DisplaySettings> readDisplaySettings() =>
+      _withDisplay(_readDisplayLocked);
+
+  (int, int) _tftWriteReply(List<int> p, int command, int token) {
+    if (p.length != 12 || p[0] != command) {
+      throw const FormatException('TFT WRITE reply');
+    }
+    _tftStatus(p[1]);
+    if (_tftU32(p, 2) != token) throw const FormatException('TFT transaction ID');
+    return (_tftU16(p, 6), _tftU32(p, 8));
+  }
+
+  Future<DisplaySettings> saveDisplaySettings(
+      DisplaySettings original, DisplaySettings desired) =>
+      _withDisplay((rx, chunk) async {
+    // Verify that the editing snapshot is still current, including after
+    // a device reboot (RAM revision alone is not globally unique).
+    final fresh = await _readDisplayLocked(rx, chunk);
+    if (fresh.revision != original.revision ||
+        !listEquals(fresh.bytes, original.bytes)) {
+      throw StateError('TFT: CONFLICT');
+    }
+    final bytes = desired.bytes;
+    final token = nextSeq++;
+    bool committed = false;
+    try {
+      final begin = await _displayRequest(rx, 0x94, 0x9a, token, [
+        ..._tftLe(fresh.revision, 4), ..._tftLe(bytes.length, 2),
+        ..._tftLe(calculateCRC32(bytes), 4),
+      ]);
+      final beginReply = _tftWriteReply(begin, 0x94, token);
+      if (beginReply.$1 != 0 || beginReply.$2 != fresh.revision) {
+        throw const FormatException('TFT BEGIN reply');
+      }
+      var offset = 0;
+      while (offset < bytes.length) {
+        final count = (bytes.length - offset).clamp(1, chunk).toInt();
+        final data = await _displayRequest(rx, 0x96, 0x9a, nextSeq++, [
+          ..._tftLe(token, 4), ..._tftLe(offset, 2),
+          ...bytes.sublist(offset, offset + count),
+        ]);
+        final ack = _tftWriteReply(data, 0x96, token);
+        if (ack.$1 != offset + count || ack.$2 != fresh.revision) {
+          throw const FormatException('TFT WRITE offset');
+        }
+        offset += count;
+      }
+      final end = await _displayRequest(
+          rx, 0x98, 0x9a, nextSeq++, _tftLe(token, 4));
+      final ack = _tftWriteReply(end, 0x98, token);
+      if (ack.$1 != bytes.length) throw const FormatException('TFT END length');
+      committed = true;
+      final actual = await _readDisplayLocked(rx, chunk);
+      if (!listEquals(bytes, actual.bytes) || actual.revision != ack.$2) {
+        throw StateError('TFT write verification failed');
+      }
+      return actual;
+    } catch (_) {
+      if (!committed && isConnected && identical(connectedRx, rx)) {
+        try {
+          await _displayRequest(rx, 0x9c, 0x9a, nextSeq++, _tftLe(token, 4));
+        } catch (_) {
+          // Firmware clears any incomplete transaction on disconnect/timeout.
+        }
+      }
+      rethrow;
+    }
+  });
 
   Future<List<int>> readIoSettings() async {
     final data = await _requestWifiPacket(0x78, []);

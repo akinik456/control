@@ -7,6 +7,7 @@ import '../core/theme/app_preferences.dart';
 import '../services/lynra_ble_service.dart';
 import 'ble_connection_page.dart';
 import 'modbus_settings_page.dart';
+import 'display_settings_page.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/cloud_device_service.dart';
@@ -888,6 +889,28 @@ Card(child: ListTile(
     }
   } : null,
 )),
+if (_ble.supportsDisplaySettings) ...[
+  const SizedBox(height: 12),
+  Card(child: ListTile(
+    leading: const Icon(Icons.monitor),
+    title: Text(tr('Ekran Ayarları', 'Display Settings')),
+    trailing: const Icon(Icons.chevron_right),
+    enabled: !_loading && !_ble.commandBusy && !_ble.connecting,
+    onTap: !_loading && !_ble.commandBusy && !_ble.connecting ? () async {
+      _wifiStatusTimer?.cancel();
+      try {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const DisplaySettingsPage(),
+        ));
+      } finally {
+        if (mounted) {
+          _wifiStatusTimer = Timer.periodic(
+            const Duration(seconds: 2), (_) => _pollWifiState());
+        }
+      }
+    } : null,
+  )),
+],
 const SizedBox(height: 12),
 _wifiLicenseCard(),
 if (_wifiLicensed == true) ...[
