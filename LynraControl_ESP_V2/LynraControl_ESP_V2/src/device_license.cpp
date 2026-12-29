@@ -6,43 +6,19 @@
 #include <mbedtls/ecdsa.h>
 #include <mbedtls/sha256.h>
 #include <mbedtls/base64.h>
-#include <atomic>
 
-namespace
-{
-    std::atomic<bool> wifiEnabled{false};
-}
-
+// Wi-Fi is a standard feature on all LynraControl devices.
+// Keep legacy signed codes only for the existing cloud registration protocol.
 bool DeviceLicense_Init()
 {
-    wifiEnabled = false;
-
-    Preferences prefs;
-
-    if (!prefs.begin("license", false))
-        return false;
-
-    String code = prefs.getString("wifiCode", "");
-
-    prefs.end();
-
-    if (!code.isEmpty())
-    {
-        wifiEnabled =
-            DeviceLicense_VerifyWifiCode(code.c_str());
-    }
-
-    Serial.printf(
-        "LICENSE: WIFI %s\n",
-        wifiEnabled ? "ENABLED" : "DISABLED"
-    );
-
+    Serial.println("WIFI: STANDARD FEATURE (NO LICENSE REQUIRED)");
     return true;
 }
 
 bool DeviceLicense_IsWifiEnabled()
 {
-    return wifiEnabled;
+    // Backward-compatible BLE status: Wi-Fi is available on every device.
+    return true;
 }
 
 bool DeviceLicense_VerifyWifiCode(const char *code)
@@ -179,9 +155,7 @@ bool DeviceLicense_SaveWifiCode(const char *code)
     if (written != 86)
         return false;
 
-    wifiEnabled = true;
-
-    Serial.println("LICENSE: WIFI ENABLED");
+    Serial.println("REGISTRY: LEGACY WIFI CODE SAVED");
 
     return true;
 }
@@ -191,9 +165,6 @@ bool DeviceLicense_ReadWifiCode(char *dest, size_t capacity)
         return false;
 
     dest[0] = '\0';
-
-    if (!DeviceLicense_IsWifiEnabled())
-        return false;
 
     Preferences prefs;
 

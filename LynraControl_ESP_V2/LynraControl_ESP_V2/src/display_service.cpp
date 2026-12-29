@@ -147,7 +147,7 @@ void displayTask(void *) {
     uint32_t revision = 0;
     DisplayConfig::read(active, revision);
     const st7735_config_t config = {
-        SPI3_HOST,
+        SPI2_HOST, // HSPI: SCK GPIO14, MOSI GPIO13
         static_cast<gpio_num_t>(BoardPins::tftSck),
         static_cast<gpio_num_t>(BoardPins::tftMosi),
         static_cast<gpio_num_t>(BoardPins::tftCs),

@@ -8,7 +8,8 @@
 #include "firebase_device_registry.h"
 #include "firebase_session.h"
 #include "device_api.h"
-#include "device_license.h"
+#include "device_identity.h"
+#include <mbedtls/platform_util.h>
 
 namespace
 {
@@ -68,21 +69,24 @@ void FirebaseDeviceRegistry_Poll()
         info.deviceId[4], info.deviceId[5]);
 
     char pairingCode[20];
-    char activationCode[87];
+    char productionProof[65];
 
     if (!DeviceApi::readPairingCode(
             pairingCode, sizeof(pairingCode)))
         return;
 
-    if (!DeviceLicense_ReadWifiCode(
-            activationCode, sizeof(activationCode)))
+    if (!DeviceIdentity_CreateRegistrationProof(
+            uid.c_str(), productionProof, sizeof(productionProof)))
+    {
+        Serial.println("[REGISTRY] PRODUCTION PROOF UNAVAILABLE");
         return;
+    }
 
     JsonDocument doc;
 
     doc["deviceId"] = deviceId;
     doc["pairingCode"] = pairingCode;
-    doc["activationCode"] = activationCode;
+    doc["productionProof"] = productionProof;
     doc["model"] = info.model;
     doc["serialNumber"] = info.serial;
     doc["hardwareVersion"] = info.hardware;
@@ -90,6 +94,8 @@ void FirebaseDeviceRegistry_Poll()
 
     String body;
     serializeJson(doc, body);
+    doc.clear();
+    mbedtls_platform_zeroize(productionProof, sizeof(productionProof));
 
     WiFiClientSecure client;
     if (!FirebaseTls_Prepare(client)) return;
@@ -104,11 +110,18 @@ void FirebaseDeviceRegistry_Poll()
 
     http.addHeader("Content-Type", "application/json");
     http.addHeader("Authorization", "Bearer " + token);
+		
+		Serial.printf("[REGISTRY] MAC=%s UID=%s\n",
+              deviceId, uid.c_str());
 
     const int httpCode = http.POST(body);
 
     Serial.printf("[REGISTRY] HTTP=%d\n", httpCode);
-
+			if (httpCode == 409)
+    Serial.printf("[REGISTRY] ERROR: %s\n",
+                  http.getString().c_str());
+									
+									
     if (httpCode == 200)
     {
         JsonDocument response;

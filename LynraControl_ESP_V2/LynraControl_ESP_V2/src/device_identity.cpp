@@ -202,3 +202,43 @@ bool DeviceIdentity_Activate(const uint8_t* record, size_t length) {
     if(ok) Serial.println("IDENTITY: PRODUCTION SAVED - REBOOT REQUIRED");
     return ok;
 }
+
+// Prove possession of the factory-generated device secret without exposing it.
+// The proof is scoped to this device and its authenticated Firebase UID.
+bool DeviceIdentity_CreateRegistrationProof(const char* authUid, char* dest, size_t capacity) {
+    if (!dest || capacity < 65) return false;
+    dest[0] = 0;
+    if (!authUid || !DeviceIdentity_IsActivated()) return false;
+    const size_t uidLength = strlen(authUid);
+    if (!uidLength || uidLength > 128) return false;
+    char id[13];
+    if (!deviceId(id)) return false;
+    char message[192];
+    const int n = snprintf(message, sizeof(message),
+        "LYNRACONTROL|V1|%s|REGISTER|%s", id, authUid);
+    if (n < 0 || size_t(n) >= sizeof(message)) return false;
+
+    Preferences prefs;
+    if (!prefs.begin("identity", true)) return false;
+    uint8_t record[kProductionRecordMax] = {};
+    const size_t length = prefs.getBytesLength(RecordKey);
+    const bool read = length >= HeaderSize + SignatureSize &&
+        length <= sizeof(record) && prefs.getBytes(RecordKey, record, length) == length;
+    prefs.end();
+    uint8_t digest[32] = {};
+    const auto* md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    const bool ok = read && verifyRecord(record, length) && md &&
+        mbedtls_md_hmac(md, record + 2, 16,
+            reinterpret_cast<const uint8_t*>(message), size_t(n), digest) == 0;
+    mbedtls_platform_zeroize(record, sizeof(record));
+    if (ok) {
+        constexpr char hex[] = "0123456789abcdef";
+        for (size_t i = 0; i < sizeof(digest); ++i) {
+            dest[i*2] = hex[digest[i] >> 4];
+            dest[i*2+1] = hex[digest[i] & 15];
+        }
+        dest[64] = 0;
+    }
+    mbedtls_platform_zeroize(digest, sizeof(digest));
+    return ok;
+}

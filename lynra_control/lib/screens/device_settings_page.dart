@@ -32,10 +32,7 @@ class _DeviceSettingsPageState
   bool? _rs232Events;
   bool _savingRs232 = false;
   bool _loading = false;
-	bool? _wifiLicensed;
-bool _activating = false;
 
-final _activationController = TextEditingController();
 final _ssidController = TextEditingController();
 final _passwordController = TextEditingController();
 
@@ -78,9 +75,7 @@ bool _readingWifiState = false;
         _rs232Events = null;
         _deviceId = null;
         _pairingCode = null;
-				_wifiLicensed = null;
 				_wifiState = null;
-_activationController.clear();
 _ssidController.clear();
 _passwordController.clear();
 _hidePassword = true;
@@ -118,15 +113,9 @@ _hidePassword = true;
       if (!mounted ||
           !_ble.isConnected ||
           _ble.connectedDevice != device) return;
-			final wifiLicensed = await _ble.readWifiLicense();
-
-if (!mounted ||
-    !_ble.isConnected ||
-    _ble.connectedDevice != device) return;
       setState(() {
   _deviceId = deviceId;
   _pairingCode = pairingCode;
-  _wifiLicensed = wifiLicensed;
 });
       // Older firmware may not support this setting; retain other device info.
       try {
@@ -159,9 +148,7 @@ if (!mounted ||
       _ble.connecting ||
       _ble.commandBusy ||
       _ble.pendingAck != null ||
-      _wifiLicensed != true ||
       _loading ||
-      _activating ||
       _savingWifi ||
       _savingRs232 ||
       _readingWifiState) return;
@@ -189,7 +176,7 @@ if (!mounted ||
   }
 }
   Future<void> _setRs232Events(bool enabled) async {
-    if (_savingRs232 || _loading || _savingWifi || _activating ||
+    if (_savingRs232 || _loading || _savingWifi ||
         !_ble.isConnected || _rs232Events == null) return;
     final device = _ble.connectedDevice;
     bool valid() => mounted && _ble.isConnected && _ble.connectedDevice == device;
@@ -219,7 +206,7 @@ if (!mounted ||
   Widget _rs232EventsCard() {
     final canChange = _ble.isConnected && _rs232Events != null &&
         (!_ble.commandBusy || _readingWifiState) && !_loading &&
-        !_savingRs232 && !_savingWifi && !_activating;
+        !_savingRs232 && !_savingWifi;
     return Card(
       child: SwitchListTile(
         secondary: const Icon(Icons.cable),
@@ -247,9 +234,7 @@ if (!mounted ||
       _ble.commandBusy ||
       _loading ||
       _savingWifi ||
-      _savingRs232 ||
-      _activating ||
-      _wifiLicensed != true) return;
+      _savingRs232) return;
 
   final ssid = _ssidController.text;
   final password = _passwordController.text;
@@ -318,85 +303,6 @@ if (!mounted ||
   } finally {
     if (mounted) {
       setState(() => _savingWifi = false);
-    }
-  }
-}
-	Future<void> _activateWifi() async {
-  if (!_ble.isConnected ||
-      _ble.commandBusy ||
-      _activating ||
-      _savingRs232 ||
-      _loading ||
-      _wifiLicensed != false) return;
-
-  final code = _activationController.text.trim();
-
-  if (!RegExp(r'^[A-Za-z0-9_-]{86}$').hasMatch(code)) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr(
-          'Geçersiz aktivasyon kodu.',
-          'Invalid activation code.',
-        )),
-      ),
-    );
-    return;
-  }
-
-  final device = _ble.connectedDevice;
-
-  setState(() => _activating = true);
-
-  try {
-    final success = await _ble.activateWifiLicense(code);
-
-    if (!mounted ||
-        !_ble.isConnected ||
-        _ble.connectedDevice != device) return;
-
-    if (!success) {
-      throw StateError('Activation rejected');
-    }
-
-    final licensed = await _ble.readWifiLicense();
-
-    if (!mounted ||
-        !_ble.isConnected ||
-        _ble.connectedDevice != device) return;
-
-    setState(() {
-      _wifiLicensed = licensed;
-
-      if (licensed) {
-        _activationController.clear();
-      }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          licensed
-              ? tr('Wi-Fi lisansı etkinleştirildi.',
-                   'Wi-Fi license activated.')
-              : tr('Lisans doğrulanamadı.',
-                   'License could not be verified.'),
-        ),
-      ),
-    );
-  } catch (e) {
-    if (mounted && _ble.isConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr(
-            'Lisans aktivasyonu başarısız.',
-            'License activation failed.',
-          )),
-        ),
-      );
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _activating = false);
     }
   }
 }
@@ -579,10 +485,8 @@ Color _wifiStateColor() {
   final canSave = _ble.isConnected &&
       (!_ble.commandBusy || _readingWifiState) &&
       !_loading &&
-      !_activating &&
       !_savingWifi &&
-      !_savingRs232 &&
-      _wifiLicensed == true;
+      !_savingRs232;
 
   return Card(
     child: Column(
@@ -681,84 +585,6 @@ Color _wifiStateColor() {
     ),
   );
 }
-Widget _wifiLicenseCard() {
-  final licensed = _wifiLicensed;
-
-  final canActivate = _ble.isConnected &&
-      !_ble.commandBusy &&
-      !_loading &&
-      !_activating &&
-      !_savingRs232 &&
-      licensed == false;
-
-  return Card(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          leading: const Icon(Icons.wifi),
-          title: Text(
-            tr('Wi-Fi Lisansı', 'Wi-Fi License'),
-          ),
-          subtitle: Text(
-            licensed == null
-                ? '—'
-                : licensed
-                    ? tr('Aktif', 'Active')
-                    : tr('Aktif değil', 'Inactive'),
-          ),
-          trailing: licensed == true
-              ? const Icon(
-                  Icons.check_circle_outline,
-                  color: Colors.green,
-                )
-              : null,
-        ),
-
-        if (licensed == false) ...[
-          const Divider(height: 1),
-
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _activationController,
-                  enabled: canActivate,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: tr(
-                      'Aktivasyon Kodu',
-                      'Activation Code',
-                    ),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                FilledButton(
-                  onPressed:
-                      canActivate ? _activateWifi : null,
-                  child: Text(
-                    _activating
-                        ? tr('Etkinleştiriliyor...',
-                             'Activating...')
-                        : tr('Lisansı Etkinleştir',
-                             'Activate License'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-}
   Widget _infoRow(String label, String? value) {
     return ListTile(
       title: Text(label),
@@ -783,7 +609,6 @@ void dispose() {
 _wifiStatusTimer?.cancel();
   _ble.removeListener(_onBleChanged);
 
-  _activationController.dispose();
   _ssidController.dispose();
   _passwordController.dispose();
 
@@ -912,11 +737,7 @@ if (_ble.supportsDisplaySettings) ...[
   )),
 ],
 const SizedBox(height: 12),
-_wifiLicenseCard(),
-if (_wifiLicensed == true) ...[
-  const SizedBox(height: 12),
-  _wifiConfigCard(),
-],
+_wifiConfigCard(),
 
   const SizedBox(height: 12),
 

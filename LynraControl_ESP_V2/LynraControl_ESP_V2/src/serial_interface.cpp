@@ -9,13 +9,9 @@
 #include <stdio.h>
 
 namespace {
-#if defined(CONFIG_IDF_TARGET_ESP32)
-static_assert(BoardPins::rs232Uart == 1, "RS232 UART assignment");
-HardwareSerial &rs232 = Serial1;
-#else
+// Both supported targets now use UART2 for RS232.
 static_assert(BoardPins::rs232Uart == 2, "RS232 UART assignment");
 HardwareSerial &rs232 = Serial2;
-#endif
 constexpr size_t kLineSize = 64;
 constexpr size_t kRxBudget = 64;
 char line[kLineSize];

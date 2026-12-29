@@ -4,7 +4,6 @@
 #include "wifi_config_store.h"
 #include "firebase_session.h"
 #include "firebase_live_publisher.h"
-#include "device_license.h"
 #include <atomic>
 #include <string.h>
 #include "firebase_device_registry.h"
@@ -201,13 +200,6 @@ else
 
 bool wifiInterfaceInit()
 {
-    if (!DeviceLicense_IsWifiEnabled())
-    {
-        Serial.println("[WIFI] DISABLED BY LICENSE");
-				wifiState = WifiState::Disabled;
-        return true;
-    }
-
     if (wifiTaskStarted.load())
         return true;
 

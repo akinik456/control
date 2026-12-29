@@ -17,3 +17,6 @@ const ProductionIdentity& DeviceIdentity_Get();
 // Complete signed record; successful activation takes effect after reboot.
 // Serialize callers. No legacy production record support.
 bool DeviceIdentity_Activate(const uint8_t* record, size_t length);
+
+// 64 lowercase hex characters plus NUL; never export the production secret.
+bool DeviceIdentity_CreateRegistrationProof(const char* authUid, char* dest, size_t capacity);

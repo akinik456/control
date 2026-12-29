@@ -674,13 +674,13 @@
         "uuid": "b653d6d0-66bd-44f9-b25b-d6f61a0c1d7b"
       }
     ],
-    "used_designators": "#PWR27-30,C11-13,FL1-2,U6-7,J1-4",
+    "used_designators": "D15-16,#PWR13-14,#PWR24-31,#PWR58,#PWR67-71,#PWR88-91,#PWR98-99,C8-15,C25-26,FL1-2,U1-2,U5-7,J1-6,F1,RV1,Q5,R9-13,R30-31,R36-41,TH3-4,L1-2",
     "variants": []
   },
   "sheets": [
     [
       "b653d6d0-66bd-44f9-b25b-d6f61a0c1d7b",
-      "Kök"
+      "LC_1_4_4_1_PS"
     ]
   ],
   "text_variables": {},

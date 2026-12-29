@@ -146,9 +146,6 @@ return true;
         DeviceAccess::Lock::None)
         return false;
 
-    if (!DeviceLicense_IsWifiEnabled())
-        return false;
-
     if (!WifiConfig_Save(ssid, password))
     return false;
 

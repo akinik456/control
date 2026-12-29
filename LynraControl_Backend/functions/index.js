@@ -7,6 +7,7 @@ const {getFirestore, Timestamp, FieldValue} = require('firebase-admin/firestore'
 const {getDatabaseWithUrl} = require('firebase-admin/database');
 const {randomInt, randomBytes, createHash, createHmac} = require('node:crypto');
 const {verifyWifiLicense} = require('./license');
+const {verifyProductionRegistration} = require('./production_registration');
 const {onDocumentUpdated} = require('firebase-functions/v2/firestore');
 initializeApp();
 
@@ -59,6 +60,7 @@ exports.registerDevice = endpoint(async req => {
     deviceId,
     pairingCode,
     activationCode,
+    productionProof,
     model,
     serialNumber,
     hardwareVersion,
@@ -92,9 +94,6 @@ exports.registerDevice = endpoint(async req => {
 
   await limit('registerDevice:' + authUid, 10, 60000);
 
-  if (!verifyWifiLicense(deviceId, activationCode)) {
-    throw new Failure(403, 'Invalid WiFi license');
-  }
 
   const deviceRef = db.collection('devices')
     .doc(deviceId);
@@ -111,6 +110,16 @@ exports.registerDevice = endpoint(async req => {
     if (!production.exists || production.data().status !== 'ACTIVE' ||
         production.data().pairingHash !== hash(pairingCode)) {
       throw new Failure(403, 'Production verification failed');
+    }
+    // New firmware proves possession of the factory secret. Older firmware
+    // may still use its valid legacy signature during the transition.
+    // A malformed supplied proof never falls back to the legacy path.
+    if (productionProof !== undefined) {
+      if (!verifyProductionRegistration(production.data(), deviceId, authUid, productionProof)) {
+        throw new Failure(403, 'Production proof invalid');
+      }
+    } else if (!verifyWifiLicense(deviceId, activationCode)) {
+      throw new Failure(403, 'Production proof required');
     }
     const deviceSnap = await t.get(deviceRef);
     const uidSnap = await t.get(uidRef);
@@ -141,7 +150,8 @@ exports.registerDevice = endpoint(async req => {
       }
 
       t.update(deviceRef, {
-        firmwareVersion
+        firmwareVersion,
+        wifiLicensed: true
       });
 
       return {
@@ -157,6 +167,7 @@ exports.registerDevice = endpoint(async req => {
       serialNumber,
       hardwareVersion,
       firmwareVersion,
+      // Compatibility flag: registered Wi-Fi device, not a paid entitlement.
       wifiLicensed: true,
       registeredAt: FieldValue.serverTimestamp(),
       schemaVersion: 1
