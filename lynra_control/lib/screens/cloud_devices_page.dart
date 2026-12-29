@@ -7,8 +7,10 @@ import '../core/theme/app_preferences.dart';
 import 'cloud_live_monitor_page.dart';
 import 'firmware_update_page.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../models/control_program.dart';
 class CloudDevicesPage extends StatefulWidget {
-  const CloudDevicesPage({super.key});
+  const CloudDevicesPage({super.key, this.programPicker = false});
+  final bool programPicker;
 
   @override
   State<CloudDevicesPage> createState() =>
@@ -17,6 +19,7 @@ class CloudDevicesPage extends StatefulWidget {
 
 class _CloudDevicesPageState extends State<CloudDevicesPage> {
   bool _busy = false;
+  String? _readingDeviceId;
   late final _catalogStream = CloudDeviceService.instance.watchFirmwareCatalog();
 	
 	String _errorText(Object error, bool tr) {
@@ -342,13 +345,46 @@ Future<void> _removeDevice(
     }
   }
 }
+  Future<void> _readCurrentProgram(String deviceId, int offset, String uid, bool tr) async {
+    if (_busy || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    setState(() { _busy = true; _readingDeviceId = deviceId; });
+    try {
+      final program = await CloudDeviceService.instance
+          .readCurrentDeviceProgram(deviceId, serverOffset: offset);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.of(context).pop(program);
+    } catch (error) {
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(CloudDeviceService.programReadError(error, tr))),
+      );
+    } finally {
+      if (mounted) setState(() { _busy = false; _readingDeviceId = null; });
+    }
+  }
+
+  Future<void> _openMonitor(String deviceId, String name, String uid) async {
+    if (_busy || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final program = await Navigator.of(context).push<ControlProgram>(
+      MaterialPageRoute<ControlProgram>(
+        builder: (_) => CloudLiveMonitorPage(deviceId: deviceId, deviceName: name),
+      ),
+    );
+    if (!mounted || program == null || FirebaseAuth.instance.currentUser?.uid != uid ||
+        ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pop(program);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = AppPreferences.instance.isTurkish;
 
     return Scaffold(
       appBar: AppBar(
-  title: Text(tr ? 'Cihazlarım' : 'My Devices'),
+  title: Text(widget.programPicker
+      ? (tr ? 'Buluttan Program Al' : 'Read Cloud Program')
+      : (tr ? 'Cihazlarım' : 'My Devices')),
   actions: [
     StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
@@ -476,6 +512,10 @@ Future<void> _removeDevice(
     if (canMonitor) _CloudDeviceStatus(
       key: ValueKey('${user.uid}/${device.id}'),
       deviceId: device.id,
+      busy: _busy,
+      reading: _readingDeviceId == device.id,
+      tr: tr,
+      onReadProgram: (offset) => _readCurrentProgram(device.id, offset, user.uid, tr),
     ) else Text(tr ? 'Uzaktan izleme aktif değil' : 'Remote monitoring inactive'),
   ],
 ),
@@ -513,14 +553,8 @@ Future<void> _removeDevice(
     ),
   ],
 ),
-											onTap: !canMonitor ? null : () => Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (_) => CloudLiveMonitorPage(
-      deviceId: device.id,
-      deviceName: data['name']?.toString() ?? device.id,
-    ),
-  ),
+											onTap: !canMonitor || _busy ? null : () => _openMonitor(
+  device.id, data['name']?.toString() ?? device.id, user.uid,
 ),
                     ),
                   );
@@ -537,10 +571,18 @@ Future<void> _removeDevice(
 }
 class _CloudDeviceStatus extends StatefulWidget {
   final String deviceId;
+  final bool busy;
+  final bool reading;
+  final bool tr;
+  final ValueChanged<int> onReadProgram;
 
   const _CloudDeviceStatus({
     super.key,
     required this.deviceId,
+    required this.busy,
+    required this.reading,
+    required this.tr,
+    required this.onReadProgram,
   });
 
   @override
@@ -647,9 +689,12 @@ class _CloudDeviceStatusState
       color = online ? Colors.green : Colors.red;
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
         Icon(
           Icons.circle,
           size: 9,
@@ -663,6 +708,20 @@ class _CloudDeviceStatusState
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),
+        ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: status == 'ONLINE' && !widget.busy && _serverTimeOffset != null
+              ? () => widget.onReadProgram(_serverTimeOffset!) : null,
+          icon: widget.reading
+              ? const SizedBox(width: 18, height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.cloud_download_outlined, size: 18),
+          label: Text(widget.reading
+              ? (widget.tr ? 'Program alınıyor...' : 'Reading program...')
+              : (widget.tr ? 'Cihazdan Program Al' : 'Read Device Program')),
         ),
       ],
     );

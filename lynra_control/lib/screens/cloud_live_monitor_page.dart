@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/cloud_device_service.dart';
 
@@ -27,6 +28,7 @@ class CloudLiveMonitorPage extends StatefulWidget {
 class _CloudLiveMonitorPageState
     extends State<CloudLiveMonitorPage> with WidgetsBindingObserver {
   bool _busy = false, _heartbeat = false, _foreground = true;
+  bool _readingProgram = false;
   int _lastHeartbeat = 0;
   String? _commandMessage;
   Map? _live;
@@ -57,6 +59,29 @@ class _CloudLiveMonitorPageState
     } finally {
       _lastHeartbeat = DateTime.now().millisecondsSinceEpoch;
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _readCurrentProgram() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final offset = _serverTimeOffset;
+    if (!mounted || uid == null || offset == null || !_fresh ||
+        _busy || _readingProgram || !_foreground) return;
+    setState(() => _readingProgram = true);
+    try {
+      final program = await CloudDeviceService.instance
+          .readCurrentDeviceProgram(widget.deviceId, serverOffset: offset);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      _heartbeat = false;
+      Navigator.of(context).pop(program);
+    } catch (error) {
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(CloudDeviceService.programReadError(error, true))),
+      );
+    } finally {
+      if (mounted) setState(() => _readingProgram = false);
     }
   }
 
@@ -540,6 +565,16 @@ final online = age != null &&
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: online && (state == 0 || state == 2) &&
+                    !_busy && !_readingProgram && _foreground ? _readCurrentProgram : null,
+                icon: _readingProgram
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.cloud_download_outlined),
+                label: Text(_readingProgram ? 'Program alınıyor...' : 'Cihazdan Program Al'),
               ),
               const Divider(height: 28),
               ListTile(

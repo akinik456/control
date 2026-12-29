@@ -53,6 +53,100 @@ exports.submitReadProgram=endpoint(async req=>{
  const dest=db.collection('users').doc(d.ownerId).collection('programs').doc('read_'+d.requestId);
  t.create(dest,{name:p.name,program:p,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});t.update(ref,{used:true,tokenHash:FieldValue.delete(),completedAt:FieldValue.serverTimestamp()});});return {ok:true};
 });
+// V2: indefinite, single-use read links. Legacy 6-digit requests retain
+// their original expiry and API, and cannot access these documents.
+function readLinkCredentials(req) {
+  const {requestId, token} = req.body;
+  if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId) ||
+      typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    throw new Failure(400, 'Invalid read link');
+  }
+  return {requestId, token, ref: codes.doc('v2_' + requestId)};
+}
+function checkReadLink(d, token) {
+  if (!d || d.schemaVersion !== 2 || d.tokenHash !== hash(token)) {
+    throw new Failure(404, 'Invalid read link');
+  }
+  return d;
+}
+exports.createReadLink = endpoint(async req => {
+  const ownerId = await uid(req);
+  await limit('createLink:' + ownerId, 5, 30*60000);
+  const requestId = randomBytes(16).toString('hex');
+  const token = randomBytes(32).toString('hex');
+  await codes.doc('v2_' + requestId).create({
+    schemaVersion: 2, ownerId, requestId, tokenHash: hash(token),
+    status: 'pending', createdAt: FieldValue.serverTimestamp()
+  });
+  return {requestId, token};
+});
+exports.validateReadLink = endpoint(async req => {
+  await limit('validateLink:' + req.ip, 60, 15*60000);
+  const {ref, token} = readLinkCredentials(req);
+  const d = checkReadLink((await ref.get()).data(), token);
+  return {status: d.status};
+});
+exports.submitReadLink = endpoint(async req => {
+  await limit('submitLink:' + req.ip, 20, 15*60000);
+  const {ref, token, requestId} = readLinkCredentials(req);
+  const {programJson} = req.body;
+  if (typeof programJson !== 'string' || !programJson.length ||
+      Buffer.byteLength(programJson) > 32768) {
+    throw new Failure(400, 'Invalid program size');
+  }
+  let p;
+  try { p = JSON.parse(programJson); }
+  catch { throw new Failure(400, 'Invalid JSON'); }
+  if (!p || p.formatVersion !== 2 || typeof p.name !== 'string' ||
+      p.name.length > 256 || !Array.isArray(p.controlBlocks) ||
+      !p.controlBlocks.length) throw new Failure(400, 'Invalid program format');
+  const programHash = hash(programJson);
+  await db.runTransaction(async t => {
+    const d = checkReadLink((await t.get(ref)).data(), token);
+    // Retrying the exact same payload after a lost HTTP response is safe.
+    if (d.status === 'completed' && d.programHash === programHash) return;
+    if (d.status !== 'pending') throw new Failure(409, 'Read link closed');
+    const dest = db.collection('users').doc(d.ownerId)
+      .collection('programs').doc('read_' + requestId);
+    t.create(dest, {name: p.name, program: p, source: 'remoteRead',
+      readRequestId: requestId, createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()});
+    t.update(ref, {status: 'completed', programHash,
+      completedAt: FieldValue.serverTimestamp()});
+  });
+  return {ok: true};
+});
+exports.listReadLinks = endpoint(async req => {
+  const ownerId = await uid(req);
+  await limit('listLink:' + ownerId, 60, 60000);
+  const snapshot = await codes.where('ownerId', '==', ownerId).get();
+  const requests = snapshot.docs.map(s => s.data())
+    .filter(d => d.schemaVersion === 2 && d.status === 'pending')
+    .map(d => ({requestId: d.requestId, createdAt: d.createdAt?.toMillis() || 0}))
+    .sort((a,b) => b.createdAt - a.createdAt);
+  return {requests};
+});
+exports.cancelReadLink = endpoint(async req => {
+  const ownerId = await uid(req);
+  await limit('cancelLink:' + ownerId, 30, 60000);
+  const {requestId} = req.body;
+  if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) {
+    throw new Failure(400, 'Invalid request');
+  }
+  const ref = codes.doc('v2_' + requestId);
+  const status = await db.runTransaction(async t => {
+    const d = (await t.get(ref)).data();
+    if (!d || d.schemaVersion !== 2 || d.ownerId !== ownerId)
+      throw new Failure(404, 'Request not found');
+    if (d.status === 'pending') {
+      t.update(ref, {status: 'cancelled', cancelledAt: FieldValue.serverTimestamp()});
+      return 'cancelled';
+    }
+    return d.status;
+  });
+  return {status};
+});
+
 exports.registerDevice = endpoint(async req => {
   const authUid = await uid(req);
 

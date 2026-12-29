@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:firebase_database/firebase_database.dart';
+import '../models/control_program.dart';
 
 class CloudDeviceService {
   CloudDeviceService._();
@@ -445,6 +446,138 @@ Stream<int> watchServerTimeOffset() {
         return value.toInt();
       });
 }
+
+  // Read-only: compare the fresh published device identity with the cloud
+  // program, then recheck the device after reading. Never use cached Firestore
+  // data here, or send a control command.
+  Future<ControlProgram> readCurrentDeviceProgram(
+    String deviceId, {required int serverOffset}
+  ) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('AUTH_REQUIRED');
+    if (!RegExp(r'^[A-F0-9]{12}$').hasMatch(deviceId)) {
+      throw const FormatException('INVALID_DEVICE_ID');
+    }
+    void checkAccount() {
+      if (_auth.currentUser?.uid != user.uid) throw StateError('ACCOUNT_CHANGED');
+    }
+    bool fresh(Map data) {
+      final seen = data['lastSeen'];
+      if (seen is! num) return false;
+      final age = DateTime.now().millisecondsSinceEpoch + serverOffset - seen;
+      return age >= -1000 && age < 30000;
+    }
+
+    final requestedAt = DateTime.now().millisecondsSinceEpoch + serverOffset;
+    final token = await user.getIdToken();
+    checkAccount();
+    if (token == null || token.isEmpty) throw StateError('AUTH_REQUIRED');
+    final client = http.Client();
+    try {
+      Future<Map> readRtdb(String node) async {
+        checkAccount();
+        final uri = Uri.https(
+          'lynracontrol-default-rtdb.europe-west1.firebasedatabase.app',
+          '/devices/$deviceId/$node.json', {'auth': token});
+        final response = await client.get(uri).timeout(const Duration(seconds: 5));
+        checkAccount();
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          throw StateError('ACCESS_DENIED');
+        }
+        if (response.statusCode != 200) throw StateError('NETWORK_ERROR');
+        final raw = jsonDecode(response.body);
+        if (raw is! Map) throw StateError('PROGRAM_NOT_READY');
+        return raw;
+      }
+      Future<Map> live() async {
+        final raw = await readRtdb('live');
+        if (!fresh(raw)) throw StateError('DEVICE_OFFLINE');
+        if (raw['state'] != 0 && raw['state'] != 2) {
+          throw StateError('DEVICE_BUSY');
+        }
+        return raw;
+      }
+      Future<Map> actions() async {
+        final raw = await readRtdb('actions');
+        final id = raw['programId'];
+        if (!fresh(raw) || id is! String ||
+            !RegExp(r'^[a-f0-9]{64}$').hasMatch(id) || raw['revision'] is! num) {
+          throw StateError('PROGRAM_NOT_READY');
+        }
+        return raw;
+      }
+
+      await live();
+      var first = await actions();
+      // Require a new publication after the user pressed Read. An apparently
+      // online device might have just changed its program or lost connection.
+      final wait = Stopwatch()..start();
+      while ((first['lastSeen'] as num) < requestedAt) {
+        if (wait.elapsed >= const Duration(seconds: 20)) {
+          throw StateError('PROGRAM_NOT_READY');
+        }
+        await Future<void>.delayed(const Duration(seconds: 1));
+        first = await actions();
+      }
+      await live();
+      final id = first['programId'];
+      final snapshot = await _db.collection('devices').doc(deviceId)
+          .collection('program').doc('current')
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
+      checkAccount();
+      final data = snapshot.data();
+      final text = data?['programJson'];
+      if (data == null || data['programId'] != id || text is! String) {
+        throw StateError('PROGRAM_NOT_READY');
+      }
+      final bytes = utf8.encode(text);
+      if (bytes.isEmpty || bytes.length > 32768 ||
+          sha256.convert(bytes).toString() != id) {
+        throw StateError('PROGRAM_INTEGRITY');
+      }
+      final json = jsonDecode(text);
+      if (json is! Map<String, dynamic> || json['formatVersion'] != 2) {
+        throw StateError('PROGRAM_INTEGRITY');
+      }
+      final program = ControlProgram.fromJson(json);
+      if (program.controlBlocks.isEmpty) throw StateError('PROGRAM_INTEGRITY');
+
+      final latest = await actions();
+      await live();
+      if (!fresh(latest) || latest['programId'] != id ||
+          latest['revision'] != first['revision']) {
+        throw StateError('PROGRAM_CHANGED');
+      }
+      checkAccount();
+      return program;
+    } finally {
+      client.close();
+    }
+  }
+
+  static String programReadError(Object error, bool tr) {
+    final message = error.toString();
+    if (message.contains('DEVICE_OFFLINE')) return tr
+      ? 'Cihaz çevrimdışı. Program okuma linki kullanabilirsiniz.'
+      : 'Device is offline. You can use a program reading link.';
+    if (message.contains('DEVICE_BUSY')) return tr
+      ? 'Cihaz programlama işlemi yapıyor. Daha sonra tekrar deneyin.'
+      : 'Device is busy programming. Please try again later.';
+    if (message.contains('PROGRAM_NOT_READY') || message.contains('PROGRAM_CHANGED')) return tr
+      ? 'Güncel program senkronizasyonu bekleniyor. Tekrar deneyin.'
+      : 'Waiting for the current program to synchronize. Try again.';
+    if (message.contains('PROGRAM_INTEGRITY')) return tr
+      ? 'Program bütünlüğü doğrulanamadı.'
+      : 'Program integrity could not be verified.';
+    if (message.contains('AUTH_REQUIRED') || message.contains('ACCOUNT_CHANGED') ||
+        message.contains('ACCESS_DENIED') ||
+        message.contains('permission-denied')) return tr
+      ? 'Oturum veya cihaz erişimi doğrulanamadı.'
+      : 'Session or device access could not be verified.';
+    return tr ? 'Program alınamadı. Bağlantıyı kontrol edip tekrar deneyin.'
+              : 'Unable to read program. Check the connection and try again.';
+  }
 
   final Set<String> _pendingCommands = {};
 

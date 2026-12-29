@@ -19,6 +19,7 @@ import 'screens/ble_connection_page.dart';
 import 'screens/device_settings_page.dart';
 import 'screens/io_settings_page.dart';
 import 'screens/cloud_devices_page.dart';
+import 'models/control_program.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -238,11 +239,25 @@ const SizedBox(height: 20),
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const ProgramEditorPage(initialActionsOpen: true, retainDraft: true),
+                      builder: (_) => const ProgramEditorPage(retainDraft: true),
                     ),
                   ),
                   icon: const Icon(Icons.edit_note),
-                  label: const Text('Program'),
+                  label: Text(isTurkish ? 'Program Editörü' : 'Program Editor'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ProgramEditorPage(
+                        operationsOnly: true,
+                        retainDraft: true,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.folder_open_outlined),
+                  label: Text(isTurkish ? 'Program İşlemleri' : 'Program Operations'),
                 ),
                 const SizedBox(height: 12),
 								OutlinedButton.icon(
@@ -259,12 +274,17 @@ const SizedBox(height: 20),
 								),
 								const SizedBox(height: 12),
 OutlinedButton.icon(
-  onPressed: () => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => const CloudDevicesPage(),
-    ),
-  ),
+  onPressed: () async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final program = await Navigator.of(context).push<ControlProgram>(
+      MaterialPageRoute<ControlProgram>(
+        builder: (_) => const CloudDevicesPage(),
+      ),
+    );
+    if (!context.mounted || program == null || uid == null ||
+        FirebaseAuth.instance.currentUser?.uid != uid) return;
+    await ProgramEditorPage.openReceivedProgram(context, program, expectedUid: uid);
+  },
   icon: const Icon(Icons.devices_outlined),
   label: Text(
     isTurkish ? 'Buluttan Cihazı İzle' : 'My Devices',

@@ -23,10 +23,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Structured EGER-ISE editor. No free-form program text or block cards.
 class ProgramEditorPage extends StatefulWidget {
-  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false, this.retainDraft = false});
+  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false, this.retainDraft = false, this.operationsOnly = false, this.initialProgram});
   final bool openCloudOnStart;
   final bool initialActionsOpen;
   final bool retainDraft;
+  final bool operationsOnly;
+  final ControlProgram? initialProgram;
+
+  // Home/Cloud Devices entry point. Protect the retained editor draft before
+  // opening the newly verified device program.
+  static Future<void> openReceivedProgram(BuildContext context, ControlProgram program,
+      {required String expectedUid}) async {
+    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != expectedUid) return;
+    final draft = _ProgramEditorPageState._draft;
+    if (draft != null) {
+      final data = Map<String, dynamic>.from(draft.program.toJson());
+      data['name'] = draft.name.trim();
+      final dirty = draft.fingerprint == null || jsonEncode(data) != draft.fingerprint;
+      if (dirty && !await _ProgramEditorPageState._confirmReplace(context)) return;
+    }
+    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != expectedUid) return;
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => ProgramEditorPage(retainDraft: true, initialProgram: program),
+    ));
+  }
+
   @override
   State<ProgramEditorPage> createState() => _ProgramEditorPageState();
 }
@@ -46,6 +67,8 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 	String? _localProgramId;
   bool _cloudSaving = false;
   bool _programActionsOpen = false;
+  bool _operationsOnly = false;
+  bool _hasWorkingProgram = true;
   bool _showFunctionHelp = true;
   bool _functionHelpPreferenceReady = false;
   static const _functionHelpKey = 'show_function_help';
@@ -83,7 +106,9 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
   @override
   void initState() {
     super.initState();
-    final draft = widget.retainDraft ? _draft : null;
+    final draft = widget.retainDraft && widget.initialProgram == null ? _draft : null;
+    _operationsOnly = widget.operationsOnly;
+    _hasWorkingProgram = !_operationsOnly || draft != null;
     if (draft != null) {
       _program = draft.program;
       _name.text = draft.name;
@@ -96,11 +121,23 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
           .expand((b) => b.groups).map((r) => r.id));
     }
     _loadFunctionHelpPreference();
-    _programActionsOpen = false;
+    _programActionsOpen = widget.initialActionsOpen;
+    final initial = widget.initialProgram;
+    if (initial != null) _applyReceivedProgram(initial);
     if (widget.openCloudOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openFromCloud();
       });
+    }
+  }
+
+  // Both entry points work on the same retained draft. Called within setState
+  // after a successful new/open/read operation, never on cancel or failure.
+  void _enterEditor() {
+    _hasWorkingProgram = true;
+    if (_operationsOnly) {
+      _operationsOnly = false;
+      _programActionsOpen = false;
     }
   }
 
@@ -231,7 +268,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   @override
   void dispose() {
-    if (widget.retainDraft) {
+    if (widget.retainDraft && _hasWorkingProgram) {
       final program = _program;
       _draft = (program: program, name: _name.text, id: _id,
           cloudId: _cloudProgramId, localId: _localProgramId,
@@ -2470,7 +2507,11 @@ if (!_collapsedConditions.contains(rule.id)) ...[
       _savedFingerprint == null || _fingerprint() != _savedFingerprint;
 
   Future<bool> _confirmDiscardChanges() async {
-    if (!_hasUnsavedChanges) return true;
+    if (!_hasWorkingProgram || !_hasUnsavedChanges) return true;
+    return _confirmReplace(context);
+  }
+
+  static Future<bool> _confirmReplace(BuildContext context) async {
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2485,27 +2526,76 @@ if (!_collapsedConditions.contains(rule.id)) ...[
     return result == true;
   }
 
-  Future<void> _openFromDevice() async {
-    if (!await _confirmDiscardChanges() || !mounted) return;
-    final loaded = await Navigator.of(context).push<ControlProgram>(
-      MaterialPageRoute(builder: (_) => const _DeviceProgramReadPage()),
-    );
-    if (!mounted || loaded == null) return;
+  // Device and cloud reads both create an unsaved, editable copy. Never bind
+  // a received program to an existing local/cloud saved-program record.
+  void _applyReceivedProgram(ControlProgram loaded) {
     final nextId = loaded.controlBlocks.expand((b) => b.groups)
         .map((r) => int.tryParse(RegExp(r'^rule_(\d+)$').firstMatch(r.id)?.group(1) ?? '') ?? 0)
         .fold<int>(0, (a, b) => a > b ? a : b);
-    setState(() {
-      _program = loaded;
-			_localProgramId = null;
-      _name.text = loaded.name;
-      _cloudProgramId = null;
-      _savedFingerprint = null;
-      _id = nextId;
-      _collapsedConditions.clear();
-      _collapsedGroups.clear();
-      _collapsedRules..clear()..addAll(loaded.controlBlocks.expand((b) => b.groups).map((r) => r.id));
-      _expandedActions.clear();
-    });
+    _program = loaded;
+    _enterEditor();
+    _localProgramId = null;
+    _name.text = loaded.name;
+    _cloudProgramId = null;
+    _savedFingerprint = null;
+    _id = nextId;
+    _collapsedConditions.clear();
+    _collapsedGroups.clear();
+    _collapsedRules..clear()..addAll(loaded.controlBlocks.expand((b) => b.groups).map((r) => r.id));
+    _expandedActions.clear();
+  }
+
+  Future<void> _openFromDevice() async {
+    if (!await _confirmDiscardChanges() || !mounted) return;
+    final loaded = await Navigator.of(context).push<ControlProgram>(
+      MaterialPageRoute<ControlProgram>(builder: (_) => const _DeviceProgramReadPage()),
+    );
+    if (!mounted || loaded == null) return;
+    setState(() => _applyReceivedProgram(loaded));
+  }
+
+  Future<void> _openFromCloudDevice({bool programPicker = true}) async {
+    if (_cloudSaving) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final loaded = await Navigator.of(context).push<ControlProgram>(
+      MaterialPageRoute<ControlProgram>(
+        builder: (_) => CloudDevicesPage(programPicker: programPicker),
+      ),
+    );
+    if (!mounted || loaded == null || uid == null ||
+        FirebaseAuth.instance.currentUser?.uid != uid) return;
+    if (!await _confirmDiscardChanges() || !mounted ||
+        FirebaseAuth.instance.currentUser?.uid != uid) return;
+    setState(() => _applyReceivedProgram(loaded));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cihazın güncel programı buluttan alındı.')),
+    );
+  }
+
+  Future<void> _chooseRemoteRead() async {
+    if (_cloudSaving) return;
+    final choice = await _choose<int>('Uzaktan Program Al', [
+      (0, 'Buluttan Program Al'),
+      (1, 'Program Okuma Linki Oluştur'),
+      (2, 'Bekleyen Okuma Talepleri'),
+    ]);
+    if (!mounted || choice == null) return;
+    if (choice == 0) {
+      await _openFromCloudDevice();
+    } else if (choice == 1) {
+      await _createReadRequest();
+    } else {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Okuma talepleri için giriş yapın.')),
+        );
+        return;
+      }
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => _PendingReadLinksPage(user: user),
+      ));
+    }
   }
 
   Future<void> _createReadRequest() async {
@@ -2518,49 +2608,33 @@ if (!_collapsedConditions.contains(rule.id)) ...[
       return;
     }
     setState(() => _cloudSaving = true);
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final token = await user.getIdToken();
-      if (token == null) throw Exception('Oturum doğrulanamadı.');
-      final request = await client.postUrl(Uri.parse(
-        'https://europe-west1-lynracontrol.cloudfunctions.net/createReadRequest',
-      )).timeout(const Duration(seconds: 20));
-      request.headers.contentType = ContentType.json;
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      request.write('{}');
-      final response = await request.close().timeout(const Duration(seconds: 40));
-      final body = await response.transform(utf8.decoder).join()
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw Exception(response.statusCode == 429
-            ? 'Çok fazla talep oluşturuldu. Daha sonra tekrar deneyin.'
-            : 'Talep oluşturulamadı (HTTP ${response.statusCode}).');
-      }
-      final data = jsonDecode(body);
-      final code = data['code'];
-      if (code is! String || !RegExp(r'^\d{6}$').hasMatch(code)) {
-        throw const FormatException('Geçersiz okuma kodu.');
+      final data = await _readLinkApi(user, 'createReadLink');
+      final requestId = data['requestId'];
+      final token = data['token'];
+      if (requestId is! String || !RegExp(r'^[a-f0-9]{32}$').hasMatch(requestId) ||
+          token is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(token)) {
+        throw const FormatException('Geçersiz okuma bağlantısı.');
       }
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) return;
-      final shareText = 'LynraControl – Program Okuma Talebi\n\n'
-          'https://lynra.app/plc/read/\n\n'
-          'Okuma kodu: $code\n\n'
-          'Kodu doğrulayın, cihaza bağlanın, programı okuyun ve '
-          'Teknisyene Gönder butonuna basın.\n\n'
-          'Kod 30 dakika geçerlidir ve tek kullanımlıktır.';
+      final link = 'https://lynra.app/plc/?read=1#read=$requestId.$token';
+      final shareText = 'LynraControl – Program Okuma Talebi\n'
+          '$link\n\n'
+          'Bağlantıyı açın, cihaza Bluetooth ile bağlanın ve programı gönderin.';
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Uzaktan Program Al'),
+          title: const Text('Program Okuma Linki'),
           content: SingleChildScrollView(child: SelectableText(shareText)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
             FilledButton.icon(
               onPressed: () async {
+                if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
                 await Clipboard.setData(ClipboardData(text: shareText));
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Okuma talebi kopyalandı.')),
+                  const SnackBar(content: Text('Okuma bağlantısı kopyalandı.')),
                 );
               },
               icon: const Icon(Icons.copy),
@@ -2574,10 +2648,10 @@ if (!_collapsedConditions.contains(rule.id)) ...[
         SnackBar(content: Text('Okuma talebi hatası: $e')),
       );
     } finally {
-      client.close(force: true);
       if (mounted) setState(() => _cloudSaving = false);
     }
   }
+
 Future<void> _openFromLocal() async {
   if (_cloudSaving) return;
 
@@ -2809,6 +2883,7 @@ Future<void> _openFromLocal() async {
 
     setState(() {
       _program = loaded;
+      _enterEditor();
       _name.text = loaded.name;
 
       _localProgramId = selectedId;
@@ -2904,6 +2979,7 @@ Future<void> _openFromLocal() async {
                                     .fold<int>(0, (a, b) => a > b ? a : b);
                                 setState(() {
                                   _program = loaded;
+                                  _enterEditor();
 																	_localProgramId = null;
                                   _name.text = loaded.name;
                                   _cloudProgramId = doc.id;
@@ -3024,7 +3100,7 @@ Future<void> _openFromLocal() async {
 
   Future<void> _newProgram() async {
     if (_cloudSaving) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = !_hasWorkingProgram ? true : await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Yeni Program'),
@@ -3046,6 +3122,7 @@ Future<void> _openFromLocal() async {
     if (confirmed != true || !mounted) return;
     setState(() {
       _id = 0;
+      _enterEditor();
       _program = ControlProgram(
         name: 'Yeni Program',
         controlBlocks: [ControlBlock(id: 'main', groups: [_makeRule()])],
@@ -3300,9 +3377,11 @@ Future<void> _saveToLocal({
     );
   }
 
-  Widget _storageActionButton(String label, IconData icon, VoidCallback? action) {
+  Widget _storageActionButton(String label, IconData icon, VoidCallback? action,
+      {bool requiresProgram = true}) {
     return TextButton(
-      onPressed: action,
+      onPressed: (requiresProgram && !_hasWorkingProgram) ||
+          (_operationsOnly && _cloudSaving) ? null : action,
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
         minimumSize: const Size(0, 48),
@@ -3424,9 +3503,9 @@ Future<void> _saveToLocal({
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-			title: const Text('Program Editörü'),
+			title: Text(_operationsOnly ? 'Program İşlemleri' : 'Program Editörü'),
 		),
-    bottomNavigationBar: SafeArea(
+    bottomNavigationBar: _operationsOnly ? null : SafeArea(
       top: false,
       child: Center(
         heightFactor: 1,
@@ -3457,8 +3536,7 @@ Future<void> _saveToLocal({
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const CloudDevicesPage())),
+                        onPressed: () => _openFromCloudDevice(programPicker: false),
                         child: const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -3479,8 +3557,15 @@ Future<void> _saveToLocal({
     ),
     body: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 760),
-      child: ListView(padding: const EdgeInsets.all(14), children: [
-        OutlinedButton.icon(
+      child: ListView(key: ValueKey(_operationsOnly), padding: const EdgeInsets.all(14), children: [
+        if (_operationsOnly)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Mevcut Program'),
+            subtitle: Text(_hasWorkingProgram ? _name.text : 'Henüz program seçilmedi.'),
+          ),
+        if (!_operationsOnly) OutlinedButton.icon(
           onPressed: () => setState(() => _programActionsOpen = !_programActionsOpen),
           icon: Icon(_programActionsOpen ? Icons.expand_less : Icons.expand_more),
           label: const Text('Program İşlemleri'),
@@ -3489,7 +3574,7 @@ Future<void> _saveToLocal({
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
         ),
-        if (_programActionsOpen) ...[
+        if (_operationsOnly || _programActionsOpen) ...[
   const SizedBox(height: 6),
   Container(
     padding: const EdgeInsets.all(8),
@@ -3508,7 +3593,7 @@ Future<void> _saveToLocal({
               _cloudSaving ? null : () {
                 setState(() => _programActionsOpen = false);
                 _newProgram();
-              }),
+              }, requiresProgram: false),
           _storageActionButton(
   'Aç',
   Icons.folder_open_outlined,
@@ -3516,6 +3601,7 @@ Future<void> _saveToLocal({
     setState(() => _programActionsOpen = false);
     _openFromLocal();
   },
+  requiresProgram: false,
 ),
           _storageActionButton(
   'Kaydet',
@@ -3540,7 +3626,7 @@ _storageActionButton(
               _cloudSaving ? null : () {
                 setState(() => _programActionsOpen = false);
                 _openFromCloud();
-              }),
+              }, requiresProgram: false),
           _storageActionButton('Kaydet', Icons.cloud_upload_outlined,
               _cloudSaving ? null : () {
                 setState(() => _programActionsOpen = false);
@@ -3589,9 +3675,9 @@ _storageActionButton(
             _cloudSaving ? null : () {
               setState(() => _programActionsOpen = false);
               _openFromDevice();
-            }),
+            }, requiresProgram: false),
           _storageActionButton('Uzaktan Program Al', Icons.cloud_download_outlined,
-            _cloudSaving ? null : _createReadRequest),
+            _cloudSaving ? null : _chooseRemoteRead, requiresProgram: false),
         ]),
         Row(children: [
           Expanded(child: _storageActionButton('Link Oluştur', Icons.link_outlined, () {
@@ -3610,7 +3696,16 @@ _storageActionButton(
     ),
   ),
 ],
-const SizedBox(height: 6),
+        if (_operationsOnly && _hasWorkingProgram) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _cloudSaving ? null : () => setState(_enterEditor),
+            icon: const Icon(Icons.edit_note),
+            label: const Text('Program Editörü'),
+          ),
+        ],
+        if (!_operationsOnly) ...[
+        const SizedBox(height: 6),
         const SizedBox(height: 6),
         SizedBox(
           height: 42,
@@ -3685,6 +3780,7 @@ const SizedBox(height: 6),
           icon: const Icon(Icons.add), label: const Text('Yeni kural ekle'),
         ),
         const SizedBox(height: 24),
+        ],
       ]),
     )),
   );
@@ -3779,3 +3875,153 @@ class _DeviceProgramReadPageState extends State<_DeviceProgramReadPage> {
     );
   }
 }
+
+// Only authenticated owners can list or cancel their outstanding requests.
+Future<Map<String, dynamic>> _readLinkApi(User user, String endpoint,
+    [Map<String, dynamic> payload = const {}]) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  try {
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+      throw StateError('Oturum değişti.');
+    }
+    final token = await user.getIdToken();
+    if (token == null || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+      throw StateError('Oturum doğrulanamadı.');
+    }
+    final request = await client.postUrl(Uri.parse(
+      'https://europe-west1-lynracontrol.cloudfunctions.net/$endpoint',
+    )).timeout(const Duration(seconds: 20));
+    request.headers.contentType = ContentType.json;
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    request.write(jsonEncode(payload));
+    final response = await request.close().timeout(const Duration(seconds: 40));
+    final body = await response.transform(utf8.decoder).join()
+        .timeout(const Duration(seconds: 15));
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+      throw StateError('Oturum değişti.');
+    }
+    if (response.statusCode != 200) {
+      throw StateError(response.statusCode == 429
+          ? 'Çok fazla istek. Daha sonra tekrar deneyin.'
+          : 'İşlem başarısız (HTTP ${response.statusCode}).');
+    }
+    final data = jsonDecode(body);
+    if (data is! Map<String, dynamic>) throw const FormatException('Geçersiz sunucu yanıtı.');
+    return data;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+class _PendingReadLinksPage extends StatefulWidget {
+  const _PendingReadLinksPage({required this.user});
+  final User user;
+
+  @override
+  State<_PendingReadLinksPage> createState() => _PendingReadLinksPageState();
+}
+
+class _PendingReadLinksPageState extends State<_PendingReadLinksPage> {
+  List<Map<String, dynamic>> _requests = [];
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await _readLinkApi(widget.user, 'listReadLinks');
+      final raw = result['requests'];
+      if (raw is! List) throw const FormatException('Geçersiz talep listesi.');
+      final items = raw.map((x) => Map<String, dynamic>.from(x as Map)).toList();
+      if (mounted) setState(() => _requests = items);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel(String requestId) async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Okuma talebi iptal edilsin mi?'),
+        content: const Text('Gönderilen bağlantı artık program kabul etmeyecek.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('İptal Et')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await _readLinkApi(widget.user, 'cancelReadLink', {'requestId': requestId});
+      final status = result['status'];
+      if (status != 'cancelled' && status != 'completed') {
+        throw const FormatException('Talep durumu doğrulanamadı.');
+      }
+      if (!mounted) return;
+      setState(() => _requests.removeWhere((item) => item['requestId'] == requestId));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        status == 'completed' ? 'Program zaten alınmış.' : 'Okuma talebi iptal edildi.',
+      )));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _dateText(dynamic ms) {
+    if (ms is! num || ms <= 0) return 'Tarih bilinmiyor';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
+      builder: (context, auth) {
+        if (auth.data?.uid != widget.user.uid) {
+          return Scaffold(appBar: AppBar(title: const Text('Okuma Talepleri')),
+            body: const Center(child: Text('Oturum değişti.')));
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('Bekleyen Okuma Talepleri'), actions: [
+            IconButton(onPressed: _busy ? null : _reload,
+              tooltip: 'Yenile', icon: const Icon(Icons.refresh)),
+          ]),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null) Text(_error!),
+            if (!_busy && _error == null && _requests.isEmpty)
+              const Text('Bekleyen okuma talebi yok.'),
+            for (final item in _requests)
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('Program okuma talebi'),
+                subtitle: Text(_dateText(item['createdAt'])),
+                trailing: TextButton(
+                  onPressed: _busy ? null : () => _cancel(item['requestId'] as String),
+                  child: const Text('İptal Et'),
+                ),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
