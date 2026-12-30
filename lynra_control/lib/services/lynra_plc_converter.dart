@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import '../models/control_program.dart';
 import '../models/control_block.dart';
+import '../models/rtc_condition.dart';
 import 'lynra_plc_ffi.dart';
 import 'package:flutter/foundation.dart';
 /// Converter for LynraControl C Engine v1.0 (11 timer functions only).
@@ -21,7 +22,13 @@ class LynraPlcConverter {
   }
 
   static void writeCondition(InputCondition source, LynraCondition target) {
-    if (source.isStartup) {
+    if (source.isRtc) {
+      if (source.rtc == null || source.negated ||
+          (source.trigger != ConditionTrigger.highLevel &&
+           source.trigger != ConditionTrigger.lowLevel)) {
+        throw StateError('Invalid RTC condition');
+      }
+    } else if (source.isStartup) {
       if (source.trigger != ConditionTrigger.risingEdge || source.negated) {
         throw StateError('Startup requires a rising edge');
       }
@@ -35,6 +42,43 @@ class LynraPlcConverter {
       ConditionTrigger.risingEdge => 2,
       ConditionTrigger.fallingEdge => 3,
     };
+  }
+
+  static void writeRtcBinding(InputCondition source,
+      LynraRtcBindingNative target, int ruleIndex, int conditionIndex) {
+    final rtc = source.rtc!;
+    target.ruleIndex = ruleIndex;
+    target.conditionIndex = conditionIndex;
+    target.type = rtc.type.index;
+    void date(RtcDate source, LynraRtcDateNative target) {
+      target.year = rtc.mode == RtcCalendarMode.once ? source.year : 0;
+      target.month = rtc.mode == RtcCalendarMode.monthly ? 0 : source.month;
+      target.day = source.day;
+    }
+    void endpoint(RtcEndpoint source, LynraRtcEndpointNative target) {
+      target.reference = source.reference.index;
+      target.seconds = source.seconds;
+    }
+    switch (rtc.type) {
+      case RtcConditionType.weekly:
+        final w = target.config.weekly;
+        w.weekdays = rtc.weekdays;
+        w.startSecond = rtc.startSecond;
+        w.endSecond = rtc.endSecond;
+        break;
+      case RtcConditionType.calendar:
+        final c = target.config.calendar;
+        c.mode = rtc.mode.index;
+        date(rtc.startDate, c.start);
+        date(rtc.endDate, c.end);
+        break;
+      case RtcConditionType.astronomical:
+        final a = target.config.astronomical;
+        a.weekdays = rtc.weekdays;
+        endpoint(rtc.start, a.start);
+        endpoint(rtc.end, a.end);
+        break;
+    }
   }
 
   static void writeAction(ControlAction source, LynraAction target, {int resetInputIndex = 0}) {
@@ -234,10 +278,12 @@ target.thresholdOff =
 
   static void writeRule(ControlConditionGroup source, LynraRule target, int ruleId) {
 		
-    final allConditions = [
-      ...source.conditions,
-      for (final group in source.conditionGroups) ...group.conditions,
-    ];
+    final allConditions = source.hasRtc
+        ? source.effectiveConditions.toList()
+        : [
+            ...source.conditions,
+            for (final group in source.conditionGroups) ...group.conditions,
+          ];
     if (allConditions.any((c) => c.isStartup)) {
       if (allConditions.length != 1 ||
           allConditions.single.trigger != ConditionTrigger.risingEdge ||
@@ -285,9 +331,9 @@ if (conditionCount < 1 || conditionCount > ControlProgramLimits.maxConditions) {
       LogicOperator.and => 0,
       LogicOperator.or => 1,
       LogicOperator.xor => 2,
-      LogicOperator.nand => 3,
-      LogicOperator.nor => 4,
-      LogicOperator.not => 5,
+      LogicOperator.nand => source.hasRtc ? 4 : 3,
+      LogicOperator.nor => source.hasRtc ? 6 : 4,
+      LogicOperator.not => source.hasRtc ? 7 : 5,
     };
     target.runPolicy = switch (source.runPolicy) {
       RuleRunPolicy.once => 0,

@@ -1,0 +1,12 @@
+# CMake generated Testfile for 
+# Source directory: C:/control/lynra_control/native
+# Build directory: C:/control/lynra_control/native/build-windows
+# 
+# This file includes the relevant testing commands required for 
+# testing this directory and lists subdirectories to be tested as well.
+add_test(rtc_conditions "C:/control/lynra_control/native/build-windows/test_rtc_conditions.exe")
+set_tests_properties(rtc_conditions PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;27;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")
+add_test(rtc_engine "C:/control/lynra_control/native/build-windows/test_rtc_engine.exe")
+set_tests_properties(rtc_engine PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;31;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")
+add_test(onoff_retrigger_modes "C:/control/lynra_control/native/build-windows/test_onoff_retrigger_modes.exe")
+set_tests_properties(onoff_retrigger_modes PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;35;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")

@@ -10,4 +10,5 @@
 bool plcConvertProgram(
     const ControlProgram &program,
     std::vector<LynraRule> &rules,
+    std::vector<LynraRtcBinding> &rtcBindings,
     String &error);

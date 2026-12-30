@@ -3,10 +3,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "lynra_rtc_conditions.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 #define LYNRA_PLC_MAX_INPUTS 32
+#define LYNRA_PLC_RTC_INPUT 34 /* RTC binding marker, never a physical input */
 #define LYNRA_PLC_STARTUP_INPUT 33 /* One-shot boot event, not a physical input */
 #define LYNRA_PLC_MAX_OUTPUTS 32
 #define LYNRA_PLC_MAX_RULES 32
@@ -74,6 +76,20 @@ typedef struct {
  uint8_t action_count;
  LynraAction actions[LYNRA_PLC_MAX_ACTIONS];
 } LynraRule;
+/* RTC configuration is separate to preserve the existing rule/condition ABI.
+   Each marker in rules[] must have exactly one binding; indices are zero-based. */
+typedef enum {
+ LYNRA_RTC_WEEKLY = 0, LYNRA_RTC_CALENDAR = 1, LYNRA_RTC_ASTRONOMICAL = 2
+} LynraRtcConditionType;
+typedef struct {
+ uint8_t rule_index, condition_index;
+ LynraRtcConditionType type;
+ union {
+  LynraRtcWeekly weekly;
+  LynraRtcCalendar calendar;
+  LynraRtcAstronomical astronomical;
+ } config;
+} LynraRtcBinding;
 /* Ortak API alan kimlikleri */
 typedef enum {
     LYNRA_FIELD_INPUT,
@@ -176,6 +192,19 @@ void lynra_plc_reset(LynraPlcEngine *engine);
 bool lynra_plc_signal_startup(LynraPlcEngine *engine);
 bool lynra_plc_load_rules(LynraPlcEngine *engine, const LynraRule *rules, size_t count);
 bool lynra_plc_scan(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs);
+/* Copies rules and bindings atomically. RTC markers accept HIGH/LOW only.
+   RTC rules cannot use legacy AND_EDGE/NAND_EDGE, counters or virtual startup. */
+bool lynra_plc_load_rules_rtc(LynraPlcEngine *engine, const LynraRule *rules,
+    size_t count, const LynraRtcBinding *bindings, size_t binding_count);
+/* now_ms remains monotonic; rtc is independent local civil time.
+   NULL/invalid RTC inhibits affected rules only. Location is needed only
+   for astronomical solar endpoints; solar calculations are cached by date.
+   Invalid RTC rules cancel their actions and force their target outputs OFF,
+   even if another rule also targets those outputs. Legacy scan supplies no RTC. */
+bool lynra_plc_scan_rtc(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs,
+    const LynraRtcNow *rtc, const LynraRtcLocation *location);
+/* Bit n: zero-based RTC rule n inhibited in the last scan. */
+uint32_t lynra_plc_get_rtc_fault_mask(const LynraPlcEngine *engine);
 size_t lynra_plc_get_rule_count(const LynraPlcEngine *engine);
 bool lynra_plc_get_action_info(
     const LynraPlcEngine *engine,

@@ -15,8 +15,10 @@ class ControlProgram {
   })  : steps = steps ?? [],
         controlBlocks = controlBlocks ?? [];
 
+  bool get hasRtc => controlBlocks.any((b) => b.groups.any((r) => r.hasRtc));
+
   Map<String, dynamic> toJson() => {
-        'formatVersion': 2,
+        'formatVersion': hasRtc ? 3 : 2,
         'name': name,
         'steps': steps.map((step) => step.toJson()).toList(),
         'controlBlocks':
@@ -26,13 +28,13 @@ class ControlProgram {
   factory ControlProgram.fromJson(Map<String, dynamic> json) {
     final version = json['formatVersion'];
 
-    if (version != 1 && version != 2) {
+    if (version != 1 && version != 2 && version != 3) {
       throw FormatException(
         'Unsupported program format version: $version',
       );
     }
 
-    return ControlProgram(
+    final program = ControlProgram(
       name: json['name'] as String,
 
       steps: ((json['steps'] as List?) ?? [])
@@ -43,7 +45,7 @@ class ControlProgram {
           )
           .toList(),
 
-      controlBlocks: version == 2
+      controlBlocks: version == 2 || version == 3
           ? ((json['controlBlocks'] as List?) ?? [])
               .map(
                 (item) => ControlBlock.fromJson(
@@ -53,5 +55,9 @@ class ControlProgram {
               .toList()
           : [],
     );
+    if (version != 3 && program.hasRtc) {
+      throw const FormatException('RTC requires formatVersion 3');
+    }
+    return program;
   }
 }

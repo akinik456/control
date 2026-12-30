@@ -32,6 +32,13 @@ bool threshold_prev_input;
  bool virtual_started;
  bool physical_taken_over;
 } TimerState;
+typedef struct {
+ bool occupied;
+ LynraRtcDate date;
+ LynraRtcResult result;
+ LynraRtcSolarTimes times;
+} SolarCacheEntry;
+
 struct LynraPlcEngine {
  LynraEventCallback event_callback;
  void *event_context;
@@ -41,6 +48,12 @@ struct LynraPlcEngine {
  uint32_t outputs, previous_inputs, random_state;
  size_t count;
  LynraRule *rules;
+ LynraRtcBinding *rtc_bindings;
+ uint8_t rtc_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS];
+ uint32_t rtc_rule_mask, rtc_fault_mask;
+ LynraRtcLocation solar_location;
+ SolarCacheEntry solar_cache[5];
+ unsigned solar_next;
  bool rule_prev_active[LYNRA_PLC_MAX_RULES];
   uint8_t cmd_pc[LYNRA_PLC_MAX_RULES];
   bool cmd_running[LYNRA_PLC_MAX_RULES];
@@ -66,6 +79,7 @@ LynraPlcEngine *lynra_plc_create(void) {
 void lynra_plc_destroy(LynraPlcEngine *e) {
  if (e != &instance || !e->in_use) return;
  free(e->rules);
+ free(e->rtc_bindings);
  free(e->timer_storage);
  memset(e, 0, sizeof(*e));
 }
@@ -82,6 +96,9 @@ static void emit_event(LynraPlcEngine *e, uint64_t now, size_t r, unsigned a, Ly
 void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
  e->startup_pending = false;
+ e->rtc_fault_mask = 0;
+ memset(e->solar_cache, 0, sizeof(e->solar_cache));
+ e->solar_next = 0;
  if (e->timer_count)
   memset(e->timer_storage, 0, e->timer_count * sizeof(TimerState));
  for (size_t i = 0; i < e->count; ++i) {
@@ -128,8 +145,35 @@ static bool has_wait(const LynraRule *r) {
   if (r->actions[j].type == LYNRA_CMD_WAIT) return true;
  return false;
 }
+static LynraRtcResult eval_rtc(const LynraRtcBinding *b, const LynraRtcNow *now,
+    LynraRtcSolarProvider solar, void *ctx) {
+ switch (b->type) {
+  case LYNRA_RTC_WEEKLY: return lynra_rtc_weekly(&b->config.weekly, now);
+  case LYNRA_RTC_CALENDAR: return lynra_rtc_calendar(&b->config.calendar, now);
+  case LYNRA_RTC_ASTRONOMICAL: return lynra_rtc_astronomical(&b->config.astronomical, now, solar, ctx);
+  default: return LYNRA_RTC_BAD_CONFIG;
+ }
+}
 bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t count) {
+ return lynra_plc_load_rules_rtc(e, rules, count, NULL, 0);
+}
+bool lynra_plc_load_rules_rtc(LynraPlcEngine *e, const LynraRule *rules, size_t count,
+    const LynraRtcBinding *bindings, size_t binding_count) {
  if (!e || !e->in_use || count > LYNRA_PLC_MAX_RULES || (count && !rules)) return false;
+ if (binding_count > count * LYNRA_PLC_MAX_CONDITIONS ||
+     (binding_count && !bindings)) return false;
+ uint8_t rtc_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS] = {{0}};
+ uint32_t rtc_rule_mask = 0;
+ for (size_t k = 0; k < binding_count; ++k) {
+  const LynraRtcBinding *b = &bindings[k];
+  if (b->rule_index >= count || b->condition_index >= LYNRA_PLC_MAX_CONDITIONS ||
+      b->condition_index >= rules[b->rule_index].condition_count ||
+      rules[b->rule_index].conditions[b->condition_index].input_index != LYNRA_PLC_RTC_INPUT ||
+      rtc_index[b->rule_index][b->condition_index] ||
+      eval_rtc(b, NULL, NULL, NULL) != LYNRA_RTC_UNKNOWN) return false;
+  rtc_index[b->rule_index][b->condition_index] = (uint8_t)(k + 1);
+  rtc_rule_mask |= UINT32_C(1) << b->rule_index;
+ }
  for (size_t i = 0; i < count; ++i) {
   const LynraRule *r = &rules[i];
   if (r->run_policy > LYNRA_RUN_REPEAT ||
@@ -157,6 +201,14 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
    if (depth != 1) return false;
   }
   for (unsigned c = 0; c < r->condition_count; ++c) {
+   if (r->conditions[c].input_index == LYNRA_PLC_RTC_INPUT) {
+    if (!rtc_index[i][c] ||
+        (r->conditions[c].trigger != LYNRA_TRIGGER_HIGH &&
+         r->conditions[c].trigger != LYNRA_TRIGGER_LOW) ||
+        (!r->expression_count && (r->logic_operator == LYNRA_LOGIC_AND_EDGE ||
+                                 r->logic_operator == LYNRA_LOGIC_NAND_EDGE))) return false;
+    continue;
+   }
    if (r->conditions[c].input_index == LYNRA_PLC_STARTUP_INPUT) {
     /* Startup is a standalone event, not a level or a logical expression. */
     if (r->condition_count != 1 || r->conditions[c].trigger != LYNRA_TRIGGER_RISING ||
@@ -176,6 +228,9 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
    uint32_t used_outputs = 0;
    for (unsigned a = 0; a < r->action_count; ++a) {
        const LynraAction *act = &r->actions[a];
+       if ((rtc_rule_mask & (UINT32_C(1) << i)) &&
+           (act->virtual_start || act->type == LYNRA_COUNTER_UP_DOWN ||
+            act->type == LYNRA_COUNTER_HOURS || act->type == LYNRA_THRESHOLD_TRIGGER)) return false;
        if (output_controls) {
            if (act->type == LYNRA_CMD_WAIT) {
                if (act->output_index != 0) return false;
@@ -256,9 +311,16 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
  if (count && !new_rules) return false;
  TimerState *new_timers = timer_count ? calloc(timer_count, sizeof(*new_timers)) : NULL;
  if (timer_count && !new_timers) { free(new_rules); return false; }
+ LynraRtcBinding *new_bindings = binding_count ? malloc(binding_count * sizeof(*new_bindings)) : NULL;
+ if (binding_count && !new_bindings) { free(new_rules); free(new_timers); return false; }
+ if (binding_count) memcpy(new_bindings, bindings, binding_count * sizeof(*new_bindings));
  if (count) memcpy(new_rules, rules, count * sizeof(*new_rules));
  free(e->rules);
+ free(e->rtc_bindings);
  free(e->timer_storage);
+ e->rtc_bindings = new_bindings;
+ memcpy(e->rtc_index, rtc_index, sizeof(rtc_index));
+ e->rtc_rule_mask = rtc_rule_mask;
  e->rules = new_rules;
  e->timer_storage = new_timers;
  e->timer_count = timer_count;
@@ -331,14 +393,126 @@ static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous, bool
   default: return false;
  }
 }
+static LynraRtcResult cached_solar(void *context, LynraRtcDate date, LynraRtcSolarTimes *out) {
+ LynraPlcEngine *e = context;
+ for (unsigned i = 0; i < 5; ++i) {
+  SolarCacheEntry *v = &e->solar_cache[i];
+  if (v->occupied && v->date.year == date.year && v->date.month == date.month &&
+      v->date.day == date.day) {
+   if (v->result == LYNRA_RTC_TRUE) *out = v->times;
+   return v->result;
+  }
+ }
+ SolarCacheEntry *v = &e->solar_cache[e->solar_next];
+ e->solar_next = (e->solar_next + 1) % 5;
+ v->occupied = true; v->date = date;
+ v->result = lynra_rtc_solar_times(&e->solar_location, date, &v->times);
+ if (v->result == LYNRA_RTC_TRUE) *out = v->times;
+ return v->result;
+}
+
+static bool matches_rtc(LynraPlcEngine *e, size_t ri, uint32_t inputs,
+    const LynraRtcNow *rtc, bool *active) {
+ const LynraRule *r = &e->rules[ri];
+ bool values[LYNRA_PLC_MAX_CONDITIONS];
+ unsigned matched = 0;
+ for (unsigned c = 0; c < r->condition_count; ++c) {
+  const LynraCondition *cond = &r->conditions[c];
+  if (cond->input_index == LYNRA_PLC_RTC_INPUT) {
+   LynraRtcResult result = eval_rtc(&e->rtc_bindings[e->rtc_index[ri][c]-1],
+                                      rtc, cached_solar, e);
+   if (result != LYNRA_RTC_TRUE && result != LYNRA_RTC_FALSE) return false;
+   values[c] = (result == LYNRA_RTC_TRUE) == (cond->trigger == LYNRA_TRIGGER_HIGH);
+  } else {
+   uint32_t bit = UINT32_C(1) << (cond->input_index - 1);
+   bool now = (inputs & bit) != 0, before = (e->previous_inputs & bit) != 0;
+   values[c] = cond->trigger == LYNRA_TRIGGER_HIGH ? now :
+               cond->trigger == LYNRA_TRIGGER_LOW ? !now :
+               cond->trigger == LYNRA_TRIGGER_RISING ? now && !before : !now && before;
+  }
+  matched += values[c];
+ }
+ if (r->expression_count) {
+  bool stack[LYNRA_PLC_MAX_EXPR_TOKENS];
+  unsigned depth = 0;
+  for (unsigned t = 0; t < r->expression_count; ++t) {
+   const LynraExprToken *x = &r->expression[t];
+   if (x->op == LYNRA_EXPR_CONDITION) stack[depth++] = values[x->condition_index];
+   else if (x->op == LYNRA_EXPR_NOT) stack[depth-1] = !stack[depth-1];
+   else {
+    bool rhs = stack[--depth], lhs = stack[depth-1];
+    stack[depth-1] = x->op == LYNRA_EXPR_AND ? lhs && rhs :
+                     x->op == LYNRA_EXPR_OR ? lhs || rhs : lhs != rhs;
+   }
+  }
+  *active = stack[0]; return true;
+ }
+ switch (r->logic_operator) {
+  case LYNRA_LOGIC_AND: *active = matched == r->condition_count; break;
+  case LYNRA_LOGIC_OR: *active = matched != 0; break;
+  case LYNRA_LOGIC_XOR: *active = (matched & 1u) != 0; break;
+  case LYNRA_LOGIC_NAND: *active = matched != r->condition_count; break;
+  case LYNRA_LOGIC_NOR: case LYNRA_LOGIC_NOT: *active = matched == 0; break;
+  default: return false;
+ }
+ return true;
+}
+
+static uint32_t inhibit_rtc_rule(LynraPlcEngine *e, size_t i, uint64_t now_ms) {
+ const LynraRule *r = &e->rules[i];
+ if (e->cmd_waiting[i])
+  emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_CANCEL, 0);
+ e->rule_prev_active[i] = false;
+ e->cmd_pc[i] = 0; e->cmd_running[i] = false; e->cmd_waiting[i] = false;
+ e->cmd_wait_at[i] = 0; e->cmd_latch_mask[i] = 0;
+ e->cmd_latch_values[i] = 0; e->cmd_follow_mask[i] = 0;
+ memset(e->timers[i], 0, r->action_count * sizeof(TimerState));
+ uint32_t mask = 0;
+ for (unsigned j = 0; j < r->action_count; ++j)
+  if (r->actions[j].output_index)
+   mask |= UINT32_C(1) << (r->actions[j].output_index - 1);
+ e->output_control_mask &= ~mask;
+ e->output_control_values &= ~mask;
+ return mask;
+}
+
+uint32_t lynra_plc_get_rtc_fault_mask(const LynraPlcEngine *e) {
+ return e && e->in_use ? e->rtc_fault_mask : 0;
+}
 bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
+ return lynra_plc_scan_rtc(e, now_ms, inputs, NULL, NULL);
+}
+bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
+    const LynraRtcNow *rtc, const LynraRtcLocation *location) {
  if (!e || !e->in_use || (e->has_last_scan && now_ms < e->last_scan)) return false;
+ if (e->rtc_rule_mask) {
+  LynraRtcLocation loc = {0};
+  if (location) loc = *location;
+  if (loc.valid != e->solar_location.valid ||
+      loc.latitude_deg != e->solar_location.latitude_deg ||
+      loc.longitude_deg != e->solar_location.longitude_deg ||
+      loc.utc_offset_minutes != e->solar_location.utc_offset_minutes) {
+   memset(e->solar_cache, 0, sizeof(e->solar_cache));
+   e->solar_next = 0;
+   e->solar_location = loc;
+  }
+ }
+ e->rtc_fault_mask = 0;
+ uint32_t inhibit_mask = 0;
  const bool startup = e->startup_pending;
  e->startup_pending = false;
  uint32_t result = e->output_control_values & e->output_control_mask;
  for (size_t i = 0; i < e->count; ++i) {
   const LynraRule *r = &e->rules[i];
-  bool active = matches(r, inputs, e->previous_inputs, startup);
+  bool active;
+  if (e->rtc_rule_mask & (UINT32_C(1) << i)) {
+   if (!matches_rtc(e, i, inputs, rtc, &active)) {
+    e->rtc_fault_mask |= UINT32_C(1) << i;
+    inhibit_mask |= inhibit_rtc_rule(e, i, now_ms);
+    result &= ~inhibit_mask;
+    continue;
+   }
+  } else active = matches(r, inputs, e->previous_inputs, startup);
   /* A trigger is a rule-level event, shared by all actions. */
   bool trigger_event = active && !e->rule_prev_active[i];
   e->rule_prev_active[i] = active;
@@ -1057,7 +1231,9 @@ if (now_ms - s->threshold_window_start_ms >= 2 * gate_ms) {
    s->prev_match = active;
   }
  }
- e->outputs = result; e->previous_inputs = inputs; e->last_scan = now_ms; e->has_last_scan = true;
+ e->output_control_mask &= ~inhibit_mask;
+ e->output_control_values &= ~inhibit_mask;
+ e->outputs = result & ~inhibit_mask; e->previous_inputs = inputs; e->last_scan = now_ms; e->has_last_scan = true;
  return true;
 }
 size_t lynra_plc_get_rule_count(const LynraPlcEngine *e)
@@ -1422,7 +1598,7 @@ bool lynra_plc_get_field(
     const LynraAction *a = &r->actions[action_index];
     switch (field) {
 			case LYNRA_FIELD_INPUT:
-    if (r->condition_count != 1)
+    if (r->condition_count != 1 || r->conditions[0].input_index == LYNRA_PLC_RTC_INPUT)
         return false;
 
     *value = r->conditions[0].input_index;
@@ -1451,6 +1627,7 @@ bool lynra_plc_set_field(LynraPlcEngine *e, size_t ri, size_t ai,
     LynraAction next = *a;
     switch (field) {
     case LYNRA_FIELD_VIRTUAL_START:
+        if (value && (e->rtc_rule_mask & (UINT32_C(1) << ri))) return false;
         if ((a->type < LYNRA_TIMER_WIPING_RELAY ||
              (a->type > LYNRA_TIMER_RANDOM_GENERATOR && a->type != LYNRA_TIMER_STOPWATCH)) || value < 0 || value > 1) return false;
         next.virtual_start = (uint8_t)value;

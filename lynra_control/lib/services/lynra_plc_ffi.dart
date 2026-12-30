@@ -134,6 +134,80 @@ final class LynraRule extends Struct {
   external Array<LynraAction> actions;
 }
 
+// RTC structs mirror lynra_rtc_conditions.h and lynra_PLC_engine.h.
+// No changes to LynraRule / LynraCondition, so the legacy ABI is preserved.
+final class LynraRtcDateNative extends Struct {
+  @Uint16()
+  external int year;
+  @Uint8()
+  external int month;
+  @Uint8()
+  external int day;
+}
+final class LynraRtcNowNative extends Struct {
+  external LynraRtcDateNative date;
+  @Uint32()
+  external int secondOfDay;
+  @Bool()
+  external bool valid;
+}
+final class LynraRtcWeeklyNative extends Struct {
+  @Uint8()
+  external int weekdays;
+  @Uint32()
+  external int startSecond;
+  @Uint32()
+  external int endSecond;
+}
+final class LynraRtcCalendarNative extends Struct {
+  @Int32()
+  external int mode;
+  external LynraRtcDateNative start;
+  external LynraRtcDateNative end;
+}
+final class LynraRtcEndpointNative extends Struct {
+  @Int32()
+  external int reference;
+  @Int32()
+  external int seconds;
+}
+final class LynraRtcAstronomicalNative extends Struct {
+  @Uint8()
+  external int weekdays;
+  external LynraRtcEndpointNative start;
+  external LynraRtcEndpointNative end;
+}
+final class LynraRtcConfigNative extends Union {
+  external LynraRtcWeeklyNative weekly;
+  external LynraRtcCalendarNative calendar;
+  external LynraRtcAstronomicalNative astronomical;
+}
+final class LynraRtcBindingNative extends Struct {
+  @Uint8()
+  external int ruleIndex;
+  @Uint8()
+  external int conditionIndex;
+  @Int32()
+  external int type;
+  external LynraRtcConfigNative config;
+}
+final class LynraRtcLocationNative extends Struct {
+  @Double()
+  external double latitude;
+  @Double()
+  external double longitude;
+  @Int16()
+  external int offsetMinutes;
+  @Bool()
+  external bool valid;
+}
+final class LynraRtcSolarTimesNative extends Struct {
+  @Int32()
+  external int sunrise;
+  @Int32()
+  external int sunset;
+}
+
 class LynraPlcFfi {
   late final DynamicLibrary _library;
 
@@ -283,6 +357,55 @@ bool loadRules(
 }
 
 
+
+// These symbols are looked up only when an RTC program is opened.
+bool loadRulesRtc(Pointer<Void> engine, Pointer<LynraRule> rules, int count,
+    Pointer<LynraRtcBindingNative> bindings, int bindingCount) {
+  final load = _library.lookupFunction<
+      Bool Function(Pointer<Void>, Pointer<LynraRule>, IntPtr,
+          Pointer<LynraRtcBindingNative>, IntPtr),
+      bool Function(Pointer<Void>, Pointer<LynraRule>, int,
+          Pointer<LynraRtcBindingNative>, int)>('lynra_plc_load_rules_rtc');
+  return load(engine, rules, count, bindings, bindingCount);
+}
+
+late final _scanRtc = _library.lookupFunction<
+    Bool Function(Pointer<Void>, Uint64, Uint32,
+        Pointer<LynraRtcNowNative>, Pointer<LynraRtcLocationNative>),
+    bool Function(Pointer<Void>, int, int,
+        Pointer<LynraRtcNowNative>, Pointer<LynraRtcLocationNative>)>(
+    'lynra_plc_scan_rtc');
+
+bool scanRtc(Pointer<Void> engine, int nowMs, int inputs,
+    Pointer<LynraRtcNowNative> now, Pointer<LynraRtcLocationNative> location) =>
+    _scanRtc(engine, nowMs, inputs, now, location);
+
+late final _rtcFaultMask = _library.lookupFunction<
+    Uint32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
+    'lynra_plc_get_rtc_fault_mask');
+
+int rtcFaultMask(Pointer<Void> engine) => _rtcFaultMask(engine);
+
+({int sunrise, int sunset})? solarTimes(Pointer<LynraRtcLocationNative> location,
+    DateTime civil) {
+  final calculate = _library.lookupFunction<
+      Int32 Function(Pointer<LynraRtcLocationNative>, LynraRtcDateNative,
+          Pointer<LynraRtcSolarTimesNative>),
+      int Function(Pointer<LynraRtcLocationNative>, LynraRtcDateNative,
+          Pointer<LynraRtcSolarTimesNative>)>('lynra_rtc_solar_times');
+  final date = calloc<LynraRtcDateNative>();
+  final result = calloc<LynraRtcSolarTimesNative>();
+  try {
+    date.ref.year = civil.year;
+    date.ref.month = civil.month;
+    date.ref.day = civil.day;
+    if (calculate(location, date.ref, result) != 1) return null;
+    return (sunrise: result.ref.sunrise, sunset: result.ref.sunset);
+  } finally {
+    calloc.free(date);
+    calloc.free(result);
+  }
+}
 
 void printStructSizes() {
   print('Condition: ${sizeOf<LynraCondition>()}');

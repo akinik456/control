@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/control_block.dart';
 import '../models/control_program.dart';
+import '../models/rtc_condition.dart';
+import 'rtc_condition_editor_page.dart';
 import '../core/widgets/control_circuit_painter.dart';
 import '../core/theme/app_colors.dart';
 import 'program_simulator_page.dart';
@@ -178,6 +180,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
 
   String _conditionText(InputCondition c) {
   if (c.isStartup) return 'BAŞLANGIÇ';
+  if (c.isRtc) return '${c.rtc!.label}: ${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? ' (dışında)' : ''}';
   final text = switch (c.trigger) {
     ConditionTrigger.highLevel => 'I${c.inputIndex}=ON',
     ConditionTrigger.lowLevel => 'I${c.inputIndex}=OFF',
@@ -243,38 +246,6 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     }
     spans.add(TextSpan(text: ' )', style: TextStyle(color: scheme.onSurfaceVariant)));
     return spans;
-  }
-
-  Widget _allConditionsSummary(ControlConditionGroup rule) {
-    final scheme = Theme.of(context).colorScheme;
-    final spans = <InlineSpan>[];
-    for (var i = 0; i < rule.conditionGroups.length; i++) {
-      if (i > 0) {
-        spans.add(TextSpan(
-					text: ' ${_logicText(
-  i - 1 < rule.groupOperators.length
-      ? rule.groupOperators[i - 1]
-      : rule.groupsOperator,
-)} ',
-					style: const TextStyle(
-						color: Colors.green,
-						fontWeight: FontWeight.bold,
-					),
-				));
-      }
-      spans.addAll(_subgroupSpans(rule.conditionGroups[i]));
-    }
-    return RichText(
-      softWrap: true,
-      text: TextSpan(
-        style: DefaultTextStyle.of(context).style.copyWith(
-  fontSize: 13,
-  fontWeight: FontWeight.w600,
-	decoration: TextDecoration.none,
-),
-        children: spans,
-      ),
-    );
   }
 
   ControlConditionGroup _makeRule() => ControlConditionGroup(
@@ -454,6 +425,9 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     if (!_allowAction(rule, replace)) return;
     if (_hasStartup(rule)) { _startupWarning(); return; }
     final type = _timerType(name);
+    if (rule.hasRtc && !_rtcActionCompatible(ControlAction.timer(type))) {
+      _rtcWarning(); return;
+    }
     if (_showFunctionHelp) {
       final accepted = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => FunctionHelpPage(
@@ -483,7 +457,8 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     action.type == ControlActionType.edgeWipingRelay ||
     action.type == ControlActionType.stairwayTimer;
 
-for (final condition in rule.conditions) {
+for (final condition in rule.effectiveConditions) {
+  if (condition.isRtc) continue;
   condition.trigger = edgeOnly
       ? ConditionTrigger.risingEdge
       : ConditionTrigger.highLevel;
@@ -619,7 +594,10 @@ for (final condition in rule.conditions) {
 
   Widget virtualToken() => _delayToken(
         action.virtualStart ? 'SANAL GİRİŞ: AÇIK' : 'SANAL GİRİŞ: KAPALI',
-        () => setState(() => action.virtualStart = !action.virtualStart),
+        () {
+          if (rule.hasRtc) { _rtcWarning(); return; }
+          setState(() => action.virtualStart = !action.virtualStart);
+        },
       );
 
   if (name == 'Kronometre') {
@@ -627,7 +605,7 @@ for (final condition in rule.conditions) {
       spacing: 4,
       runSpacing: 6,
       children: [
-        virtualToken(),
+        if (!rule.hasRtc) virtualToken(),
         resetToken(),
         timeToken('Kronometre hedef süresi'),
       ],
@@ -652,7 +630,7 @@ for (final condition in rule.conditions) {
         ControlActionType.asynchronousPulse,
         ControlActionType.randomGenerator,
       }.contains(action.type))
-        virtualToken(),
+        if (!rule.hasRtc) virtualToken(),
       if (action.type == ControlActionType.onOffDelay)
         resetToken(),
       if (edgeTimer) ...[
@@ -774,13 +752,15 @@ Future<void> _chooseFunction(
   final category = quickCategory ?? await _choose<String>('Fonksiyon grubu', [
     if (!_hasStartup(rule)) ...[
       ('timers', 'ZAMAN FONKSİYONLARI'),
-      ('counters', 'SAYAÇLAR'),
+      if (!rule.hasRtc) ('counters', 'SAYAÇLAR'),
     ],
     ('outputs', 'ÇIKIŞ KONTROLÜ'),
   ]);
 
   if (category == null || !mounted) return;
   if (_hasStartup(rule) && category != 'outputs') { _startupWarning(); return; }
+
+  if (category == 'counters' && rule.hasRtc) { _rtcWarning(); return; }
 
   if (category == 'timers') {
     await _chooseTimer(rule, replace: replace);
@@ -903,13 +883,16 @@ if (selected == 'threshold') {
   Future<void> _chooseTimer(ControlConditionGroup rule,
       {ControlAction? replace}) async {
     final name = await _choose<String>('Zaman fonksiyonu', [
-      for (final name in _timerFunctions) (name, name),
+      for (final name in _timerFunctions)
+        if (!rule.hasRtc || _rtcActionCompatible(ControlAction.timer(_timerType(name)))) (name, name),
     ]);
     if (name != null && mounted) await _selectTimerWithHelp(rule, name, replace: replace);
   }
 
   void _addAction(ControlConditionGroup rule, ControlActionType type) {
     if (!_allowAction(rule, null)) return;
+    if (rule.hasRtc && (ControlAction.counterTypes.contains(type) ||
+        type == ControlActionType.stopwatchOutput)) { _rtcWarning(); return; }
     setState(() {
     if (type == ControlActionType.stopwatchOutput) {
       rule.conditions
@@ -1009,20 +992,179 @@ if (selected == 'threshold') {
     child: child,
   );
 
+  List<(ConditionTrigger, String)> _conditionTriggerChoices(
+      ControlConditionGroup rule) {
+    final edgeOnly = rule.actions.any((a) =>
+        a.type == ControlActionType.edgeWipingRelay ||
+        a.type == ControlActionType.stairwayTimer);
+    final onOnly = rule.actions.any((a) =>
+        a.type == ControlActionType.multipleFunctionTimer ||
+        a.type == ControlActionType.stopwatchTimer);
+
+    return [
+      if (!edgeOnly) ...[
+        (ConditionTrigger.highLevel, 'ON '),
+        if (!onOnly) (ConditionTrigger.lowLevel, 'OFF '),
+      ],
+      if (edgeOnly || rule.actions.any((a) => a.type == ControlActionType.onOffDelay)) ...[
+        (ConditionTrigger.risingEdge, 'ON olursa (yükselen kenar)'),
+        if (!rule.actions.any((a) => a.type == ControlActionType.stairwayTimer))
+          (ConditionTrigger.fallingEdge, 'OFF olursa (düşen kenar)'),
+      ],
+    ];
+  }
+
+  List<InputCondition> _sameConditionGroup(
+      ControlConditionGroup rule, InputCondition condition) {
+    // Group membership is by object identity, not input number.
+    for (final group in rule.conditionGroups) {
+      if (group.conditions.any((c) => identical(c, condition))) {
+        return group.conditions;
+      }
+    }
+    return rule.conditions;
+  }
+
+  bool _hasDuplicateCondition(
+    List<InputCondition> conditions,
+    int inputIndex,
+    ConditionTrigger trigger, {
+    InputCondition? except,
+  }) =>
+      conditions.any((c) =>
+          !identical(c, except) &&
+          c.inputIndex == inputIndex &&
+          c.trigger == trigger);
+
+  bool _allowConditionChoice(
+    ControlConditionGroup rule,
+    InputCondition condition,
+    int inputIndex,
+    ConditionTrigger trigger,
+  ) {
+    if (!_hasDuplicateCondition(
+      _sameConditionGroup(rule, condition),
+      inputIndex,
+      trigger,
+      except: condition,
+    )) return true;
+
+    final duplicate = InputCondition(inputIndex: inputIndex, trigger: trigger);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${_conditionText(duplicate)} bu grupta zaten var.')),
+    );
+    return false;
+  }
+
+  InputCondition? _newCondition(
+      ControlConditionGroup rule, List<InputCondition> conditions) {
+    final allowedTriggers = _conditionTriggerChoices(rule).map((c) => c.$1).toList();
+    final usedInputs = conditions.map((c) => c.inputIndex).toSet();
+
+    // Prefer an unused physical input. Only if all inputs are used, try an
+    // unused allowed input/trigger combination instead.
+    final inputOrder = [
+      for (var i = 1; i <= 4; i++)
+        if (!usedInputs.contains(i)) i,
+      for (var i = 1; i <= 4; i++)
+        if (usedInputs.contains(i)) i,
+    ];
+    for (final input in inputOrder) {
+      for (final trigger in allowedTriggers) {
+        if (!_hasDuplicateCondition(conditions, input, trigger)) {
+          return InputCondition(
+            inputIndex: input,
+            trigger: trigger,
+            expectedState: trigger == ConditionTrigger.highLevel ||
+                trigger == ConditionTrigger.risingEdge,
+          );
+        }
+      }
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bu gruba farklı bir koşul eklenemiyor.')),
+    );
+    return null;
+  }
+
+  bool _rtcActionCompatible(ControlAction action) =>
+      !ControlAction.counterTypes.contains(action.type) &&
+      !action.virtualStart &&
+      !const {
+        ControlActionType.edgeWipingRelay,
+        ControlActionType.stairwayTimer,
+        ControlActionType.stopwatchTimer,
+      }.contains(action.type);
+
+  void _rtcPending() => ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Zaman koşulları için bu işlem sonraki adımda açılacak.')));
+
+  void _rtcWarning() => ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text(
+      'Bu işlem zaman koşuluyla kullanılamıyor. Ayrı bir kural kullanın.')));
+
+  bool _rtcDuplicate(ControlConditionGroup rule, InputCondition condition,
+      RtcCondition rtc, ConditionTrigger trigger) {
+    final encoded = jsonEncode(rtc.toJson());
+    final duplicate = _sameConditionGroup(rule, condition).any((c) =>
+        !identical(c, condition) && c.isRtc && c.trigger == trigger &&
+        jsonEncode(c.rtc!.toJson()) == encoded);
+    if (duplicate) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bu zaman koşulu grupta zaten var.')));
+    return duplicate;
+  }
+
+  Future<void> _editRtc(ControlConditionGroup rule, InputCondition condition,
+      RtcConditionType type) async {
+    if (!rule.actions.every(_rtcActionCompatible)) { _rtcWarning(); return; }
+    final rtc = await Navigator.of(context).push<RtcCondition>(MaterialPageRoute(
+      builder: (_) => RtcConditionEditorPage(type: type,
+          original: condition.rtc?.type == type ? condition.rtc : null),
+    ));
+    if (!mounted || rtc == null) return;
+    final trigger = condition.isRtc
+        ? condition.trigger : ConditionTrigger.highLevel;
+    if (_rtcDuplicate(rule, condition, rtc, trigger)) return;
+    setState(() {
+      if (condition.isStartup) rule.runPolicy = RuleRunPolicy.repeat;
+      condition.inputIndex = InputCondition.rtcInputIndex;
+      condition.rtc = rtc;
+      condition.trigger = trigger;
+      condition.expectedState = trigger == ConditionTrigger.highLevel;
+      condition.negated = false;
+    });
+  }
+
   Widget _condition(ControlConditionGroup rule, InputCondition condition) => _groupFrame(Wrap(
     spacing: 5,
     runSpacing: 3,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      _token(condition.isStartup ? 'BAŞLANGIÇ' : 'I${condition.inputIndex}', () async {
-        final v = await _choose<int>('Giriş seç', [
+      _token(condition.isStartup ? 'BAŞLANGIÇ'
+          : condition.isRtc ? condition.rtc!.label : 'I${condition.inputIndex}', () async {
+        final v = await _choose<int>('Koşul seç', [
           for (var i = 1; i <= 4; i++) (i, 'I$i'),
           if (_canSelectStartup(rule)) (InputCondition.startupInputIndex, 'BAŞLANGIÇ'),
+          (34, 'Haftalık zaman'),
+          (35, 'Takvim'),
+          (36, 'Astronomik zaman'),
         ]);
         if (v == null || !mounted) return;
+        if (v >= 34 && v <= 36) {
+          await _editRtc(rule, condition, RtcConditionType.values[v-34]);
+          return;
+        }
+        if (v == condition.inputIndex) return;
+        final nextTrigger = v == InputCondition.startupInputIndex
+            ? ConditionTrigger.risingEdge
+            : condition.isStartup || condition.isRtc
+                ? ConditionTrigger.highLevel
+                : condition.trigger;
+        if (!_allowConditionChoice(rule, condition, v, nextTrigger)) return;
         setState(() {
-          final wasStartup = condition.isStartup;
+          final wasSpecial = condition.isStartup || condition.isRtc;
           condition.inputIndex = v;
+          condition.rtc = null;
           if (condition.isStartup) {
             rule.runPolicy = RuleRunPolicy.once;
             condition.trigger = ConditionTrigger.risingEdge;
@@ -1031,41 +1173,38 @@ if (selected == 'threshold') {
             rule.logicOperator = LogicOperator.and;
             rule.conditionOperators.clear();
             rule.groupOperators.clear();
-            // Store startup as a single ungrouped condition.
             rule.conditionGroups.clear();
             rule.conditions..clear()..add(condition);
-          } else if (wasStartup) {
+          } else if (wasSpecial) {
             condition.trigger = ConditionTrigger.highLevel;
             condition.expectedState = true;
           }
         });
       }, color: Colors.blue),
-      if (!condition.isStartup)
-      _token(_triggerName(condition.trigger), () async {
-        final edgeOnly = rule.actions.any((a) =>
-    a.type == ControlActionType.edgeWipingRelay ||
-    a.type == ControlActionType.stairwayTimer);
-        final onOnly = rule.actions.any((a) =>
-    a.type == ControlActionType.multipleFunctionTimer ||
-    a.type == ControlActionType.stopwatchTimer);
-
-final v = await _choose<ConditionTrigger>('Giriş koşulu', [
-  if (!edgeOnly) ...[
-    (ConditionTrigger.highLevel, 'ON '),
-    if (!onOnly) (ConditionTrigger.lowLevel, 'OFF '),
-  ],
-  if (edgeOnly || rule.actions.any((a) => a.type == ControlActionType.onOffDelay)) ...[
-    (ConditionTrigger.risingEdge, 'ON olursa (yükselen kenar)'),
-    if (!rule.actions.any((a) => a.type == ControlActionType.stairwayTimer))
-      (ConditionTrigger.fallingEdge, 'OFF olursa (düşen kenar)'),
-  ],
-]);
-        if (v != null) setState(() {
-          condition.trigger = v;
-          condition.expectedState = v == ConditionTrigger.highLevel || v == ConditionTrigger.risingEdge;
-        });
-      }),
-			
+      if (condition.isRtc) ...[
+        _token(condition.rtc!.summary, () => _editRtc(rule, condition, condition.rtc!.type)),
+        _token(condition.trigger == ConditionTrigger.highLevel ? 'İçinde' : 'Dışında', () async {
+          final v = await _choose<ConditionTrigger>('Zaman koşulu', [
+            (ConditionTrigger.highLevel, 'Belirlenen zaman içinde'),
+            (ConditionTrigger.lowLevel, 'Belirlenen zaman dışında'),
+          ]);
+          if (!mounted || v == null || v == condition.trigger) return;
+          if (_rtcDuplicate(rule, condition, condition.rtc!, v)) return;
+          setState(() {
+            condition.trigger = v;
+            condition.expectedState = v == ConditionTrigger.highLevel;
+          });
+        }),
+      ] else if (!condition.isStartup)
+        _token(_triggerName(condition.trigger), () async {
+          final v = await _choose<ConditionTrigger>('Giriş koşulu', _conditionTriggerChoices(rule));
+          if (v == null || !mounted || v == condition.trigger) return;
+          if (!_allowConditionChoice(rule, condition, condition.inputIndex, v)) return;
+          setState(() {
+            condition.trigger = v;
+            condition.expectedState = v == ConditionTrigger.highLevel || v == ConditionTrigger.risingEdge;
+          });
+        }),
     ],
   ));
 
@@ -1487,27 +1626,34 @@ void _enableConditionGroups(ControlConditionGroup rule) {
 }
 
 
-  Widget _groupedConditions(ControlConditionGroup rule) {
+  // Keep the same summary row visible while editing or collapsed.
+  Widget _conditionsHeader(ControlConditionGroup rule) {
     final allCollapsed = _collapsedConditions.contains(rule.id);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      InkWell(
-        onTap: () => setState(() => allCollapsed
-            ? _collapsedConditions.remove(rule.id)
-            : _collapsedConditions.add(rule.id)),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Row(children: [
-            Icon(allCollapsed ? Icons.chevron_right : Icons.expand_more),
-            const SizedBox(width: 5),
-            Expanded(child: allCollapsed
-                ? _allConditionsSummary(rule)
-                : const Text('Koşulları kapat',
-                    style: TextStyle(fontWeight: FontWeight.w600))),
-          ]),
-        ),
+    return InkWell(
+      onTap: () => setState(() => allCollapsed
+          ? _collapsedConditions.remove(rule.id)
+          : _collapsedConditions.add(rule.id)),
+      borderRadius: BorderRadius.circular(8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          _sectionLabel('EĞER'),
+          const SizedBox(width: 10),
+          Icon(allCollapsed ? Icons.expand_more : Icons.chevron_right),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _collapsedConditionsSummary(rule),
+            ),
+          ),
+        ],
       ),
-      if (!allCollapsed) ...[
+    );
+  }
+
+  Widget _groupedConditions(ControlConditionGroup rule) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var g = 0; g < rule.conditionGroups.length; g++) ...[
         if (g > 0)
           Padding(
@@ -1582,7 +1728,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
         if (rule.conditionGroups.length > 1)
           IconButton(
             tooltip: 'Grubu sil',
-            icon: const Icon(Icons.delete_outline, size: 20),
+            icon: const Icon(Icons.close, size: 20),
 						color: Colors.redAccent,
             visualDensity: VisualDensity.compact,
             onPressed: () {
@@ -1664,7 +1810,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
             IconButton(
               tooltip: 'Gruptan koşulu sil',
               icon: const Icon(
-                Icons.remove_circle_outline,
+                Icons.close,
                 size: 19,
 								color: Colors.redAccent,
               ),
@@ -1704,9 +1850,10 @@ void _enableConditionGroups(ControlConditionGroup rule) {
   TextButton.icon(
     onPressed: () {
   if (!_allowCondition(rule)) return;
+  final group = rule.conditionGroups[g];
+  final condition = _newCondition(rule, group.conditions);
+  if (condition == null) return;
   setState(() {
-    final group = rule.conditionGroups[g];
-
     if (group.conditions.isNotEmpty) {
       while (group.conditionOperators.length <
           group.conditions.length - 1) {
@@ -1715,7 +1862,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
       group.conditionOperators.add(group.logicOperator);
     }
 
-    group.conditions.add(InputCondition(inputIndex: 1));
+    group.conditions.add(condition);
   });
 },
     icon: const Icon(Icons.add),
@@ -1729,6 +1876,8 @@ void _enableConditionGroups(ControlConditionGroup rule) {
       TextButton.icon(
   onPressed: () {
     if (!_allowCondition(rule)) return;
+    final condition = _newCondition(rule, const <InputCondition>[]);
+    if (condition == null) return;
     setState(() {
       // Eksik operatörleri tamamla.
       while (rule.groupOperators.length <
@@ -1743,7 +1892,7 @@ void _enableConditionGroups(ControlConditionGroup rule) {
 
       rule.conditionGroups.add(
         ConditionSubgroup(
-          conditions: [InputCondition(inputIndex: 1)],
+          conditions: [condition],
         ),
       );
     });
@@ -1751,13 +1900,11 @@ void _enableConditionGroups(ControlConditionGroup rule) {
   icon: const Icon(Icons.add),
   label: const Text('Yeni grup ekle'),
 ),
-      
-      ],
     ]);
   }
 
-String _ruleSummary(ControlConditionGroup rule) {
-  final conditions = rule.conditionGroups.isNotEmpty
+String _ruleConditionsText(ControlConditionGroup rule) {
+  return rule.conditionGroups.isNotEmpty
       ? () {
           final groups = <String>[];
 
@@ -1808,7 +1955,22 @@ String _ruleSummary(ControlConditionGroup rule) {
 
           return parts.join(' ');
         }();
+}
 
+Widget _collapsedConditionsSummary(ControlConditionGroup rule) {
+  final conditions = _ruleConditionsText(rule);
+  return Text(
+    conditions.isEmpty ? 'Koşul yok' : conditions,
+    softWrap: true,
+    style: TextStyle(
+      color: Theme.of(context).colorScheme.onSurface,
+      fontSize: 13,
+    ),
+  );
+}
+
+String _ruleSummary(ControlConditionGroup rule) {
+  final conditions = _ruleConditionsText(rule);
   final actions = rule.actions.map((action) {
     return action.type == ControlActionType.delay
         ? '${_seconds(action.durationMs)} BEKLE'
@@ -1844,31 +2006,46 @@ String _ruleSummary(ControlConditionGroup rule) {
     final actions = lines.sublist(actionStart + 1).join('\n');
     final scheme = Theme.of(context).colorScheme;
 
-    Widget summaryRow(String label, String value) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 44,
-          child: Text(label, style: const TextStyle(
-            color: Color(0xFF22D3EE),
-            fontWeight: FontWeight.bold,
+    Widget summaryRow(String label, String explanation, String value) =>
+        LayoutBuilder(builder: (context, constraints) {
+      // Preserve a common value column, while allowing narrow displays
+      // and accessibility font scaling to wrap the label if necessary.
+      final labelWidth = constraints.maxWidth < 300
+          ? constraints.maxWidth * 0.46 : 140.0;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: labelWidth,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: label, style: const TextStyle(
+                color: Color(0xFF22D3EE),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              )),
+              TextSpan(text: ' ($explanation)', style: TextStyle(
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+                fontWeight: FontWeight.normal,
+                fontSize: 11,
+              )),
+            ])),
+          ),
+          const SizedBox(width: 4),
+          Expanded(child: Text(value, softWrap: true, style: TextStyle(
+            color: scheme.onSurface,
             fontSize: 13,
-          )),
-        ),
-        Expanded(child: Text(value, softWrap: true, style: TextStyle(
-          color: scheme.onSurface,
-          fontSize: 13,
-        ))),
-      ],
-    );
+          ))),
+        ],
+      );
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        summaryRow('EĞER', conditions),
+        summaryRow('EĞER', 'giriş koşulları', conditions),
         const SizedBox(height: 16),
-        summaryRow('İSE', actions),
+        summaryRow('İSE', 'çıkış işlemleri', actions),
       ],
     );
   }
@@ -1876,6 +2053,11 @@ String _ruleSummary(ControlConditionGroup rule) {
   Widget _ruleEditor(ControlConditionGroup rule, int index) {
     final primary = Theme.of(context).colorScheme.primary;
     final outline = Theme.of(context).colorScheme.outline;
+    final sectionHintStyle = TextStyle(
+      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+      fontWeight: FontWeight.normal,
+      fontSize: 11,
+    );
     return Container(
       key: ValueKey(rule.id),
       margin: const EdgeInsets.only(bottom: 14),
@@ -1950,7 +2132,7 @@ String _ruleSummary(ControlConditionGroup rule) {
         _rules.remove(rule);
       }),
       icon: const Icon(
-        Icons.delete_outline,
+        Icons.close,
         size: 20,
         color: Colors.redAccent,
       ),
@@ -1971,46 +2153,14 @@ String _ruleSummary(ControlConditionGroup rule) {
         Padding(
           padding: const EdgeInsets.all(8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _ruleSection('EĞER', _collapsedConditions.contains(rule.id), [
-            if (rule.conditionGroups.isNotEmpty)
-              _groupedConditions(rule)
-            else ...[
-						InkWell(
-  onTap: () => setState(() {
-    _collapsedConditions.contains(rule.id)
-        ? _collapsedConditions.remove(rule.id)
-        : _collapsedConditions.add(rule.id);
-  }),
-  child: Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-    child: Row(
-      children: [
-        Icon(
-          _collapsedConditions.contains(rule.id)
-              ? Icons.expand_more
-              : Icons.chevron_right,
-        ),
-        const SizedBox(width: 5),
-        Expanded(
-          child: _collapsedConditions.contains(rule.id)
-              ? Text(
-                  rule.conditions.isEmpty
-                      ? 'Koşul yok'
-                      : rule.conditions
-                          .map(_conditionText)
-                          .join(' ${_logicText(rule.logicOperator)} '),
-                  style: const TextStyle(fontSize: 13),
-                )
-              : const Text(
-                  'Koşulları kapat',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-        ),
-      ],
-    ),
-  ),
-),
-if (!_collapsedConditions.contains(rule.id)) ...[
+            Text('Giriş koşulları', style: sectionHintStyle),
+            const SizedBox(height: 4),
+            _conditionsHeader(rule),
+            if (!_collapsedConditions.contains(rule.id)) ...[
+              const SizedBox(height: 4),
+              if (rule.conditionGroups.isNotEmpty)
+                _groupedConditions(rule)
+              else ...[
             for (var i = 0; i < rule.conditions.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
@@ -2084,17 +2234,18 @@ if (!_collapsedConditions.contains(rule.id)) ...[
 										                  ]),
                 ),
               ),
-            ],
             if (!_hasStartup(rule)) ...[
               Align(
                 alignment: Alignment.centerLeft,
                 child: _token('Koşul ekle', () {
                   if (!_allowCondition(rule)) return;
+                  final condition = _newCondition(rule, rule.conditions);
+                  if (condition == null) return;
                   setState(() {
                     if (rule.conditions.isNotEmpty) {
                       rule.conditionOperators.add(rule.logicOperator);
                     }
-                    rule.conditions.add(InputCondition(inputIndex: 1));
+                    rule.conditions.add(condition);
                     _collapsedConditions.remove(rule.id);
                   });
                 }),
@@ -2108,13 +2259,15 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                 label: const Text('Koşulları gruplandır'),
               ),
             ],
-						],
+              ],
+            ],
             if (rule.onDelayMs > 0)
               Text('${_seconds(rule.onDelayMs)} boyunca koşul sağlanırsa'),
-            ]),
             const SizedBox(height: 6),
             Divider(height: 1, color: primary.withValues(alpha: 0.7)),
             const SizedBox(height: 6),
+            Text('Çıkış işlemleri', style: sectionHintStyle),
+            const SizedBox(height: 4),
             _ruleSection('İSE', !rule.actions.any(_expandedActions.contains), [
             if (!_hasStartup(rule) &&
                 rule.actions.any((a) => a.type == ControlActionType.delay))
@@ -2274,9 +2427,11 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                     _quickFunctionHeading('ZAMAN FONKSİYONLARI'),
                     _quickFunctionGrid(2, [
                       for (final name in _timerFunctions)
+                        if (!rule.hasRtc || _rtcActionCompatible(ControlAction.timer(_timerType(name))))
                         _quickFunctionButton(name, () => _selectTimerWithHelp(rule, name)),
                     ]),
                     const Divider(height: 10),
+                    if (!rule.hasRtc) ...[
                     _quickFunctionHeading('SAYAÇLAR'),
                     _quickFunctionGrid(3, [
                       for (final item in <(String, String)>[
@@ -2289,6 +2444,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
                               quickCategory: 'counters', quickSelection: item.$1)),
                     ]),
                     const Divider(height: 10),
+                    ],
                     ],
                     _quickFunctionHeading('ÇIKIŞ KONTROLÜ'),
                     _quickFunctionGrid(3, [
@@ -2333,7 +2489,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
   }
 
   String _summaryCondition(InputCondition c) =>
-      c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${_triggerName(c.trigger)}';
+      c.isRtc ? _conditionText(c) : c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${_triggerName(c.trigger)}';
 
   String _summaryOperator(LogicOperator op) => switch (op) {
   LogicOperator.and => 'VE',
@@ -2347,6 +2503,7 @@ if (!_collapsedConditions.contains(rule.id)) ...[
   // Program is embedded in the URL; no Firebase or additional package needed.
   // Browser counterpart must decode Base64URL and decompress gzip.
   Future<void> _createShareLink() async {
+  if (_program.hasRtc) { _rtcPending(); return; }
   final user = FirebaseAuth.instance.currentUser;
 
   if (user == null) {
@@ -2823,7 +2980,7 @@ Future<void> _openFromLocal() async {
     IconButton(
     tooltip: 'Programı sil',
     icon: const Icon(
-      Icons.delete_outline,
+      Icons.close,
       color: Colors.redAccent,
     ),
     onPressed: () async {
@@ -3087,7 +3244,7 @@ Future<void> _openFromLocal() async {
                               ),
                               IconButton(
                                 tooltip: 'Sil',
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                icon: const Icon(Icons.close, color: Colors.redAccent),
                                 onPressed: () async {
                                   final confirmed = await showDialog<bool>(
                                     context: sheetContext,
@@ -3339,6 +3496,7 @@ Future<void> _saveToLocal({
   }
 
   Future<void> _saveToCloud({bool asNew = false, String? newName}) async {
+    if (_program.hasRtc) { _rtcPending(); return; }
     if (_cloudSaving) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {

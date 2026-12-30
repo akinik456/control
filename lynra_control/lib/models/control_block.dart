@@ -1,6 +1,8 @@
 // Unified EGER-ISE PLC program model.
 // This first revision preserves the current editor API; execution comes next.
 
+import 'rtc_condition.dart';
+
 class ControlProgramLimits {
   static const maxRules = 32;
   static const maxActions = 8;
@@ -49,6 +51,9 @@ enum ConditionTrigger { highLevel, lowLevel, risingEdge, fallingEdge }
 
 class InputCondition {
   static const int startupInputIndex = 33;
+  static const int rtcInputIndex = 34;
+  bool get isRtc => inputIndex == rtcInputIndex;
+  RtcCondition? rtc;
   bool get isStartup => inputIndex == startupInputIndex;
   int inputIndex;
   bool expectedState;
@@ -57,6 +62,7 @@ class InputCondition {
 
   InputCondition({
     required this.inputIndex,
+    this.rtc,
     this.expectedState = true,
     ConditionTrigger? trigger,
 		this.negated = false,
@@ -65,6 +71,7 @@ class InputCondition {
 
   Map<String, dynamic> toJson() => {
         'inputIndex': inputIndex,
+        if (isRtc) 'rtc': rtc!.toJson(),
         'expectedState': expectedState,
         'trigger': trigger.name,
 				'negated': false,
@@ -72,9 +79,21 @@ class InputCondition {
 
   factory InputCondition.fromJson(Map<String, dynamic> json) {
     final expectedState = json['expectedState'] as bool? ?? true;
+    final index = json['inputIndex'] as int;
+    final rtc = json['rtc'];
+    final trigger = json['trigger'] as String?;
+    if (index == rtcInputIndex &&
+        (rtc is! Map || json['negated'] == true ||
+         (trigger != 'highLevel' && trigger != 'lowLevel'))) {
+      throw const FormatException('Geçersiz RTC koşulu.');
+    }
+    if (index != rtcInputIndex && rtc != null) {
+      throw const FormatException('Geçersiz RTC girişi.');
+    }
     return InputCondition(
-  inputIndex: json['inputIndex'] as int,
-  expectedState: expectedState,
+  inputIndex: index,
+  rtc: rtc == null ? null : RtcCondition.fromJson(Map<String, dynamic>.from(rtc as Map)),
+  expectedState: index == rtcInputIndex ? trigger == 'highLevel' : expectedState,
   trigger: json['trigger'] == null
       ? null
       : ConditionTrigger.values.byName(json['trigger'] as String),
@@ -492,6 +511,9 @@ class ControlConditionGroup {
   int get effectiveConditionCount => conditionGroups.isEmpty
       ? conditions.length
       : conditionGroups.fold<int>(0, (sum, group) => sum + group.conditions.length);
+  Iterable<InputCondition> get effectiveConditions => conditionGroups.isEmpty
+      ? conditions : conditionGroups.expand((g) => g.conditions);
+  bool get hasRtc => effectiveConditions.any((c) => c.isRtc);
   LogicOperator groupsOperator;
   final List<ControlAction> actions;
 	final List<LogicOperator> groupOperators;

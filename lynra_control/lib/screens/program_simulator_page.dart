@@ -1,3 +1,5 @@
+import '../models/rtc_simulation.dart';
+import '../core/widgets/rtc_simulation_panel.dart';
 import 'package:flutter/material.dart';
 import '../services/lynra_native_engine.dart';
 import '../models/control_program.dart';
@@ -23,6 +25,30 @@ class _ProgramSimulatorPageState extends State<ProgramSimulatorPage> {
   final Map<int, bool> _inputs = {for (var i = 1; i <= 4; i++) i: false};
   final List<_Sample> _samples = [];
   int _nowMs = 0;
+  DateTime _civilStart = simulationCivilTime();
+  SimulationLocation? _location;
+  String? _engineError;
+  DateTime get _civilNow => _civilStart.add(Duration(milliseconds: _nowMs));
+
+  void _changeRtcTime(DateTime value) => setState(() {
+    _civilStart = value;
+    _restart();
+  });
+
+  void _changeRtcLocation(SimulationLocation? value) => setState(() {
+    _location = value;
+    if (_engine != null) _scan();
+  });
+
+  Widget _rtcPanel() => RtcSimulationPanel(
+    civilTime: _civilNow, location: _location,
+    needsSolar: programNeedsSolar(widget.program),
+    faultMask: _engine!.rtcFaultMask,
+    onTimeChanged: _changeRtcTime,
+    onLocationChanged: _changeRtcLocation,
+    solarTimes: (d, loc) => _engine?.solarTimes(d, loc),
+  );
+
 
   @override
   void initState() {
@@ -36,16 +62,26 @@ void dispose() {
 }
   void _restart() {
   _engine?.dispose();
+  _engine = null;
+  _engineError = null;
+  try {
   _engine = LynraNativeEngine(widget.program);
   _nowMs = 0;
   for (var i = 1; i <= 4; i++) _inputs[i] = false;
   _samples.clear();
   _engine!.signalStartup();
   _scan();
+  } catch (e) {
+    _engine?.dispose();
+    _engine = null;
+    _engineError = 'Motor yüklenemedi: $e';
+  }
 }
 
   void _scan() {
-    _engine!.scan(nowMs: _nowMs, inputs: _inputs);
+    _engine!.scan(nowMs: _nowMs, inputs: _inputs,
+      civilTime: widget.program.hasRtc ? _civilNow : null,
+      location: _location);
     _samples.add(_Sample(
       _nowMs,
       [for (var i = 1; i <= 4; i++) _inputs[i] ?? false],
@@ -76,7 +112,11 @@ void dispose() {
       IconButton(tooltip: 'Baştan başlat', icon: const Icon(Icons.restart_alt),
         onPressed: () => setState(_restart)),
     ]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
+    body: _engine == null
+      ? Center(child: Padding(padding: const EdgeInsets.all(16),
+          child: Text(_engineError ?? 'Motor yüklenemedi.')))
+      : ListView(padding: const EdgeInsets.all(16), children: [
+      if (widget.program.hasRtc) _rtcPanel(),
       Text('Sanal zaman: ${(_nowMs / 1000).toStringAsFixed(3)} sn',
           style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),

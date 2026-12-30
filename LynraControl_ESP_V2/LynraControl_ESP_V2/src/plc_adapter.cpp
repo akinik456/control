@@ -142,9 +142,10 @@ static bool convertAction(const ControlAction &a, LynraAction &d)
     d.virtual_start = a.virtualStart && (onoff || edge || a.type == A::WipingRelay || a.type == A::AsynchronousPulse || a.type == A::RandomGenerator || a.type == A::StopwatchTimer);
     return true;
 }
-bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &rules, String &error)
+bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &rules, std::vector<LynraRtcBinding> &rtcBindings, String &error)
 {
     rules.clear();
+    rtcBindings.clear();
     if (!program.validate(error))
         return false;
     size_t total = 0;
@@ -196,7 +197,23 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
             auto conditions = [&](const std::vector<InputCondition> &cs, const std::vector<L> &ops, L fallback, bool expr) -> bool
             {
  if(cs.empty()) return false;
- for(size_t i=0;i<cs.size();++i) { if(r.condition_count>=LYNRA_PLC_MAX_CONDITIONS||cs[i].inputIndex<1||(cs[i].inputIndex>4&&cs[i].inputIndex!=LYNRA_PLC_STARTUP_INPUT)) return false; uint8_t idx=r.condition_count++; auto& c=r.conditions[idx]; c.input_index=cs[i].inputIndex; c.trigger=static_cast<LynraConditionTrigger>(cs[i].trigger); if(expr&&(!token(LYNRA_EXPR_CONDITION,idx)||(i&&!oper(i-1<ops.size()?ops[i-1]:fallback)))) return false; } return true; };
+ for(size_t i=0;i<cs.size();++i) {
+     const auto &source = cs[i];
+     if(r.condition_count>=LYNRA_PLC_MAX_CONDITIONS || source.inputIndex<1 ||
+        (source.inputIndex>4 && source.inputIndex!=LYNRA_PLC_STARTUP_INPUT &&
+         source.inputIndex!=LYNRA_PLC_RTC_INPUT)) return false;
+     uint8_t idx=r.condition_count++;
+     auto& c=r.conditions[idx];
+     c.input_index=source.inputIndex;
+     c.trigger=static_cast<LynraConditionTrigger>(source.trigger);
+     if (source.inputIndex == LYNRA_PLC_RTC_INPUT) {
+         LynraRtcBinding b = source.rtc;
+         b.rule_index = static_cast<uint8_t>(rules.size()-1);
+         b.condition_index = idx;
+         rtcBindings.push_back(b);
+     }
+     if(expr&&(!token(LYNRA_EXPR_CONDITION,idx)||(i&&!oper(i-1<ops.size()?ops[i-1]:fallback)))) return false;
+ } return true; };
             if (g.conditionGroups.empty())
             {
                 if (!conditions(g.conditions, g.conditionOperators, g.logicOperator, g.conditions.size() > 1 && !g.conditionOperators.empty()))
@@ -230,6 +247,10 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
             }
 
         }
+    if (!lynra_plc_validate_rules_rtc(rules.data(),rules.size(),rtcBindings.data(),rtcBindings.size())) {
+        error = "Invalid native rule or RTC binding";
+        return false;
+    }
     error = "";
     return true;
 }

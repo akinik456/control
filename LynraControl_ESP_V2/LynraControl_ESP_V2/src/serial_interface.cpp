@@ -7,6 +7,9 @@
 #include "device_api.h"
 #include "plc_manager.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include "rtc_service.h"
 
 namespace {
 // Both supported targets now use UART2 for RS232.
@@ -331,8 +334,57 @@ void syncEventStream() {
         }
 }
 
+// RTC provisioning commands share the existing device-access lock.
+// No wall-clock change or configuration is permitted while PLC is running.
+bool parseRtcInteger(const char *&p, int32_t &out) {
+    if (!(*p == '-' || (*p >= '0' && *p <= '9'))) return false;
+    char *end = nullptr;
+    errno = 0;
+    const long long n = strtoll(p, &end, 10);
+    if (errno == ERANGE || end == p || n < INT32_MIN || n > INT32_MAX) return false;
+    p = end; out = static_cast<int32_t>(n); return true;
+}
+void printRtc() {
+    const auto clock = RtcService::snapshot();
+    const auto settings = RtcService::settings();
+    const unsigned sec = clock.now.second_of_day;
+    rs232.printf("OK RTC_VALID=%u DATE=%04u-%02u-%02u TIME=%02u:%02u:%02u OFFSET=%ld LOCATION=%u LAT_E6=%ld LON_E6=%ld\r\n",
+        unsigned(clock.now.valid), unsigned(clock.now.date.year), unsigned(clock.now.date.month),
+        unsigned(clock.now.date.day), sec/3600, sec/60%60, sec%60,
+        (long)settings.utcOffsetMinutes, unsigned(settings.locationValid),
+        (long)settings.latitudeE6, (long)settings.longitudeE6);
+}
+void setRtcConfig(const char *p, bool withLocation) {
+    int32_t offset, lat=0, lon=0;
+    if (!parseRtcInteger(p,offset) ||
+        (withLocation && (*p!=' ' || !parseRtcInteger(++p,lat) ||
+                         *p!=' ' || !parseRtcInteger(++p,lon))) || *p!='\0') {
+        rs232.println("ERR RTC_FORMAT"); return;
+    }
+    if (!DeviceAccess::take(pdMS_TO_TICKS(1000))) {
+        rs232.println("ERR RTC_BUSY"); return;
+    }
+    bool ok = false;
+    if (DeviceAccess::currentLock()==DeviceAccess::Lock::None &&
+        DeviceApi::getState()==0 && DeviceAccess::manualOwner()==DeviceAccess::Channel::None) {
+        auto settings = RtcService::settings();
+        settings.utcOffsetMinutes=offset;
+        if (withLocation) {
+            settings.latitudeE6=lat; settings.longitudeE6=lon; settings.locationValid=1;
+        }
+        ok = RtcService::saveSettings(settings);
+    }
+    DeviceAccess::give();
+    rs232.println(ok ? "OK" : "ERR RTC_CONFIG_REJECTED");
+}
 void handleCommand() {
-    if (strcmp(line, "GET STREAM") == 0) {
+    if (strcmp(line, "GET RTC") == 0) {
+        printRtc();
+    } else if (strncmp(line, "SET RTC CONFIG ", 15) == 0) {
+        setRtcConfig(line+15,true);
+    } else if (strncmp(line, "SET RTC OFFSET ", 15) == 0) {
+        setRtcConfig(line+15,false);
+    } else if (strcmp(line, "GET STREAM") == 0) {
         rs232.println(DeviceApi::readRs232Events() ? "OK STREAM=ON" : "OK STREAM=OFF");
     } else if (strcmp(line, "STREAM ON") == 0 || strcmp(line, "STREAM OFF") == 0) {
         const bool enabled = strcmp(line, "STREAM ON") == 0;

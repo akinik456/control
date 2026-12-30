@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <vector>
+#include "plc_native/lynra_PLC_engine.h"
 
 // Logic operators
 enum class LogicOperator
@@ -69,6 +70,7 @@ struct InputCondition
     int inputIndex = 1;
     bool expectedState = true;
     ConditionTrigger trigger = ConditionTrigger::HighLevel;
+    LynraRtcBinding rtc{}; // used only when inputIndex == LYNRA_PLC_RTC_INPUT
 };
 
 // Output action

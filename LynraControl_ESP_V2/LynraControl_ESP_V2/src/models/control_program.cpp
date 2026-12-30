@@ -1,18 +1,20 @@
 #include "control_program.h"
+#include "rtc_condition_json.h"
 
 bool ControlProgram::fromJson(JsonVariantConst json)
 {
     // Flutter ControlProgram.fromJson():
-    // Yalnızca formatVersion 1 ve 2 kabul edilir.
+    // RTC conditions require formatVersion 3; legacy v1/v2 stay readable.
 
     if (!json.is<JsonObjectConst>())
     {
         return false;
     }
 
-    int version = json["formatVersion"] | 0;
+    if (!json["formatVersion"].is<int>()) return false;
+    int version = json["formatVersion"].as<int>();
 
-    if (version != 1 && version != 2)
+    if (version != 1 && version != 2 && version != 3)
     {
         return false;
     }
@@ -25,7 +27,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
     String parsedName = json["name"].as<String>();
     std::vector<ControlBlock> parsedBlocks;
 
-    if (version == 2)
+    if (version == 2 || version == 3)
     {
         JsonArrayConst blocks = json["controlBlocks"].as<JsonArrayConst>();
 
@@ -138,11 +140,15 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     auto &condition = dest.back();
                     condition.inputIndex = conditionJson["inputIndex"].as<int>();
 
-                    if (condition.inputIndex < 1)
-                    {
-                        return false;
-                    }
+                    if (condition.inputIndex < 1) return false;
+                    if (condition.inputIndex == LYNRA_PLC_RTC_INPUT) {
+                        if (version != 3 || !readRtcCondition(conditionJson["rtc"],condition.rtc))
+                            return false;
+                    } else if (!conditionJson["rtc"].isNull()) return false;
 
+                    if (condition.inputIndex == LYNRA_PLC_RTC_INPUT &&
+                        !conditionJson["expectedState"].isNull() &&
+                        !conditionJson["expectedState"].is<bool>()) return false;
                     condition.expectedState =
                         conditionJson["expectedState"] | true;
 
@@ -326,7 +332,7 @@ bool ControlProgram::validate(String &error) const
             }
 
             // Startup is a standalone rising-edge condition, never a physical input.
-            bool startup = false;
+            bool startup = false, hasRtc = false;
             size_t conditionCount = 0;
             auto validateConditions = [&](const std::vector<InputCondition>& conditions) {
                 for (const auto &c : conditions) {
@@ -334,6 +340,10 @@ bool ControlProgram::validate(String &error) const
                     if (c.inputIndex == 33) {
                         if (c.trigger != ConditionTrigger::RisingEdge) return false;
                         startup = true;
+                    } else if (c.inputIndex == LYNRA_PLC_RTC_INPUT) {
+                        if ((c.trigger != ConditionTrigger::HighLevel && c.trigger != ConditionTrigger::LowLevel) ||
+                            !validRtcBinding(c.rtc)) return false;
+                        hasRtc = true;
                     } else if (c.inputIndex < 1 || c.inputIndex > 4) return false;
                 }
                 return true;
@@ -365,8 +375,17 @@ bool ControlProgram::validate(String &error) const
                     }
                 }
             }
+            if (hasRtc && !rule.conditions.empty() && !rule.conditionGroups.empty()) {
+                error = "Ambiguous RTC condition groups: " + rule.id; return false;
+            }
             for (const auto &action : rule.actions)
             {
+                using A = ControlActionType;
+                if (hasRtc && (action.virtualStart || action.type == A::UpDownCounter ||
+                    action.type == A::HoursCounter || action.type == A::ThresholdTrigger)) {
+                    error = "RTC rule cannot use counter/virtual start: " + rule.id;
+                    return false;
+                }
                 if (action.type != ControlActionType::Delay &&
                     (action.outputIndex < 1 ||
                      action.outputIndex > 4))

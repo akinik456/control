@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../models/control_program.dart';
 import '../models/display_settings.dart';
+import '../models/rtc_settings.dart';
 
 class LynraBleService extends ChangeNotifier {
   static final LynraBleService instance = LynraBleService._();
@@ -260,7 +261,10 @@ class LynraBleService extends ChangeNotifier {
     type == 0x7F ||
     type == 0x91 ||
     type == 0x93 ||
-    type == 0x9A) {
+    type == 0x9A ||
+    type == 0xA1 ||
+    type == 0xA3 ||
+    type == 0xA5) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -907,6 +911,113 @@ Future<bool> setRs232Events(bool enabled) async {
   }
   return data[0] == 1;
 }
+
+  // RTC v1 shares the existing exclusive BLE response slot.
+  bool get supportsRtcSettings => isConnected && hardwareReady;
+
+  void _checkRtcLink(BluetoothCharacteristic rx) {
+    if (_disposed || !supportsRtcSettings || !identical(connectedRx, rx)) {
+      throw StateError('RTC BLE disconnected');
+    }
+  }
+
+  Future<T> _withRtc<T>(
+      Future<T> Function(BluetoothCharacteristic rx) operation) async {
+    final rx = connectedRx;
+    if (_disposed || !supportsRtcSettings || rx == null ||
+        connecting || commandBusy || pendingAck != null) {
+      throw StateError('RTC BLE device not ready');
+    }
+    _update(() => commandBusy = true);
+    try {
+      while (_ioResponse != null) {
+        _checkRtcLink(rx);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      _checkRtcLink(rx);
+      // 27 byte Lynra frame + 44 byte RTC reply + 3 byte ATT header.
+      if ((connectedDevice?.mtuNow ?? 23) < 74) {
+        throw StateError('RTC ATT MTU < 74');
+      }
+      return await operation(rx);
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
+
+  Future<RtcSnapshot> _rtcRequest(BluetoothCharacteristic rx,
+      int command, List<int> payload) async {
+    _checkRtcLink(rx);
+    final seq = nextSeq++;
+    final response = Completer<List<int>>();
+    _readSeq = seq;
+    _readType = command + 1;
+    _readResponse = response;
+    try {
+      // Never blindly retransmit a clock or NVS write after a lost reply.
+      await rx.write(buildFrame(command, seq, payload));
+      final bytes = await response.future.timeout(const Duration(seconds: 4));
+      _checkRtcLink(rx);
+      return RtcSnapshot.decode(bytes);
+    } finally {
+      _readSeq = null;
+      _readType = null;
+      _readResponse = null;
+    }
+  }
+
+  Future<RtcSnapshot> readRtcSettings() =>
+      _withRtc((rx) => _rtcRequest(rx, 0xA0, []));
+
+  void _requireRtcStop() {
+    if (plcStatus != 'STOP' || manualMode != false) {
+      throw const RtcProtocolException(2);
+    }
+  }
+
+  // One explicit user action sets location, local offset and time. The
+  // firmware v1 uses two separate write commands; hold the BLE gate throughout.
+  Future<RtcSnapshot> syncRtcFromHost({
+    required RtcConfig original,
+    required double latitude,
+    required double longitude,
+    required Object? connection,
+  }) => _withRtc((rx) async {
+    if (!identical(connection, rx)) throw StateError('RTC BLE disconnected');
+    _requireRtcStop();
+    if (!latitude.isFinite || !longitude.isFinite ||
+        latitude.abs() > 90 || longitude.abs() > 180) {
+      throw const FormatException('RTC location range');
+    }
+    final fresh = await _rtcRequest(rx, 0xA0, []);
+    if (!fresh.config.sameAs(original)) {
+      throw StateError('RTC CONFLICT');
+    }
+
+    final desired = RtcConfig(
+      offsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+      latitudeE6: (latitude * 1000000).round(),
+      longitudeE6: (longitude * 1000000).round(),
+      locationValid: true,
+    );
+    final configPayload = desired.toPayload();
+    _requireRtcStop();
+    // Avoid unnecessary flash writes if nothing changed.
+    if (!fresh.config.sameAs(desired)) {
+      await _rtcRequest(rx, 0xA2, configPayload);
+    }
+    _requireRtcStop();
+    final utc = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    await _rtcRequest(rx, 0xA4, RtcSnapshot.utcPayload(utc));
+
+    final actual = await _rtcRequest(rx, 0xA0, []);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    if (!actual.config.sameAs(desired) || !actual.clockValid ||
+        (actual.utcSeconds - now).abs() > 5) {
+      throw StateError('RTC SYNC READBACK');
+    }
+    return actual;
+  });
 
   // TFT V1: use the same pending-response slot and exclusive command gate
   // as program/OTA/I/O. Retries intentionally keep the same sequence number.

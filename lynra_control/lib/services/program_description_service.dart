@@ -4,7 +4,9 @@ class ProgramDescriptionService {
   static String seconds(int ms) => '${(ms / 1000).toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '').replaceAll('.', ',')} sn';
   static String input(int i) => i == 0 ? 'YOK' : 'I$i';
   static String flag(bool v) => v ? 'Açık' : 'Kapalı';
-  static String condition(InputCondition c) => switch(c.trigger) {
+  static String condition(InputCondition c) => c.isRtc
+      ? '${c.rtc!.label}: ${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? ' (dışında)' : ''}'
+      : c.isStartup ? 'BAŞLANGIÇ' : switch(c.trigger) {
     ConditionTrigger.highLevel => 'I${c.inputIndex} ON',
     ConditionTrigger.lowLevel => 'I${c.inputIndex} OFF',
     ConditionTrigger.risingEdge => 'I${c.inputIndex} OFF → ON geçişi',
@@ -40,7 +42,7 @@ class ProgramDescriptionService {
     final cs=r.conditionGroups.isEmpty?r.conditions:r.conditionGroups.expand((g)=>g.conditions).toList();
     final edge=cs.length==1&&(cs.first.trigger==ConditionTrigger.risingEdge||cs.first.trigger==ConditionTrigger.fallingEdge);
     final simple = cs.length == 1 && conditions(r) == condition(cs.first);
-    final c = simple ? cs.first : null;
+    final c = simple && !cs.first.isRtc ? cs.first : null;
     final yes = c == null ? 'Koşul gerçekleştiğinde' : switch(c.trigger) {
       ConditionTrigger.highLevel => 'I${c.inputIndex} ON olduğunda',
       ConditionTrigger.lowLevel => 'I${c.inputIndex} OFF olduğunda',

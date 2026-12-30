@@ -8,7 +8,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include <time.h>
+#include "rtc_service.h"
 #include <stdio.h>
 #include <string.h>
 #include "lynra_PLC_engine.h"
@@ -132,11 +132,9 @@ bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs) {
     state.wifi = wifiConnected();
     state.ble = bleIsConnected();
 
-    // Same validity threshold as FirebaseTls_Prepare. No new SNTP client.
-    // System time is UTC; a future RTC/time-zone policy belongs to control.
-    const time_t now = time(nullptr);
-    state.seconds_of_day = now >= 1767225600LL
-        ? static_cast<uint32_t>(now % 86400)
+    const auto clock = RtcService::snapshot();
+    state.seconds_of_day = clock.now.valid
+        ? clock.now.second_of_day
         : LYNRA_CLOCK_UNAVAILABLE;
     return true;
 }

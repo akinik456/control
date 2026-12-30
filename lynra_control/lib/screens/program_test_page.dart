@@ -1,3 +1,5 @@
+import '../models/rtc_simulation.dart';
+import '../core/widgets/rtc_simulation_panel.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/control_program.dart';
@@ -43,6 +45,30 @@ class _ProgramTestPageState extends State<ProgramTestPage> {
   };
 
   int _nowMs = 0;
+  DateTime _civilStart = simulationCivilTime();
+  SimulationLocation? _location;
+  String? _engineError;
+  DateTime get _civilNow => _civilStart.add(Duration(milliseconds: _nowMs));
+
+  void _changeRtcTime(DateTime value) => setState(() {
+    _civilStart = value;
+    _restart();
+  });
+
+  void _changeRtcLocation(SimulationLocation? value) => setState(() {
+    _location = value;
+    if (_engine != null) _scan();
+  });
+
+  Widget _rtcPanel() => RtcSimulationPanel(
+    civilTime: _civilNow, location: _location,
+    needsSolar: programNeedsSolar(widget.program),
+    faultMask: _engine!.rtcFaultMask,
+    onTimeChanged: _changeRtcTime,
+    onLocationChanged: _changeRtcLocation,
+    solarTimes: (d, loc) => _engine?.solarTimes(d, loc),
+  );
+
 	int _counterMs = 0;
 bool _counterRunning = false;
   DateTime? _lastTick;
@@ -129,6 +155,9 @@ List<int> get _usedOutputs {
   // Reset the engine and I/O without changing the independent stopwatch.
   void _resetSimulation({bool restartAuto = false}) {
     _engine?.dispose();
+    _engine = null;
+    _engineError = null;
+    try {
     for (var i = 0; i < _previousOutputs.length; i++) {
       _previousOutputs[i] = false;
     }
@@ -148,6 +177,12 @@ List<int> get _usedOutputs {
     }
     _scan();
     if (restartAuto) _applyAutoStep();
+    } catch (e) {
+      _engine?.dispose();
+      _engine = null;
+      _engineError = 'Motor yüklenemedi: $e';
+      _autoTesting = false;
+    }
   }
 
   void _restart() {
@@ -255,7 +290,9 @@ int get _autoStepDurationMs {
     });
   }
 void _scan() {
-  _engine!.scan(nowMs: _nowMs, inputs: _inputs);
+  _engine!.scan(nowMs: _nowMs, inputs: _inputs,
+      civilTime: widget.program.hasRtc ? _civilNow : null,
+      location: _location);
 
   bool? relayState;
 
@@ -337,6 +374,15 @@ void _resumeAutoTest() {
 
   @override
   Widget build(BuildContext context) {
+    if (_engine == null) {
+      return Scaffold(appBar: AppBar(title: const Text('Program Testi')),
+        body: Center(child: Padding(padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_engineError ?? 'Motor yüklenemedi.'),
+            TextButton(onPressed: () => setState(_restart),
+              child: const Text('Tekrar dene')),
+          ]))));
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Program Testi'),
@@ -479,6 +525,7 @@ if (_autoTesting || _autoPaused || _autoCompleted) ...[
 Expanded(
   child: ListView(
     children: [
+      if (widget.program.hasRtc) _rtcPanel(),
       for (final (index, rule) in [
         for (final block in widget.program.controlBlocks)
           ...block.groups,
@@ -618,6 +665,9 @@ Expanded(
           'KURAL $ruleNumber',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
+        for (final c in rule.effectiveConditions)
+          if (c.isRtc && c.rtc != null)
+            Text('${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? " (Dışı)" : ""}'),
         _ruleParameters(rule),
         const SizedBox(height: 8),
         Row(

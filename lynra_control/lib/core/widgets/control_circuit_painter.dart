@@ -109,7 +109,9 @@ _Node? _conditionChain(List<InputCondition> conditions,
     List<LogicOperator> operators, LogicOperator fallback) {
   if (conditions.isEmpty) return null;
   _Node leaf(InputCondition c) {
-    final input = _Node('I${c.inputIndex} ${c.expectedState ? "ON" : "OFF"}');
+    final input = _Node(c.isRtc
+        ? '${c.rtc!.label} ${c.trigger == ConditionTrigger.lowLevel ? "DIŞ" : "İÇ"}'
+        : c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${c.expectedState ? "ON" : "OFF"}');
     return c.negated ? _Node('DEĞİL', input) : input;
   }
   var result = leaf(conditions.first);

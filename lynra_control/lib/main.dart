@@ -77,7 +77,6 @@ class HomePage extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const AuthPage()),
           ),
         ),
-        title: const Text(''),
         actions: [
           IconButton(
             tooltip: isTurkish ? 'Tema değiştir' : 'Change theme',
@@ -110,7 +109,7 @@ class HomePage extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 8),
           child: StreamBuilder<User?>(
             stream: FirebaseAuth.instance.authStateChanges(),
             initialData: FirebaseAuth.instance.currentUser,
@@ -143,45 +142,33 @@ class HomePage extends StatelessWidget {
                 minHeight: constraints.maxHeight,
               ),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(24, Platform.isWindows ? 24 : 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                 child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Icon(
                   Icons.settings_input_component_outlined,
-                  size: 76,
+                  size: 48,
                   color: AppColors.primary,
                 ),
-                SizedBox(height: Platform.isWindows ? 20 : 12),
+                const SizedBox(height: 4),
                 Text(
-                  'Lynra Control',
+                  'LynraControl',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme.headlineMedium
-                      ?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  isTurkish
-                      ? 'Kontrol programlarını kolayca oluşturun.'
-                      : 'Create control programs easily.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 40),
-								ListenableBuilder(
+                const SizedBox(height: 64),
+                ListenableBuilder(
   listenable: LynraBleService.instance,
   builder: (context, _) {
     final ble = LynraBleService.instance;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Theme.of(context)
             .colorScheme.primary.withValues(alpha: 0.06),
@@ -235,7 +222,7 @@ class HomePage extends StatelessWidget {
     );
   },
 ),
-const SizedBox(height: 20),
+const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => Navigator.push(
                     context,
@@ -246,7 +233,7 @@ const SizedBox(height: 20),
                   icon: const Icon(Icons.edit_note),
                   label: Text(isTurkish ? 'Program Editörü' : 'Program Editor'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.push(
                     context,
@@ -261,7 +248,7 @@ const SizedBox(height: 20),
                   label: Text(isTurkish ? 'Program İşlemleri' : 'Program Operations'),
                 ),
                 ReceivedProgramsButton(isTurkish: isTurkish),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 								OutlinedButton.icon(
 									onPressed: () {
 										Navigator.push(
@@ -274,7 +261,7 @@ const SizedBox(height: 20),
 									icon: const Icon(Icons.monitor_heart_outlined),
 									label: Text(isTurkish ? 'Bluetooth ile Cihazı İzle' : 'Monitor Device'),
 								),
-								const SizedBox(height: 12),
+								const SizedBox(height: 8),
 OutlinedButton.icon(
   onPressed: () async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -294,39 +281,39 @@ OutlinedButton.icon(
 ),
 								
 								
-								const SizedBox(height: 12),
+								const SizedBox(height: 8),
 								OutlinedButton.icon(
 									onPressed: () async {
-  final ble = LynraBleService.instance;
+										final ble = LynraBleService.instance;
 
-  if (!ble.isConnected) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const BleConnectionPage(
-  connectionOnly: true,
-  returnOnConnect: true,
-),
-      ),
-    );
-  }
+										if (!ble.isConnected) {
+											await Navigator.push(
+												context,
+												MaterialPageRoute(
+													builder: (_) => const BleConnectionPage(
+										connectionOnly: true,
+										returnOnConnect: true,
+									),
+												),
+											);
+										}
 
-  if (!context.mounted || !ble.isConnected) return;
+										if (!context.mounted || !ble.isConnected) return;
 
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => const IoSettingsPage(),
-    ),
-  );
-},
+										Navigator.push(
+											context,
+											MaterialPageRoute(
+												builder: (_) => const IoSettingsPage(),
+											),
+										);
+									},
 									
 									label: Text(
-										isTurkish ? 'I/O Giriş - Çıkış Ayarları' : 'I/O Settings',
+										isTurkish ? 'I/O - Giriş/Çıkış Ayarları' : 'I/O Settings',
 									),
 								),
 								
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 								OutlinedButton.icon(
 									onPressed: () async {
   final ble = LynraBleService.instance;
@@ -359,7 +346,7 @@ OutlinedButton.icon(
 								),
 								
                 if (Platform.isWindows) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.push(
                       context,
@@ -370,7 +357,7 @@ OutlinedButton.icon(
                     icon: const Icon(Icons.terminal),
                     label: const Text('RS232 Terminal'),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModbusMasterPage())),
                     icon: const Icon(Icons.settings_ethernet),

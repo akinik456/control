@@ -9,6 +9,7 @@
 #include "modbus_slave.h"
 #include "ble_interface.h"
 #include "wifi_interface.h"
+#include "rtc_ble.h"
 
 
 #include "sdkconfig.h"
@@ -460,6 +461,16 @@ static void processPacket(const std::string& value)
         if (type == 0x10 || type == 0x51 || type == 0x38)
             DisplayBle::reset();
 #endif
+        if (RtcBle::isCommand(type)) {
+            const bool readAllowed = DeviceConfig::hardwareReady() && !restartPending &&
+                !fwReady && !FirmwareUpdate::active() && !DeviceApi::programActive() &&
+                DeviceAccess::currentLock() == Lock::None;
+            const bool writeAllowed = readAllowed && DeviceApi::getState() == 0 &&
+                DeviceAccess::manualOwner() == Channel::None;
+            RtcBle::handle(type,seq,data+23,uint16_t(data[21]) | (uint16_t(data[22])<<8),
+                           readAllowed,writeAllowed,sendReadFrame);
+            unlockAccess(); return;
+        }
         if (!DeviceConfig::hardwareReady() && type != 0x01 && type != 0x31 && type != 0x38 &&
             type != 0x62 && type != 0x70 && type != 0x72 && type != 0x74 && type != 0x76 &&
             type != 0x80 && type != 0x82 && type != 0x84) {

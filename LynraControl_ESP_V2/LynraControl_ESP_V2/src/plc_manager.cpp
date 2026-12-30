@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <esp_timer.h>
 #include "plc_adapter.h"
+#include "rtc_service.h"
 #include <vector>
 #include <string.h>
 #include <stdlib.h>
@@ -22,6 +23,8 @@ enum class PlcState
 
 static PlcState plcState = PlcState::Stop;
 static bool programLoaded = false;
+static bool programHasRtc = false;
+static uint32_t lastRtcFault = 0;
 static uint32_t programRevision = 0;
 
 
@@ -358,7 +361,16 @@ void plcLoop()
     {
         const uint32_t inputMask = effectiveInputsLocked();
 
-        lynra_plc_scan(nativeEngine, static_cast<uint64_t>(esp_timer_get_time()) / 1000, inputMask);
+        const uint64_t nowMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000;
+        if (programHasRtc) {
+            const auto clock = RtcService::snapshot();
+            lynra_plc_scan_rtc(nativeEngine, nowMs, inputMask, &clock.now, &clock.location);
+            const uint32_t faults = lynra_plc_get_rtc_fault_mask(nativeEngine);
+            if (faults != lastRtcFault) {
+                lastRtcFault = faults;
+                Serial.printf("[RTC] RULE FAULT MASK=%08lX\n", (unsigned long)faults);
+            }
+        } else lynra_plc_scan(nativeEngine, nowMs, inputMask);
 
         const uint32_t outputMask =
             lynra_plc_get_outputs(nativeEngine);
@@ -397,7 +409,8 @@ bool plcPreflightProgram(const ControlProgram &program)
 {
     String error;
     std::vector<LynraRule> rules;
-    if (!plcConvertProgram(program, rules, error))
+    std::vector<LynraRtcBinding> rtcBindings;
+    if (!plcConvertProgram(program, rules, rtcBindings, error))
     {
         Serial.printf("PLC PREFLIGHT FAILED: %s\n", error.c_str());
         return false;
@@ -415,9 +428,10 @@ bool plcLoadProgram(const ControlProgram &program)
 {
     String error;
     std::vector<LynraRule> rules;
+    std::vector<LynraRtcBinding> rtcBindings;
 
     Serial.printf("[PLC MEM] CONVERT BEFORE free=%u largest=%u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    if (!plcConvertProgram(program, rules, error))
+    if (!plcConvertProgram(program, rules, rtcBindings, error))
     {
         Serial.printf("PLC ADAPTER ERROR: %s\n", error.c_str());
         return false;
@@ -438,12 +452,14 @@ bool plcLoadProgram(const ControlProgram &program)
 
     if (nativeEngine != nullptr)
     {
-        success = lynra_plc_load_rules(
-            nativeEngine, rules.data(), rules.size());
+        success = lynra_plc_load_rules_rtc(nativeEngine, rules.data(), rules.size(),
+                                          rtcBindings.data(), rtcBindings.size());
 
         if (success)
         {
             programLoaded = true;
+            programHasRtc = !rtcBindings.empty();
+            lastRtcFault = 0;
 						++programRevision;
             if (functionLast)
                 memset(functionLast, 0, LYNRA_PLC_MAX_RULES * sizeof(FunctionLastRow));

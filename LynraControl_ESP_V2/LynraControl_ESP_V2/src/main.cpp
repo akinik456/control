@@ -19,6 +19,7 @@
 #include "device_api.h"
 #include "device_config.h"
 #include "program_identity.h"
+#include "rtc_service.h"
 #if defined(CONFIG_IDF_TARGET_ESP32)
 #include "display_service.h"
 #endif
@@ -174,6 +175,7 @@ void setup()
     Serial.println("IO SETTINGS INIT FAILED");
     while (true) delay(1000);
   }
+  if (!RtcService::init()) Serial.println("RTC INIT FAILED - time conditions unavailable");
   serialInterfaceInit();
   restoreProgramFromFlash();
   if (!modbusSlaveInit()) Serial.println("MODBUS INIT FAILED");
@@ -195,6 +197,7 @@ void setup()
 void loop()
 {
   DeviceApi::serviceManualTimeout();
+  if (DeviceConfig::hardwareReady()) RtcService::poll();
   plcLoop();
   bleLoop();
   if (DeviceConfig::hardwareReady()) serialInterfaceLoop();

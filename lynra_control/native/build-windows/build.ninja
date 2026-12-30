@@ -55,8 +55,13 @@ build CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj: C_COMPILER__lynra_
   FLAGS = -O3 -DNDEBUG -Wall -Wextra -std=gnu11
   OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
   OBJECT_FILE_DIR = CMakeFiles\lynra_PLC_engine.dir
-  TARGET_COMPILE_PDB = CMakeFiles\lynra_PLC_engine.dir\
-  TARGET_PDB = liblynra_PLC_engine.pdb
+
+build CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj: C_COMPILER__lynra_PLC_engine_Release C$:/control/lynra_control/native/lynra_rtc_conditions.c || cmake_object_order_depends_target_lynra_PLC_engine
+  DEFINES = -Dlynra_PLC_engine_EXPORTS
+  DEP_FILE = CMakeFiles\lynra_PLC_engine.dir\lynra_rtc_conditions.c.obj.d
+  FLAGS = -O3 -DNDEBUG -Wall -Wextra -std=gnu11
+  OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
+  OBJECT_FILE_DIR = CMakeFiles\lynra_PLC_engine.dir
 
 
 # =============================================================================
@@ -66,17 +71,82 @@ build CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj: C_COMPILER__lynra_
 #############################################
 # Link the shared library liblynra_PLC_engine.dll
 
-build liblynra_PLC_engine.dll liblynra_PLC_engine.dll.a: C_SHARED_LIBRARY_LINKER__lynra_PLC_engine_Release CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj
+build liblynra_PLC_engine.dll liblynra_PLC_engine.dll.a: C_SHARED_LIBRARY_LINKER__lynra_PLC_engine_Release CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj
   LANGUAGE_COMPILE_FLAGS = -O3 -DNDEBUG
-  LINK_LIBRARIES = -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  LINK_LIBRARIES = -lm  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
   RESTAT = 1
-  TARGET_COMPILE_PDB = CMakeFiles\lynra_PLC_engine.dir\
   TARGET_FILE = liblynra_PLC_engine.dll
   TARGET_IMPLIB = liblynra_PLC_engine.dll.a
-  TARGET_PDB = liblynra_PLC_engine.pdb
+  TARGET_PDB = lynra_PLC_engine.dll.dbg
+
+# =============================================================================
+# Object build statements for EXECUTABLE target test_rtc_conditions
+
+
+#############################################
+# Order-only phony target for test_rtc_conditions
+
+build cmake_object_order_depends_target_test_rtc_conditions: phony || cmake_object_order_depends_target_lynra_PLC_engine
+
+build CMakeFiles/test_rtc_conditions.dir/test_rtc_conditions.c.obj: C_COMPILER__test_rtc_conditions_Release C$:/control/lynra_control/native/test_rtc_conditions.c || cmake_object_order_depends_target_test_rtc_conditions
+  DEP_FILE = CMakeFiles\test_rtc_conditions.dir\test_rtc_conditions.c.obj.d
+  FLAGS = -O3 -DNDEBUG -std=gnu11
+  OBJECT_DIR = CMakeFiles\test_rtc_conditions.dir
+  OBJECT_FILE_DIR = CMakeFiles\test_rtc_conditions.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target test_rtc_conditions
+
+
+#############################################
+# Link the executable test_rtc_conditions.exe
+
+build test_rtc_conditions.exe: C_EXECUTABLE_LINKER__test_rtc_conditions_Release CMakeFiles/test_rtc_conditions.dir/test_rtc_conditions.c.obj | liblynra_PLC_engine.dll.a || liblynra_PLC_engine.dll
+  FLAGS = -O3 -DNDEBUG
+  LINK_LIBRARIES = liblynra_PLC_engine.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\test_rtc_conditions.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = test_rtc_conditions.exe
+  TARGET_IMPLIB = libtest_rtc_conditions.dll.a
+  TARGET_PDB = test_rtc_conditions.exe.dbg
+
+# =============================================================================
+# Object build statements for EXECUTABLE target test_rtc_engine
+
+
+#############################################
+# Order-only phony target for test_rtc_engine
+
+build cmake_object_order_depends_target_test_rtc_engine: phony || cmake_object_order_depends_target_lynra_PLC_engine
+
+build CMakeFiles/test_rtc_engine.dir/test_rtc_engine.c.obj: C_COMPILER__test_rtc_engine_Release C$:/control/lynra_control/native/test_rtc_engine.c || cmake_object_order_depends_target_test_rtc_engine
+  DEP_FILE = CMakeFiles\test_rtc_engine.dir\test_rtc_engine.c.obj.d
+  FLAGS = -O3 -DNDEBUG -std=gnu11
+  OBJECT_DIR = CMakeFiles\test_rtc_engine.dir
+  OBJECT_FILE_DIR = CMakeFiles\test_rtc_engine.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target test_rtc_engine
+
+
+#############################################
+# Link the executable test_rtc_engine.exe
+
+build test_rtc_engine.exe: C_EXECUTABLE_LINKER__test_rtc_engine_Release CMakeFiles/test_rtc_engine.dir/test_rtc_engine.c.obj | liblynra_PLC_engine.dll.a || liblynra_PLC_engine.dll
+  FLAGS = -O3 -DNDEBUG
+  LINK_LIBRARIES = liblynra_PLC_engine.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\test_rtc_engine.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = test_rtc_engine.exe
+  TARGET_IMPLIB = libtest_rtc_engine.dll.a
+  TARGET_PDB = test_rtc_engine.exe.dbg
 
 # =============================================================================
 # Object build statements for EXECUTABLE target test_onoff_retrigger_modes
@@ -92,8 +162,6 @@ build CMakeFiles/test_onoff_retrigger_modes.dir/test_onoff_retrigger_modes.c.obj
   FLAGS = -O3 -DNDEBUG -std=gnu11
   OBJECT_DIR = CMakeFiles\test_onoff_retrigger_modes.dir
   OBJECT_FILE_DIR = CMakeFiles\test_onoff_retrigger_modes.dir
-  TARGET_COMPILE_PDB = CMakeFiles\test_onoff_retrigger_modes.dir\
-  TARGET_PDB = test_onoff_retrigger_modes.pdb
 
 
 # =============================================================================
@@ -109,10 +177,21 @@ build test_onoff_retrigger_modes.exe: C_EXECUTABLE_LINKER__test_onoff_retrigger_
   OBJECT_DIR = CMakeFiles\test_onoff_retrigger_modes.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
-  TARGET_COMPILE_PDB = CMakeFiles\test_onoff_retrigger_modes.dir\
   TARGET_FILE = test_onoff_retrigger_modes.exe
   TARGET_IMPLIB = libtest_onoff_retrigger_modes.dll.a
-  TARGET_PDB = test_onoff_retrigger_modes.pdb
+  TARGET_PDB = test_onoff_retrigger_modes.exe.dbg
+
+
+#############################################
+# Utility command for test
+
+build CMakeFiles/test.util: CUSTOM_COMMAND
+  COMMAND = cmd.exe /C "cd /D C:\control\lynra_control\native\build-windows && C:\Android\cmake\3.22.1\bin\ctest.exe --force-new-ctest-process "
+  DESC = Running tests...
+  pool = console
+  restat = 1
+
+build test: phony CMakeFiles/test.util
 
 
 #############################################
@@ -144,6 +223,10 @@ build lynra_PLC_engine: phony liblynra_PLC_engine.dll
 
 build test_onoff_retrigger_modes: phony test_onoff_retrigger_modes.exe
 
+build test_rtc_conditions: phony test_rtc_conditions.exe
+
+build test_rtc_engine: phony test_rtc_engine.exe
+
 # =============================================================================
 # Folder targets.
 
@@ -152,7 +235,7 @@ build test_onoff_retrigger_modes: phony test_onoff_retrigger_modes.exe
 #############################################
 # Folder: C:/control/lynra_control/native/build-windows
 
-build all: phony liblynra_PLC_engine.dll test_onoff_retrigger_modes.exe
+build all: phony liblynra_PLC_engine.dll test_rtc_conditions.exe test_rtc_engine.exe test_onoff_retrigger_modes.exe
 
 # =============================================================================
 # Built-in targets
@@ -161,14 +244,14 @@ build all: phony liblynra_PLC_engine.dll test_onoff_retrigger_modes.exe
 #############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja: RERUN_CMAKE | ../CMakeLists.txt C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompiler.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompilerABI.c C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCompilerIdDetection.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompileFeatures.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerId.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineRCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeFindBinUtils.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitIncludeInfo.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitLinkInfo.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseLibraryArchitecture.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCCompiler.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystem.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCompilerCommon.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestRCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ADSP-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMCC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/AppleClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Borland-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Bruce-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompilerInternal.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Compaq-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Cray-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Embarcadero-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Fujitsu-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GHS-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-FindBinUtils.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/HP-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IAR-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Intel-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/MSVC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVHPC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVIDIA-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PGI-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PathScale-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SCO-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SDCC-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SunPro-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TI-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Watcom-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XL-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XLClang-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/zOS-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Internal/FeatureTesting.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-windres.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeRCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake
+build build.ninja: RERUN_CMAKE | ../CMakeLists.txt C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-windres.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeRCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build ../CMakeLists.txt C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompiler.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompilerABI.c C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCompilerIdDetection.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompileFeatures.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerId.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineRCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeFindBinUtils.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitIncludeInfo.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitLinkInfo.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseLibraryArchitecture.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCCompiler.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystem.cmake.in C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCompilerCommon.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestRCCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ADSP-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMCC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/AppleClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Borland-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Bruce-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompilerInternal.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Compaq-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Cray-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Embarcadero-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Fujitsu-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GHS-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-FindBinUtils.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/HP-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IAR-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Intel-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/MSVC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVHPC-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVIDIA-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PGI-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PathScale-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SCO-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SDCC-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SunPro-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TI-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Watcom-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XL-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XLClang-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/zOS-C-DetermineCompiler.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Internal/FeatureTesting.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-windres.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeRCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake: phony
+build ../CMakeLists.txt C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeRCInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU-C.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-GNU.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows-windres.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Windows.cmake C$:/Android/cmake/3.22.1/share/cmake-3.22/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeRCCompiler.cmake CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake: phony
 
 
 #############################################
