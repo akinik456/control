@@ -459,40 +459,6 @@ Future<void> restartDevice() async {
   if (data.isNotEmpty) throw const FormatException('Geçersiz restart cevabı.');
 }
 
-Future<bool> readWifiLicense() async {
-  if (!isConnected) {
-    throw StateError('Cihaz bağlı değil.');
-  }
-
-  final data = await request(0x64, 0x65, []);
-
-  if (data.length != 1 || data[0] > 1) {
-    throw const FormatException('Geçersiz lisans durumu.');
-  }
-
-  return data[0] == 1;
-}
-Future<bool> activateWifiLicense(String code) async {
-  if (!isConnected) {
-    throw StateError('Cihaz bağlı değil.');
-  }
-
-  if (!RegExp(r'^[A-Za-z0-9_-]{86}$').hasMatch(code)) {
-    throw const FormatException('Geçersiz aktivasyon kodu.');
-  }
-
-  final data = await request(
-    0x66,
-    0x67,
-    code.codeUnits,
-  );
-
-  if (data.length != 1 || data[0] > 1) {
-    throw const FormatException('Geçersiz aktivasyon cevabı.');
-  }
-
-  return data[0] == 1;
-}
 Future<bool> saveWifiConfig(
   String ssid,
   String password,

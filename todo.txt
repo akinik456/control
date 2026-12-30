@@ -104,3 +104,22 @@ Adım	İşlev
 
 Enerji kesildiğinde fonksiyonların kaldığı yerden devam edebilmesi.
 
+***************
+
+Benim önerdiğim çalışma yöntemi
+Gerçek uygulamalar seçelim ve kendimiz müşteri gibi programlayalım.
+- Yıldız-üçgen yol verme
+- Depo seviye kontrolü
+- Ürün sayma
+- İki pompayı dönüşümlü çalıştırma
+- Fotoselli konveyör
+- Otomatik yağlama
+Her uygulamada kendimize soralım:
+- Kaç işlem yaptık?
+- Nerede düşünmek zorunda kaldık?
+- Hangi seçenek kafa karıştırdı?
+- Nerede gereksiz işlem yaptık?
+Motorumuzu değiştirmekten önce mevcut gücünü kullanıcıya daha kolay sunmaya çalışalım.
+
+Bir mühendis için güçlü, sıradan bir elektrikçi için kolay bir ürün olmalı.
+

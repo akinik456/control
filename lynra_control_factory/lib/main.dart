@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'firmware_publish_page.dart';
-import 'package:pointycastle/export.dart'
-    show ECPrivateKey, ECPublicKey;
-import 'services/license_service.dart';
 import 'services/production_service.dart';
 import 'services/factory_ble_service.dart';
 
@@ -166,71 +162,23 @@ class FactoryPage extends StatefulWidget {
 
 class _FactoryPageState extends State<FactoryPage> {
 final _ble = FactoryBleService();
-  ECPrivateKey? _privateKey;
-  ECPublicKey? _publicKey;
+  String _status = 'Cihaz bağlantısı bekleniyor.';
+  bool _activating = false; // production activation only
 
-  String _status = 'Anahtar oluşturulmadı.';
-
-  void _generateKeys() {
-  try {
-    if (File(LicenseService.privateKeyPath).existsSync() ||
-        File(LicenseService.publicKeyPath).existsSync()) {
-      throw StateError('Mevcut anahtar dosyaları var.');
-    }
-
-    final pair = LicenseService.generateKeyPair();
-
-    final privateKey = pair.privateKey as ECPrivateKey;
-    final publicKey = pair.publicKey as ECPublicKey;
-
-    LicenseService.saveKeyPair(privateKey, publicKey);
-
-    setState(() {
-      _privateKey = privateKey;
-      _publicKey = publicKey;
-      _status = 'Anahtar çifti oluşturuldu ve kaydedildi.';
-    });
-  } catch (e) {
-    setState(() {
-      _status = 'Hata: $e';
-    });
-  }
-}
 @override
 void initState() {
   super.initState();
-  _loadKeys();
   _ble.addListener(_connectionChanged);
   _wifiTimer = Timer.periodic(const Duration(seconds: 2), (_) {
     if (!_polling) _wifiPollFuture = _pollWifi();
   });
 }
 
-void _loadKeys() {
-  try {
-    if (LicenseService.keysExist()) {
-      final pair = LicenseService.loadKeyPair();
-
-      _privateKey = pair.privateKey;
-      _publicKey = pair.publicKey;
-
-      _status = 'Mevcut anahtar çifti yüklendi.';
-    } else if (
-        File(LicenseService.privateKeyPath).existsSync() ||
-        File(LicenseService.publicKeyPath).existsSync()) {
-      _status = 'HATA: Anahtar dosyalarından biri eksik.';
-    }
-  } catch (e) {
-    _status = 'Anahtar yükleme hatası: $e';
-  }
-}	
-	
 final _deviceIdController = TextEditingController();
 final _ssidController = TextEditingController();
 final _passwordController = TextEditingController();
 
 bool _savingWifiConfig = false;
-String _activationCode = '';
 
 @override
 void dispose() {
@@ -242,40 +190,6 @@ _ssidController.dispose();
 _passwordController.dispose();  
 super.dispose();
 }
-void _generateActivationCode() {
-  if (_privateKey == null || _publicKey == null) {
-    return;
-  }
-
-  try {
-    final deviceId = _deviceIdController.text;
-
-    final code = LicenseService.generateActivationCode(
-      deviceId,
-      _privateKey!,
-    );
-
-    final valid = LicenseService.verifyActivationCode(
-      deviceId,
-      code,
-      _publicKey!,
-    );
-
-    if (!valid) {
-      throw StateError('İmza doğrulama başarısız.');
-    }
-
-    setState(() {
-      _activationCode = code;
-      _status = 'Aktivasyon kodu üretildi ve doğrulandı.';
-    });
-  } catch (e) {
-    setState(() {
-      _activationCode = '';
-      _status = 'Hata: $e';
-    });
-  }
-}
   Timer? _wifiTimer;
   int? _wifiState;
   bool? _productionActive;
@@ -286,7 +200,7 @@ void _generateActivationCode() {
       old?.pcbRevision ?? '1.0', old?.hardwareProfile.toString() ?? '1',
       ...(old?.capabilities ?? [4,4,0,0,1,1,1,1,0]).map((v) => v.toString())];
     final labels = ['Model','PCB ID','PCB revizyonu','Hardware Profile ID',
-      'DI','DO','AI','AO','RS232','RS485','BLE (0/1)','Wi-Fi (0/1)','RTC (0/1)'];
+      'DI','DO','AI','AO','RS232','RS485','BLE (0/1)','Wi-Fi donanımı (0/1)','RTC (0/1)'];
     final result = await showDialog<ProductionProfile>(context: context, builder: (ctx) {
       String? error;
       return StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -332,7 +246,11 @@ void _generateActivationCode() {
     if (_wasConnected != _ble.isConnected) {
       _wasConnected = _ble.isConnected;
       _connectionGeneration++;
-      if (mounted) setState(() { _wifiState = null; _productionActive = null; });
+      if (mounted) setState(() {
+        _wifiState = null;
+        _productionActive = null;
+        _deviceIdController.clear();
+      });
     }
   }
 
@@ -358,7 +276,7 @@ void _generateActivationCode() {
   String get _wifiLabel {
     if (!_ble.isConnected) return 'BLE bağlı değil';
     return switch (_wifiState) {
-      0 => 'Wi-Fi lisansı yok',
+      0 => 'Wi-Fi devre dışı / başlatılmadı',
       1 => 'Wi-Fi yapılandırılmamış',
       2 => 'Bağlanıyor / yeniden bağlanıyor',
       3 => 'Wi-Fi bağlı',
@@ -377,7 +295,6 @@ void _generateActivationCode() {
 
   @override
   Widget build(BuildContext context) {
-    final ready = _privateKey != null && _publicKey != null;
     return Scaffold(
       appBar: AppBar(title: const Text('LynraControl Factory'), toolbarHeight: 48,
         actions: [TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FirmwarePublishPage())), child: const Text('Firmware Yayınla')), TextButton(onPressed: widget.onLogout, child: const Text('Çıkış'))]),
@@ -426,10 +343,16 @@ void _generateActivationCode() {
                       );
                     }),
                     Text(_ble.status),
-                    Wrap(spacing: 8, runSpacing: 4, children: [
-                      FilledButton(onPressed: canRead ? () => _afterWifiPoll(_readDeviceId) : null, child: const Text('Cihaz Kimliğini Oku')),
-                      FilledButton(onPressed: canRead ? () => _afterWifiPoll(_readWifiLicense) : null, child: const Text('Wi-Fi Lisans Durumunu Oku')),
-                    ]),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: _deviceIdController,
+                      readOnly: true,
+                      decoration: _field('Cihaz Kimliği').copyWith(hintText: '12 karakter HEX'),
+                    ),
+                    Align(alignment: Alignment.centerLeft, child: FilledButton(
+                      onPressed: canRead ? () => _afterWifiPoll(_readDeviceId) : null,
+                      child: const Text('Cihaz Kimliğini Oku'),
+                    )),
                     const Divider(height: 12),
                     const Text('Üretim Aktivasyonu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     Text(_productionActive == null ? 'Üretim durumu okunmadı' :
@@ -443,26 +366,6 @@ void _generateActivationCode() {
                     OutlinedButton(onPressed: _activating ? null : _editProductionProfile, child: const Text('Üretim profili düzenle')),
                     FilledButton(onPressed: canRead ? () => _afterWifiPoll(_produce) : null, child: const Text('Üretim Aktivasyonu / Tamamla')),
                     const Text('Aktivasyon sonrası yeniden bağlanıp aynı butona basın.'),
-                    const Divider(height: 12),
-                    Align(alignment: Alignment.centerLeft, child: FilledButton(
-                      onPressed: ready || _activating ? null : _generateKeys,
-                      child: const Text('Anahtar Çifti Oluştur'),
-                    )),
-                    const SizedBox(height: 4),
-                    TextField(
-                      controller: _deviceIdController, maxLength: 12,
-                      enabled: !_activating,
-                      onChanged: (_) => setState(() => _activationCode = ''),
-                      decoration: _field('Cihaz Kimliği').copyWith(hintText: '12 karakter HEX', counterText: ''),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(spacing: 8, runSpacing: 4, children: [
-                      FilledButton(onPressed: ready && !_activating ? _generateActivationCode : null,
-                        child: const Text('Aktivasyon Kodu Üret')),
-                      FilledButton(onPressed: canRead && _activationCode.isNotEmpty ? () => _afterWifiPoll(_activateWifiLicense) : null,
-                        child: Text(_activating ? 'Aktivasyon yapılıyor...' : 'Wi-Fi Lisansını Aktive Et')),
-                    ]),
-                    if (_activationCode.isNotEmpty) SelectableText(_activationCode),
                     const Divider(height: 12),
                     const Text('Wi-Fi Yapılandırma', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
@@ -493,16 +396,16 @@ void _generateActivationCode() {
   }
 
 Future<void> _readDeviceId() async {
-  if (_reading || _polling || _ble.busy) return;
+  if (_reading || _polling || _ble.busy || !_ble.isConnected) return;
+  final generation = _connectionGeneration;
   setState(() => _reading = true);
   try {
     final id = await _ble.readDeviceId();
 
-    if (!mounted) return;
+    if (!mounted || generation != _connectionGeneration || !_ble.isConnected) return;
 
     setState(() {
       _deviceIdController.text = id;
-      _activationCode = '';
       _status = 'Cihaz kimliği okundu.';
     });
   } catch (e) {
@@ -589,71 +492,6 @@ Future<void> _readProductionStatus() async {
   }
 }
 
-Future<void> _readWifiLicense() async {
-  if (_reading || _polling || _ble.busy) return;
-  setState(() => _reading = true);
-  try {
-    final enabled = await _ble.readWifiLicense();
-
-    if (!mounted) return;
-
-    setState(() {
-      _status = enabled
-          ? 'Wi-Fi lisansı AKTİF'
-          : 'Wi-Fi lisansı YOK';
-    });
-  } catch (e) {
-    if (!mounted) return;
-
-    setState(() {
-      _status = 'Lisans okuma hatası: $e';
-    });
-  } finally {
-    if (mounted) setState(() => _reading = false);
-  }
-}
-bool _activating = false;
-
-Future<void> _activateWifiLicense() async {
-  if (_activating || _activationCode.isEmpty) return;
-
-  setState(() {
-    _activating = true;
-  });
-
-  try {
-    final id = await _ble.readDeviceId();
-
-    if (id != _deviceIdController.text.trim().toUpperCase()) {
-      throw StateError('Bağlı cihazın kimliği farklı.');
-    }
-
-    final result = await _ble.activateWifiLicense(
-      _activationCode,
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      _status = result
-          ? 'Aktivasyon başarılı - NVS kayıt OK'
-          : 'Aktivasyon reddedildi.';
-    });
-
-  } catch (e) {
-    if (!mounted) return;
-
-    setState(() {
-      _status = 'Aktivasyon hatası: $e';
-    });
-  } finally {
-    if (mounted) {
-      setState(() {
-        _activating = false;
-      });
-    }
-  }
-}
 Future<void> _saveWifiConfig() async {
   if (_savingWifiConfig) return;
 
