@@ -17,23 +17,26 @@ import 'function_help_page.dart';
 import '../services/program_description_service.dart';
 import '../services/lynra_ble_service.dart';
 import '../services/local_program_service.dart';
+import '../services/received_program_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Structured EGER-ISE editor. No free-form program text or block cards.
 class ProgramEditorPage extends StatefulWidget {
-  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false, this.retainDraft = false, this.operationsOnly = false, this.initialProgram});
+  const ProgramEditorPage({super.key, this.openCloudOnStart = false, this.initialActionsOpen = false, this.retainDraft = false, this.operationsOnly = false, this.initialProgram, this.receivedDocumentId, this.receivedOwnerUid});
   final bool openCloudOnStart;
   final bool initialActionsOpen;
   final bool retainDraft;
   final bool operationsOnly;
   final ControlProgram? initialProgram;
+  final String? receivedDocumentId;
+  final String? receivedOwnerUid;
 
   // Home/Cloud Devices entry point. Protect the retained editor draft before
   // opening the newly verified device program.
   static Future<void> openReceivedProgram(BuildContext context, ControlProgram program,
-      {required String expectedUid}) async {
+      {required String expectedUid, String? receivedDocumentId}) async {
     if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != expectedUid) return;
     final draft = _ProgramEditorPageState._draft;
     if (draft != null) {
@@ -44,7 +47,8 @@ class ProgramEditorPage extends StatefulWidget {
     }
     if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != expectedUid) return;
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => ProgramEditorPage(retainDraft: true, initialProgram: program),
+      builder: (_) => ProgramEditorPage(retainDraft: true, initialProgram: program,
+        receivedDocumentId: receivedDocumentId, receivedOwnerUid: expectedUid),
     ));
   }
 
@@ -123,7 +127,20 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     _loadFunctionHelpPreference();
     _programActionsOpen = widget.initialActionsOpen;
     final initial = widget.initialProgram;
-    if (initial != null) _applyReceivedProgram(initial);
+    if (initial != null) {
+      _applyReceivedProgram(initial);
+      final receivedId = widget.receivedDocumentId;
+      final ownerUid = widget.receivedOwnerUid;
+      if (receivedId != null && ownerUid != null &&
+          FirebaseAuth.instance.currentUser?.uid == ownerUid) {
+        // Incoming programs are already saved in Programlarım.
+        _cloudProgramId = receivedId;
+        _savedFingerprint = _fingerprint();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _markReceivedOpened(ownerUid, receivedId);
+        });
+      }
+    }
     if (widget.openCloudOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openFromCloud();
@@ -2554,6 +2571,19 @@ if (!_collapsedConditions.contains(rule.id)) ...[
     setState(() => _applyReceivedProgram(loaded));
   }
 
+  Future<void> _markReceivedOpened(String uid, String documentId) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    try {
+      await ReceivedProgramService.markOpened(uid, documentId);
+    } catch (_) {
+      if (mounted && FirebaseAuth.instance.currentUser?.uid == uid) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Program açıldı fakat okundu bilgisi kaydedilemedi.'),
+        ));
+      }
+    }
+  }
+
   Future<void> _openFromCloudDevice({bool programPicker = true}) async {
     if (_cloudSaving) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2966,7 +2996,8 @@ Future<void> _openFromLocal() async {
                             title: Text(name),
                             subtitle: Text('Son değişiklik: $dateText'),
                             onTap: () async {
-                              if (!await _confirmDiscardChanges() || !mounted) return;
+                              if (!await _confirmDiscardChanges() || !mounted ||
+                                  FirebaseAuth.instance.currentUser?.uid != user.uid) return;
                               try {
                                 final raw = doc.data()['program'];
                                 if (raw is! Map) throw const FormatException('Program verisi bulunamadı.');
@@ -2995,6 +3026,9 @@ Future<void> _openFromLocal() async {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('Program buluttan açıldı.')),
                                 );
+                                if (ReceivedProgramService.isUnread(doc.data())) {
+                                  await _markReceivedOpened(user.uid, doc.id);
+                                }
                               } catch (e) {
                                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text('Program açılamadı: $e')),

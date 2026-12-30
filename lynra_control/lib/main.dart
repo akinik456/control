@@ -10,6 +10,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_preferences.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/program_editor_page.dart';
+import 'screens/received_programs_page.dart';
 import 'screens/live_monitor_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/serial_terminal_page.dart';
@@ -259,6 +260,7 @@ const SizedBox(height: 20),
                   icon: const Icon(Icons.folder_open_outlined),
                   label: Text(isTurkish ? 'Program İşlemleri' : 'Program Operations'),
                 ),
+                ReceivedProgramsButton(isTurkish: isTurkish),
                 const SizedBox(height: 12),
 								OutlinedButton.icon(
 									onPressed: () {
