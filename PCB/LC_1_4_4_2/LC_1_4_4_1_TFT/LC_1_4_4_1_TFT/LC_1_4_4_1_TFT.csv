@@ -1,0 +1,5 @@
+"Reference","Qty","Value","Footprint","Datasheet"
+"BT1","1","Battery_Cell","LC_4_4_FootPrints:CR2032",""
+"DISP1","1","TFT_177_ST7735S_1x08","LC_4_4_FootPrints:TFT_177_ST7735S_1x08",""
+"J1","1","Conn_01x09_Pin","Connector_PinHeader_2.54mm:PinHeader_1x09_P2.54mm_Vertical",""
+"J2","1","HS180S10B","LC_4_4_FootPrints:HS180S10B",""

@@ -1,0 +1,124 @@
+{
+  "formatVersion": 2,
+  "name": "Q1 koşullu kontrolü ve Q2 gecikmeli kontrolü",
+  "steps": [],
+  "controlBlocks": [
+    {
+      "id": "b1",
+      "groups": [
+        {
+          "id": "rule_1",
+          "logicOperator": "and",
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning",
+          "conditionGroups": [
+            {
+              "logicOperator": "and",
+              "negated": false,
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                },
+                {
+                  "inputIndex": 2,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [
+                "and"
+              ]
+            },
+            {
+              "logicOperator": "and",
+              "negated": false,
+              "conditions": [
+                {
+                  "inputIndex": 3,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                },
+                {
+                  "inputIndex": 4,
+                  "trigger": "lowLevel",
+                  "expectedState": false,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [
+                "and"
+              ]
+            }
+          ],
+          "groupsOperator": "or",
+          "groupOperators": [
+            "or"
+          ],
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 1,
+              "outputState": true,
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "onrDelayMs": 0
+            }
+          ]
+        },
+        {
+          "id": "rule_2",
+          "logicOperator": "and",
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning",
+          "conditions": [
+            {
+              "inputIndex": 4,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false
+            }
+          ],
+          "conditionOperators": [],
+          "actions": [
+            {
+              "type": "onOffDelay",
+              "outputIndex": 2,
+              "timerTHMs": 3000,
+              "timerTLMs": 1000,
+              "resetInputIndex": 0,
+              "virtualStart": false,
+              "timerRepeat": false,
+              "timerRetrigger": false,
+              "outputState": true,
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "onrDelayMs": 0,
+              "timerTMs": 0,
+              "timerN": 1,
+              "timerTHRandom": false,
+              "timerTLRandom": false,
+              "timerWarningBeforeMs": 0,
+              "timerWarningOffMs": 0,
+              "stopwatchTimeBase": "seconds"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

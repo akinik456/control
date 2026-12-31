@@ -4877,6 +4877,12 @@
 		)
 	)
 	(junction
+		(at 62.23 22.86)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "00e6a686-e1a5-4bb7-b6d9-a4d3556eb9cb")
+	)
+	(junction
 		(at 49.53 38.1)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -4931,12 +4937,6 @@
 		(uuid "6773bdb0-e4f3-4f93-a2b8-fa47aabf154a")
 	)
 	(junction
-		(at 62.23 38.1)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "6f4a8f84-788d-403b-9388-301721591f56")
-	)
-	(junction
 		(at 78.74 118.11)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -4953,6 +4953,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "81e27401-755a-4dec-b674-a6bd8b210f1d")
+	)
+	(junction
+		(at 62.23 38.1)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "82a994e7-159c-484b-bdf7-4f6d969eec03")
 	)
 	(junction
 		(at 163.83 59.69)
@@ -4983,12 +4989,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "ce9b4d64-784c-439b-9238-0b4a9ad1d4c3")
-	)
-	(junction
-		(at 62.23 22.86)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "d681f436-6520-4d8d-8bcc-99497165e45d")
 	)
 	(junction
 		(at 119.38 35.56)
@@ -5076,16 +5076,6 @@
 	)
 	(wire
 		(pts
-			(xy 71.12 38.1) (xy 71.12 33.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "045f73b2-6736-4545-9c6c-21cb85709bd8")
-	)
-	(wire
-		(pts
 			(xy 132.08 119.38) (xy 143.51 119.38)
 		)
 		(stroke
@@ -5113,6 +5103,16 @@
 			(type default)
 		)
 		(uuid "0c6c67b8-cf43-4197-b7a5-32585bdc2214")
+	)
+	(wire
+		(pts
+			(xy 68.58 22.86) (xy 62.23 22.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "11353258-3be3-4d47-a387-c3cd1d544d89")
 	)
 	(wire
 		(pts
@@ -5236,6 +5236,16 @@
 	)
 	(wire
 		(pts
+			(xy 81.28 33.02) (xy 91.44 33.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "28163bc8-adf1-43a3-ac59-e2058af24c98")
+	)
+	(wire
+		(pts
 			(xy 163.83 101.6) (xy 184.15 101.6)
 		)
 		(stroke
@@ -5296,16 +5306,6 @@
 	)
 	(wire
 		(pts
-			(xy 86.36 27.94) (xy 86.36 33.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3cc16ee6-9a4b-44e5-8526-da2e4d11c597")
-	)
-	(wire
-		(pts
 			(xy 111.76 33.02) (xy 111.76 35.56)
 		)
 		(stroke
@@ -5313,16 +5313,6 @@
 			(type default)
 		)
 		(uuid "3d177672-4319-4c43-bc5d-3a96ae7a2cd3")
-	)
-	(wire
-		(pts
-			(xy 81.28 33.02) (xy 83.82 33.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3dd13935-b1d6-444e-8615-27daabac3d12")
 	)
 	(wire
 		(pts
@@ -5353,6 +5343,16 @@
 			(type default)
 		)
 		(uuid "46fd357d-5630-45eb-8ec8-416005e0ce6a")
+	)
+	(wire
+		(pts
+			(xy 81.28 27.94) (xy 91.44 27.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4b17b53b-1f79-4688-94d6-5243da0c13ed")
 	)
 	(wire
 		(pts
@@ -5476,13 +5476,13 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 30.48) (xy 91.44 30.48)
+			(xy 71.12 27.94) (xy 67.31 27.94)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "6d6ba199-9432-4909-8c41-4b650574af28")
+		(uuid "7051303c-6503-45cf-8b08-c4ab43ac0dc5")
 	)
 	(wire
 		(pts
@@ -5596,13 +5596,13 @@
 	)
 	(wire
 		(pts
-			(xy 91.44 30.48) (xy 91.44 27.94)
+			(xy 67.31 38.1) (xy 62.23 38.1)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "872ee447-3156-43ac-a8e9-fb99cbb94b3a")
+		(uuid "8635d43e-1edf-4883-8383-cff5e7610b4a")
 	)
 	(wire
 		(pts
@@ -5686,16 +5686,6 @@
 	)
 	(wire
 		(pts
-			(xy 71.12 22.86) (xy 71.12 27.94)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "969afc19-1abf-4d71-a995-67384a38f9df")
-	)
-	(wire
-		(pts
 			(xy 151.13 87.63) (xy 151.13 101.6)
 		)
 		(stroke
@@ -5746,16 +5736,6 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 33.02) (xy 83.82 30.48)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a2978049-c312-4b4d-bcbf-246086fed532")
-	)
-	(wire
-		(pts
 			(xy 151.13 74.93) (xy 151.13 77.47)
 		)
 		(stroke
@@ -5773,16 +5753,6 @@
 			(type default)
 		)
 		(uuid "a9f4a0e4-fa6b-405e-9acc-6f790b593aac")
-	)
-	(wire
-		(pts
-			(xy 62.23 22.86) (xy 71.12 22.86)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ad94e81b-0c1a-486b-a36b-9c156a3a7a11")
 	)
 	(wire
 		(pts
@@ -5813,16 +5783,6 @@
 			(type default)
 		)
 		(uuid "b2c8d3ab-b7d6-40c4-b48b-d7d59398287c")
-	)
-	(wire
-		(pts
-			(xy 86.36 33.02) (xy 91.44 33.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bad694d4-e906-44d6-8d55-e1a16f93c06e")
 	)
 	(wire
 		(pts
@@ -5926,16 +5886,6 @@
 	)
 	(wire
 		(pts
-			(xy 81.28 27.94) (xy 86.36 27.94)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d0b64a7a-837f-402b-9286-4cc12f161e98")
-	)
-	(wire
-		(pts
 			(xy 59.69 118.11) (xy 62.23 118.11)
 		)
 		(stroke
@@ -5996,6 +5946,16 @@
 	)
 	(wire
 		(pts
+			(xy 67.31 27.94) (xy 67.31 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "dd5c0882-0a27-4135-a24f-b4c0b1aa627b")
+	)
+	(wire
+		(pts
 			(xy 123.19 119.38) (xy 124.46 119.38)
 		)
 		(stroke
@@ -6046,16 +6006,6 @@
 	)
 	(wire
 		(pts
-			(xy 62.23 38.1) (xy 71.12 38.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e6de5088-9f3a-43c0-bcd6-982936f5e7d9")
-	)
-	(wire
-		(pts
 			(xy 163.83 55.88) (xy 163.83 59.69)
 		)
 		(stroke
@@ -6083,6 +6033,16 @@
 			(type default)
 		)
 		(uuid "edeba0a5-5379-42b6-b32e-c41bb727685d")
+	)
+	(wire
+		(pts
+			(xy 68.58 33.02) (xy 68.58 22.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f14d59b5-960f-4cd3-b07e-0c355e01fc4a")
 	)
 	(wire
 		(pts
@@ -6173,6 +6133,16 @@
 			(type default)
 		)
 		(uuid "fd1031a7-dac7-4be3-8328-79ac84982385")
+	)
+	(wire
+		(pts
+			(xy 71.12 33.02) (xy 68.58 33.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fd1ebe60-e08b-4e09-8d51-97265aefa492")
 	)
 	(wire
 		(pts
@@ -7942,7 +7912,8 @@
 	)
 	(symbol
 		(lib_id "Filter:Choke_CommonMode_FerriteCore_1243")
-		(at 76.2 30.48 180)
+		(at 76.2 30.48 0)
+		(mirror y)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7952,7 +7923,7 @@
 		(dnp no)
 		(uuid "4c0fd4b3-4986-460c-80dd-82d77890696e")
 		(property "Reference" "FL1"
-			(at 76.327 38.1 0)
+			(at 76.327 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7962,7 +7933,7 @@
 			)
 		)
 		(property "Value" "Choke_CommonMode_FerriteCore_1243"
-			(at 75.184 24.13 0)
+			(at 75.184 36.83 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7973,7 +7944,7 @@
 			)
 		)
 		(property "Footprint" "Inductor_THT:L_CommonMode_Toroid_Vertical_L21.0mm_W10.0mm_Px5.08mm_Py12.70mm_Murata_5100"
-			(at 76.2 24.13 0)
+			(at 76.2 36.83 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7984,7 +7955,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 76.2 22.225 0)
+			(at 76.2 38.735 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7995,7 +7966,7 @@
 			)
 		)
 		(property "Description" "Generic common-mode choke, ferrite core, 1243 pin order"
-			(at 72.136 29.718 0)
+			(at 72.136 31.242 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

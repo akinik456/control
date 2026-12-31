@@ -1,0 +1,54 @@
+{
+  "formatVersion": 3,
+  "name": "Yıllık tarih aralığında Q3 açık",
+  "steps": [],
+  "controlBlocks": [
+    {
+      "id": "b1",
+      "groups": [
+        {
+          "id": "rule_1",
+          "logicOperator": "and",
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning",
+          "conditions": [
+            {
+              "inputIndex": 34,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false,
+              "rtc": {
+                "type": "calendar",
+                "mode": "yearly",
+                "start": {
+                  "month": 12,
+                  "day": 1
+                },
+                "end": {
+                  "month": 1,
+                  "day": 15
+                }
+              }
+            }
+          ],
+          "conditionOperators": [],
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 3,
+              "outputState": true,
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "onrDelayMs": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

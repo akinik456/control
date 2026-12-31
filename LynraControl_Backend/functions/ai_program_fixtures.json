@@ -1,0 +1,677 @@
+[
+  {
+    "name": "grouped",
+    "prompt": "I1 ON ve I2 ON birlikte ise VEYA I3 ON ve I4 OFF birlikte ise Q1 açık, aksi halde kapalı olsun. Ayrı bir kuralda I4 ON ise Q2 3 saniye sonra açılsın, I4 OFF olunca 1 saniye sonra kapansın.",
+    "modelResult": {
+      "status": "program",
+      "name": "Bench",
+      "message": "Bench",
+      "rules": [
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel"
+                },
+                {
+                  "inputIndex": 2,
+                  "trigger": "highLevel"
+                }
+              ],
+              "operators": [
+                "and"
+              ]
+            },
+            {
+              "conditions": [
+                {
+                  "inputIndex": 3,
+                  "trigger": "highLevel"
+                },
+                {
+                  "inputIndex": 4,
+                  "trigger": "lowLevel"
+                }
+              ],
+              "operators": [
+                "and"
+              ]
+            }
+          ],
+          "groupOperators": [
+            "or"
+          ],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 1,
+              "outputState": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 4,
+                  "trigger": "highLevel"
+                }
+              ],
+              "operators": []
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "onOffDelay",
+              "outputIndex": 2,
+              "timerTHMs": 3000,
+              "timerTLMs": 1000,
+              "resetInputIndex": 0,
+              "virtualStart": false,
+              "timerRepeat": false,
+              "timerRetrigger": false
+            }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "formatVersion": 2,
+      "name": "Bench",
+      "steps": [],
+      "controlBlocks": [
+        {
+          "id": "b1",
+          "groups": [
+            {
+              "id": "rule_1",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditionGroups": [
+                {
+                  "logicOperator": "and",
+                  "negated": false,
+                  "conditions": [
+                    {
+                      "inputIndex": 1,
+                      "trigger": "highLevel",
+                      "expectedState": true,
+                      "negated": false
+                    },
+                    {
+                      "inputIndex": 2,
+                      "trigger": "highLevel",
+                      "expectedState": true,
+                      "negated": false
+                    }
+                  ],
+                  "conditionOperators": [
+                    "and"
+                  ]
+                },
+                {
+                  "logicOperator": "and",
+                  "negated": false,
+                  "conditions": [
+                    {
+                      "inputIndex": 3,
+                      "trigger": "highLevel",
+                      "expectedState": true,
+                      "negated": false
+                    },
+                    {
+                      "inputIndex": 4,
+                      "trigger": "lowLevel",
+                      "expectedState": false,
+                      "negated": false
+                    }
+                  ],
+                  "conditionOperators": [
+                    "and"
+                  ]
+                }
+              ],
+              "groupsOperator": "or",
+              "groupOperators": [
+                "or"
+              ],
+              "actions": [
+                {
+                  "type": "setOutput",
+                  "outputIndex": 1,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            },
+            {
+              "id": "rule_2",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 4,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [],
+              "actions": [
+                {
+                  "type": "onOffDelay",
+                  "outputIndex": 2,
+                  "timerTHMs": 3000,
+                  "timerTLMs": 1000,
+                  "resetInputIndex": 0,
+                  "virtualStart": false,
+                  "timerRepeat": false,
+                  "timerRetrigger": false,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0,
+                  "timerTMs": 0,
+                  "timerN": 1,
+                  "timerTHRandom": false,
+                  "timerTLRandom": false,
+                  "timerWarningBeforeMs": 0,
+                  "timerWarningOffMs": 0,
+                  "stopwatchTimeBase": "seconds"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "counter",
+    "prompt": "I1 yükselen kenarları say; I2 ON iken geri, OFF iken ileri say; I3 reset, başlangıç 0. Sayı 10 veya üstü Q1 ON, 5 veya altı Q1 OFF.",
+    "modelResult": {
+      "status": "program",
+      "name": "Bench",
+      "message": "Bench",
+      "rules": [
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel"
+                }
+              ],
+              "operators": []
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "upDownCounter",
+              "outputIndex": 1,
+              "counterInputIndex": 1,
+              "directionInputIndex": 2,
+              "resetInputIndex": 3,
+              "counterStartValue": 0,
+              "counterOn": 10,
+              "counterOff": 5
+            }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "formatVersion": 2,
+      "name": "Bench",
+      "steps": [],
+      "controlBlocks": [
+        {
+          "id": "b1",
+          "groups": [
+            {
+              "id": "rule_1",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [],
+              "actions": [
+                {
+                  "type": "upDownCounter",
+                  "outputIndex": 1,
+                  "counterInputIndex": 1,
+                  "directionInputIndex": 2,
+                  "resetInputIndex": 3,
+                  "counterStartValue": 0,
+                  "counterOn": 10,
+                  "counterOff": 5,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "hours",
+    "prompt": "I1 ON iken çalışma süresini biriktir, 2 saat dolunca Q2 ON ve sıfırlanana kadar açık. I2 güncel süre reset, I3 tüm süre reset.",
+    "modelResult": {
+      "status": "program",
+      "name": "Bench",
+      "message": "Bench",
+      "rules": [
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel"
+                }
+              ],
+              "operators": []
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "hoursCounter",
+              "outputIndex": 2,
+              "hoursEnableInputIndex": 1,
+              "resetInputIndex": 2,
+              "hoursResetAllInputIndex": 3,
+              "hoursTargetMs": 7200000
+            }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "formatVersion": 2,
+      "name": "Bench",
+      "steps": [],
+      "controlBlocks": [
+        {
+          "id": "b1",
+          "groups": [
+            {
+              "id": "rule_1",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [],
+              "actions": [
+                {
+                  "type": "hoursCounter",
+                  "outputIndex": 2,
+                  "hoursEnableInputIndex": 1,
+                  "resetInputIndex": 2,
+                  "hoursResetAllInputIndex": 3,
+                  "hoursTargetMs": 7200000,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rtc",
+    "prompt": "Pazartesi-Cuma 08:00-18:00 arasında VE I1 ON ise Q1 açık olsun aksi halde kapalı. Ayrı kuralda her gün gün batımından 20 dakika sonra gün doğumundan 10 dakika öncesine kadar Q2 açık olsun.",
+    "modelResult": {
+      "status": "program",
+      "name": "Bench",
+      "message": "Bench",
+      "rules": [
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "rtc": {
+                    "type": "weekly",
+                    "weekdays": 31,
+                    "startSecond": 28800,
+                    "endSecond": 64800
+                  }
+                },
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel"
+                }
+              ],
+              "operators": [
+                "and"
+              ]
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 1,
+              "outputState": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "rtc": {
+                    "type": "astronomical",
+                    "weekdays": 127,
+                    "start": {
+                      "reference": "sunset",
+                      "seconds": 1200
+                    },
+                    "end": {
+                      "reference": "sunrise",
+                      "seconds": -600
+                    }
+                  }
+                }
+              ],
+              "operators": []
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 2,
+              "outputState": true
+            }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "formatVersion": 3,
+      "name": "Bench",
+      "steps": [],
+      "controlBlocks": [
+        {
+          "id": "b1",
+          "groups": [
+            {
+              "id": "rule_1",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false,
+                  "rtc": {
+                    "type": "weekly",
+                    "weekdays": 31,
+                    "startSecond": 28800,
+                    "endSecond": 64800
+                  }
+                },
+                {
+                  "inputIndex": 1,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false
+                }
+              ],
+              "conditionOperators": [
+                "and"
+              ],
+              "actions": [
+                {
+                  "type": "setOutput",
+                  "outputIndex": 1,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            },
+            {
+              "id": "rule_2",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false,
+                  "rtc": {
+                    "type": "astronomical",
+                    "weekdays": 127,
+                    "start": {
+                      "reference": "sunset",
+                      "seconds": 1200
+                    },
+                    "end": {
+                      "reference": "sunrise",
+                      "seconds": -600
+                    }
+                  }
+                }
+              ],
+              "conditionOperators": [],
+              "actions": [
+                {
+                  "type": "setOutput",
+                  "outputIndex": 2,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "calendar",
+    "prompt": "Her yıl 1 Aralık ile 15 Ocak dahil arasında Q3 açık, diğer günlerde kapalı.",
+    "modelResult": {
+      "status": "program",
+      "name": "Bench",
+      "message": "Bench",
+      "rules": [
+        {
+          "groups": [
+            {
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "rtc": {
+                    "type": "calendar",
+                    "mode": "yearly",
+                    "start": {
+                      "year": 0,
+                      "month": 12,
+                      "day": 1
+                    },
+                    "end": {
+                      "year": 0,
+                      "month": 1,
+                      "day": 15
+                    }
+                  }
+                }
+              ],
+              "operators": []
+            }
+          ],
+          "groupOperators": [],
+          "runPolicy": "repeat",
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 3,
+              "outputState": true
+            }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "formatVersion": 3,
+      "name": "Bench",
+      "steps": [],
+      "controlBlocks": [
+        {
+          "id": "b1",
+          "groups": [
+            {
+              "id": "rule_1",
+              "logicOperator": "and",
+              "outputBehavior": "followCondition",
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "runPolicy": "repeat",
+              "executionMode": "continuous",
+              "retriggerBehavior": "ignore",
+              "conditionLostBehavior": "continueRunning",
+              "conditions": [
+                {
+                  "inputIndex": 34,
+                  "trigger": "highLevel",
+                  "expectedState": true,
+                  "negated": false,
+                  "rtc": {
+                    "type": "calendar",
+                    "mode": "yearly",
+                    "start": {
+                      "month": 12,
+                      "day": 1
+                    },
+                    "end": {
+                      "month": 1,
+                      "day": 15
+                    }
+                  }
+                }
+              ],
+              "conditionOperators": [],
+              "actions": [
+                {
+                  "type": "setOutput",
+                  "outputIndex": 3,
+                  "outputState": true,
+                  "onDelayMs": 0,
+                  "offDelayMs": 0,
+                  "onrDelayMs": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clarify",
+    "prompt": "Bir sensör gelince bir süre sonra motoru çalıştır.",
+    "modelResult": {
+      "status": "clarify",
+      "name": "",
+      "message": "Bench",
+      "rules": []
+    },
+    "program": null
+  },
+  {
+    "name": "unsupported",
+    "prompt": "Analog 0-10V girişten PID ile analog 0-10V çıkış kontrolü yap.",
+    "modelResult": {
+      "status": "unsupported",
+      "name": "",
+      "message": "Bench",
+      "rules": []
+    },
+    "program": null
+  }
+]

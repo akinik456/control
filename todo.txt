@@ -123,3 +123,11 @@ Motorumuzu değiştirmekten önce mevcut gücünü kullanıcıya daha kolay sunm
 
 Bir mühendis için güçlü, sıradan bir elektrikçi için kolay bir ürün olmalı.
 
+******************
+Dikkate değer üç farkımız var:
+- Yaz/kış saati: Türkiye için şu anda gerekli değil ama ihracatta önemli. Biz mevcut saat dilimi farkını sabit saklıyoruz.
+- Namaz vakitleri: ENTES beş vakit için de astronomik hesaplama yapabiliyor. Cami aydınlatması gibi uygulamalarda avantaj.
+- Saniye hassasiyetinde ayar: C motorumuz saniyeyi destekliyor ancak editörümüzde şu anda dakika hassasiyetinde ayarlıyoruz.
+
+*******************
+

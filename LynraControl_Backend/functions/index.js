@@ -907,3 +907,16 @@ exports.completeFirmwareUpdateLink=endpoint(async req=>{
     return {ok:true,deviceId,firmwareVersion:l.version,firmwareVersionCode:l.versionCode,alreadyCompleted:l.used===true};
   });
 });
+
+// LynraControl AI: only this endpoint receives the OpenAI secret.
+const {defineSecret} = require('firebase-functions/params');
+const {createAiHandler} = require('./ai_program');
+const lynraOpenAiKey = defineSecret('LYNRA_OPENAI_API_KEY');
+exports.generateAiProgram = onRequest({
+  ...options, timeoutSeconds:90, memory:'256MiB', concurrency:4,
+  secrets:[lynraOpenAiKey]
+}, createAiHandler({
+  db,
+  verifyToken: token => getAuth().verifyIdToken(token, true),
+  getApiKey: () => lynraOpenAiKey.value(),
+}));

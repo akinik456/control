@@ -8,6 +8,8 @@ import '../models/control_block.dart';
 import '../models/control_program.dart';
 import '../models/rtc_condition.dart';
 import 'rtc_condition_editor_page.dart';
+import 'ai_program_page.dart';
+import 'auth_page.dart';
 import '../core/widgets/control_circuit_painter.dart';
 import '../core/theme/app_colors.dart';
 import 'program_simulator_page.dart';
@@ -3285,6 +3287,34 @@ Future<void> _openFromLocal() async {
     }
   }
 
+  Future<void> _openAiProgram() async {
+    if (_cloudSaving) return;
+    var user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const AuthPage()),
+      );
+      if (!mounted) return;
+      user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+    }
+    final uid = user.uid;
+    final loaded = await Navigator.of(context).push<ControlProgram>(
+      MaterialPageRoute<ControlProgram>(
+        builder: (_) => AiProgramPage(
+          expectedUid: uid,
+          confirmReplace: _confirmDiscardChanges,
+        ),
+      ),
+    );
+    if (!mounted || loaded == null ||
+        FirebaseAuth.instance.currentUser?.uid != uid) return;
+    setState(() {
+      _applyReceivedProgram(loaded);
+      _programActionsOpen = false;
+    });
+  }
+
   Future<void> _newProgram() async {
     if (_cloudSaving) return;
     final confirmed = !_hasWorkingProgram ? true : await showDialog<bool>(
@@ -3756,6 +3786,16 @@ Future<void> _saveToLocal({
           onPressed: () => setState(() => _programActionsOpen = !_programActionsOpen),
           icon: Icon(_programActionsOpen ? Icons.expand_less : Icons.expand_more),
           label: const Text('Program İşlemleri'),
+          style: OutlinedButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: _cloudSaving ? null : _openAiProgram,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('YZ ile Program Oluştur'),
           style: OutlinedButton.styleFrom(
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

@@ -1,0 +1,56 @@
+{
+  "formatVersion": 2,
+  "name": "Q3 gecikmeli kontrol",
+  "steps": [],
+  "controlBlocks": [
+    {
+      "id": "b1",
+      "groups": [
+        {
+          "id": "rule_1",
+          "logicOperator": "and",
+          "conditions": [
+            {
+              "inputIndex": 2,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false
+            },
+            {
+              "inputIndex": 4,
+              "trigger": "lowLevel",
+              "expectedState": false,
+              "negated": false
+            }
+          ],
+          "conditionOperators": [
+            "and"
+          ],
+          "actions": [
+            {
+              "type": "onOffDelay",
+              "outputIndex": 3,
+              "timerTHMs": 7000,
+              "timerTLMs": 2000,
+              "outputState": true,
+              "timerTMs": 0,
+              "timerTHRandom": false,
+              "timerTLRandom": false,
+              "virtualStart": false,
+              "timerRepeat": false,
+              "timerRetrigger": false,
+              "resetInputIndex": 0
+            }
+          ],
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning"
+        }
+      ]
+    }
+  ]
+}

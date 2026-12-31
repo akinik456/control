@@ -1,0 +1,98 @@
+{
+  "formatVersion": 3,
+  "name": "Zamanlı Q1 ve gece Q2 kontrolü",
+  "steps": [],
+  "controlBlocks": [
+    {
+      "id": "b1",
+      "groups": [
+        {
+          "id": "rule_1",
+          "logicOperator": "and",
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning",
+          "conditions": [
+            {
+              "inputIndex": 34,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false,
+              "rtc": {
+                "type": "weekly",
+                "weekdays": 31,
+                "startSecond": 28800,
+                "endSecond": 64800
+              }
+            },
+            {
+              "inputIndex": 1,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false
+            }
+          ],
+          "conditionOperators": [
+            "and"
+          ],
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 1,
+              "outputState": true,
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "onrDelayMs": 0
+            }
+          ]
+        },
+        {
+          "id": "rule_2",
+          "logicOperator": "and",
+          "outputBehavior": "followCondition",
+          "onDelayMs": 0,
+          "offDelayMs": 0,
+          "runPolicy": "repeat",
+          "executionMode": "continuous",
+          "retriggerBehavior": "ignore",
+          "conditionLostBehavior": "continueRunning",
+          "conditions": [
+            {
+              "inputIndex": 34,
+              "trigger": "highLevel",
+              "expectedState": true,
+              "negated": false,
+              "rtc": {
+                "type": "astronomical",
+                "weekdays": 127,
+                "start": {
+                  "reference": "sunset",
+                  "seconds": 1200
+                },
+                "end": {
+                  "reference": "sunrise",
+                  "seconds": -600
+                }
+              }
+            }
+          ],
+          "conditionOperators": [],
+          "actions": [
+            {
+              "type": "setOutput",
+              "outputIndex": 2,
+              "outputState": true,
+              "onDelayMs": 0,
+              "offDelayMs": 0,
+              "onrDelayMs": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

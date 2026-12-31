@@ -1,0 +1,92 @@
+Reference,Qty,,,Value,Footprint
+"C1,C4,C5,C6",4,10,40,470 nF / 16 V X7R,Capacitor_SMD:C_0805_2012Metric
+C15,1,7,7,22uF/10V,Capacitor_SMD:C_1206_3216Metric
+"C2,C3,C16,C17,C18,C19",6,7,42,100nF,Capacitor_SMD:C_0805_2012Metric
+"C20,C25",2,7,14,100nF,Resistor_SMD:R_0603_1608Metric
+"C21,C24",2,7,14,10uF,Capacitor_SMD:C_0805_2012Metric
+"C22,C23",2,7,14,CC0603CRNPO9BN6R8,Capacitor_SMD:C_0805_2012Metric
+C7,1,7,7,1uF,Capacitor_SMD:C_0805_2012Metric
+D1,1,28,28,SET23A03L02-UMW,Package_TO_SOT_SMD:SOT-23-3
+"D2,D3,D4,D5",4,8,32,1N4148,Diode_SMD:D_SOD-323_HandSoldering
+"D6,D7",2,14,28,MMSZ5235B-JQ,Diode_SMD:D_SOD-123
+"D8,D9,D10,D11",4,8,32,1N4007,Diode_SMD:D_SOD-123F
+J11,1,25,25,Conn_01x09_Pin,Connector_PinHeader_2.54mm:PinHeader_1x09_P2.54mm_Vertical
+J12,1,20,20,Conn_01x06_Pin,Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical
+"J2,J7",2,10,20,Conn_01x01_Pin,Connector_PinHeader_2.00mm:PinHeader_1x01_P2.00mm_Vertical
+J3,1,600,600,DG127H-5.08-02P-14-00AH,"Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal"
+J4,1,600,600,Screw_Terminal_01x07,"Connector_Phoenix_MC:PhoenixContact_MC_1,5_7-G-3.81_1x07_P3.81mm_Horizontal"
+J5,1,600,600,Screw_Terminal_01x06,"Connector_Phoenix_MC:PhoenixContact_MC_1,5_6-G-3.81_1x06_P3.81mm_Horizontal"
+J6,1,600,600,Screw_Terminal_01x08,"Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_8-G-5,08_1x08_P5.08mm_Horizontal"
+"K1,K2,K3,K4",4,270,1080,Relay_SPST-NO,LC_4_4_FootPrints:MPR-S-112-A
+"Q1,Q2,Q3,Q4",4,50,200,AO3400A,Package_TO_SOT_SMD:SOT-23
+"R1,R23,R25,R27,R29",5,6,30,10K,Resistor_SMD:R_0805_2012Metric
+"R14,R15",2,6,12,1K78 / 1W,Resistor_SMD:R_0805_2012Metric
+"R16,R17",2,6,12,390R,Resistor_SMD:R_0805_2012Metric
+"R18,R19",2,6,12,3K3 / 0.5W,Resistor_SMD:R_0805_2012Metric
+R2,1,6,6,120R,Resistor_SMD:R_0805_2012Metric
+"R20,R21",2,6,12,22K,Resistor_SMD:R_0805_2012Metric
+"R22,R24,R26,R28",4,6,24,100R,Resistor_SMD:R_0805_2012Metric
+"R3,R5,R32,R33",4,6,24,10K,Resistor_SMD:R_0603_1608Metric
+"R34,R35",2,6,12,4K7,Resistor_SMD:R_0603_1608Metric
+SW2,1,0,0,B3U-1000P,Button_Switch_SMD:SW_SPST_TS-1088-xR020
+SW3,1,0,0,SW_Push,Button_Switch_SMD:SW_SPST_TS-1088-xR020
+TH4,1,5,5,FSMD005-1206-R,Inductor_SMD:L_1206_3216Metric
+U1,1,150,150,TPT487L1-SO1R,Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+U2,1,200,200,TPT3232E,Package_SO:SOP-16_4.55x10.3mm_P1.27mm
+U3,1,4500,4500,ESP32-WROOM-32E,LC_4_4_FootPrints:ESP32-WROOM-32E_m
+U6,1,70,70,MCP7940N-I/SN,Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.29x3mm
+"U7,U8",2,260,520,6N137S-TA1-L,Package_SO:SSO-8_6.7x9.8mm_P2.54mm_Clearance8mm
+"U9,U10",2,60,120,LTV-816S,Package_DIP:SMDIP-4_W9.53mm
+Y1,1,150,150,ABS05-32.768KHZ-9-T,Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm
+,,,9862,,
+PCB,1,1500,1500,,
+D?ZG?,1,2000,2000,,
+KUTU,1,4000,4000,,
+"Ambalaj,Etiket vs",1,1000,1000,,
+,,,8500,,
+,,,18362,,
+,,,,,
+"C10,C13,C25,C26",4,7,28,100nF,Capacitor_SMD:C_0805_2012Metric
+C11,1,200,200,B32921C3104M289,Capacitor_THT:C_Disc_D10.5mm_W5.0mm_P10.00mm
+C12,1,7,7,220 µF / 25 V,Capacitor_SMD:CP_Elec_8x5.4
+"C14,C15",2,7,14,22uF/10V,Capacitor_SMD:C_1206_3216Metric
+"C8,C9",2,20,40,10uF/25V,Capacitor_SMD:C_1206_3216Metric
+D15,1,80,80,SM6T12CA,Diode_SMD:D_SMA
+D16,1,50,50,Nexperia BAS70-04,Package_TO_SOT_SMD:TSOT-23_HandSoldering
+F1,1,0,0,Littelfuse 37211000411 TR5,Fuse:Fuseholder_TR5_Littelfuse_No560_No460
+FL1,1,0,0,Choke_CommonMode_FerriteCore_1243,Inductor_THT:L_CommonMode_Toroid_Vertical_L21.0mm_W10.0mm_Px5.08mm_Py12.70mm_Murata_5100
+"J1,J2",2,20,40,Conn_01x01_Pin,Connector_PinHeader_2.00mm:PinHeader_1x01_P2.00mm_Vertical
+J6,1,20,20,Conn_01x06_Pin,Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical
+L1,1,0,0,10uH  ETQP4M100KFN Panasonic,Inductor_SMD:L_Panasonic_PCC-M0645M
+L2,1,20,20,L_Ferrite,Inductor_SMD:L_1206_3216Metric
+Q5,1,50,50,AO3400A,Package_TO_SOT_SMD:SOT-23
+R10,1,6,6,0R,Resistor_SMD:R_0805_2012Metric
+R11,1,6,6,DNP,Resistor_SMD:R_0805_2012Metric
+R12,1,6,6,45.3K,Resistor_SMD:R_0805_2012Metric
+"R13,R38",2,6,12,10K,Resistor_SMD:R_0805_2012Metric
+R30,1,6,6,6K8,Resistor_SMD:R_0805_2012Metric
+R37,1,6,6,100R,Resistor_SMD:R_0805_2012Metric
+R39,1,6,6,100R/2W/0.1%,Resistor_SMD:R_0805_2012Metric
+R40,1,6,6,51K,Resistor_SMD:R_0805_2012Metric
+R41,1,6,6,5K1,Resistor_SMD:R_0805_2012Metric
+R9,1,6,6,20K,Resistor_SMD:R_0805_2012Metric
+RV1,1,0,0,10D561K,Varistor:Varistor_Panasonic_VF
+TH3,1,0,0,FSMD005-1206-R,Inductor_SMD:L_1206_3216Metric
+U1,1,0,0,TS5A63157DBV,Package_TO_SOT_SMD:SOT-23-6
+U5,1,0,0,TPP38002,Package_TO_SOT_SMD:TSOT-23-6
+U6,1,6000,6000,HLK-5M12,LC_4_4_FootPrints:Converter_ACDC_Hi-Link_HLK-5Mxx
+,,,6615,,
+PCB,1,1000,1000,,
+D?ZG?,1,1000,1000,,
+,,,2000,,
+,,,8615,,
+,,,,,
+BT1,1,250,250,Battery_Cell,LC_4_4_FootPrints:CR2032
+DISP1,1,5000,5000,TFT_177_ST7735S_1x08,LC_4_4_FootPrints:TFT_177_ST7735S_1x08
+J1,1,200,200,Conn_01x09_Pin,Connector_PinHeader_2.54mm:PinHeader_1x09_P2.54mm_Vertical
+J2,1,0,0,HS180S10B,LC_4_4_FootPrints:HS180S10B
+,,,5450,,
+PCB,1,500,500,,
+,,,5950,,
+,,,,,
+,,,32927,,
