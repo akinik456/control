@@ -50,7 +50,7 @@ class ReceivedProgramService {
       throw StateError('Received program not found');
     }
     final raw = Map<String, dynamic>.from(data['program'] as Map);
-    if (raw['formatVersion'] != 2) throw const FormatException('Invalid program format');
+    if (raw['formatVersion'] != 2 && raw['formatVersion'] != 3) throw const FormatException('Invalid program format');
     final program = ControlProgram.fromJson(raw);
     if (program.controlBlocks.isEmpty) throw const FormatException('Empty program');
     return ReceivedProgramSelection(id, program);

@@ -1096,9 +1096,6 @@ if (selected == 'threshold') {
         ControlActionType.stopwatchTimer,
       }.contains(action.type);
 
-  void _rtcPending() => ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Zaman koşulları için bu işlem sonraki adımda açılacak.')));
-
   void _rtcWarning() => ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(content: Text(
       'Bu işlem zaman koşuluyla kullanılamıyor. Ayrı bir kural kullanın.')));
@@ -2503,7 +2500,6 @@ String _ruleSummary(ControlConditionGroup rule) {
   // Program is embedded in the URL; no Firebase or additional package needed.
   // Browser counterpart must decode Base64URL and decompress gzip.
   Future<void> _createShareLink() async {
-  if (_program.hasRtc) { _rtcPending(); return; }
   final user = FirebaseAuth.instance.currentUser;
 
   if (user == null) {
@@ -3496,7 +3492,6 @@ Future<void> _saveToLocal({
   }
 
   Future<void> _saveToCloud({bool asNew = false, String? newName}) async {
-    if (_program.hasRtc) { _rtcPending(); return; }
     if (_cloudSaving) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {

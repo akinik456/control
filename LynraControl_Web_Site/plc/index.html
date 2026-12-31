@@ -380,7 +380,7 @@ async function loadSharedProgram() {
     if (!total || total > 32768) throw new Error('Program boyutu geçersiz');
     const program = JSON.parse(json);
     if (!program || typeof program !== 'object' || Array.isArray(program) ||
-        program.formatVersion !== 2 || !Array.isArray(program.controlBlocks))
+        ![2, 3].includes(program.formatVersion) || !Array.isArray(program.controlBlocks))
       throw new Error('PLC program formatı geçersiz');
     sharedProgram = program;
     $('programHeading').textContent = 'Paylaşılan program';
@@ -486,7 +486,7 @@ async function readDeviceProgram() {
     if (calculateCRC32(bytes) !== crc) throw new Error('Program CRC hatası');
     const json = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
     const program = JSON.parse(json);
-    if (!program || program.formatVersion !== 2 || typeof program.name !== 'string' ||
+    if (!program || ![2, 3].includes(program.formatVersion) || typeof program.name !== 'string' ||
         program.name.length > 256 || !Array.isArray(program.controlBlocks) ||
         !program.controlBlocks.length) throw new Error('Program formatı geçersiz');
     readProgramJson = json;

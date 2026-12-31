@@ -48,7 +48,7 @@ exports.submitReadProgram=endpoint(async req=>{
  await limit('submit:'+req.ip,10,15*60000);const code=codeOf(req);const {token,programJson}=req.body;
  if(typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token)||typeof programJson!=='string'||Buffer.byteLength(programJson)>32768)throw new Failure(400,'Invalid program or token');
  let p;try{p=JSON.parse(programJson);}catch{throw new Failure(400,'Invalid JSON');}
- if(!p||p.formatVersion!==2||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
+ if(!p||![2,3].includes(p.formatVersion)||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
  await db.runTransaction(async t=>{const ref=codes.doc(code);const s=await t.get(ref);const d=s.data();if(!active(d)||d.tokenHash!==hash(token))throw new Failure(403,'Code or token invalid');
  const dest=db.collection('users').doc(d.ownerId).collection('programs').doc('read_'+d.requestId);
  t.create(dest,{name:p.name,program:p,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});t.update(ref,{used:true,tokenHash:FieldValue.delete(),completedAt:FieldValue.serverTimestamp()});});return {ok:true};
@@ -97,7 +97,7 @@ exports.submitReadLink = endpoint(async req => {
   let p;
   try { p = JSON.parse(programJson); }
   catch { throw new Failure(400, 'Invalid JSON'); }
-  if (!p || p.formatVersion !== 2 || typeof p.name !== 'string' ||
+  if (!p || ![2, 3].includes(p.formatVersion) || typeof p.name !== 'string' ||
       p.name.length > 256 || !Array.isArray(p.controlBlocks) ||
       !p.controlBlocks.length) throw new Failure(400, 'Invalid program format');
   const programHash = hash(programJson);
@@ -629,7 +629,7 @@ exports.syncDeviceProgram = endpoint(async req => {
     }
 
     if (!program ||
-        program.formatVersion !== 2 ||
+        ![2, 3].includes(program.formatVersion) ||
         typeof program.name !== 'string' ||
         !Array.isArray(program.controlBlocks)) {
       throw new Failure(400, 'Invalid program format');
