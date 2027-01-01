@@ -2,6 +2,7 @@
 // This first revision preserves the current editor API; execution comes next.
 
 import 'rtc_condition.dart';
+import 'analog_condition.dart';
 
 class ControlProgramLimits {
   static const maxRules = 32;
@@ -54,6 +55,9 @@ class InputCondition {
   static const int rtcInputIndex = 34;
   bool get isRtc => inputIndex == rtcInputIndex;
   RtcCondition? rtc;
+  static const int analogInputIndex = 35;
+  bool get isAnalog => inputIndex == analogInputIndex;
+  AnalogCondition? analog;
   bool get isStartup => inputIndex == startupInputIndex;
   int inputIndex;
   bool expectedState;
@@ -63,6 +67,7 @@ class InputCondition {
   InputCondition({
     required this.inputIndex,
     this.rtc,
+    this.analog,
     this.expectedState = true,
     ConditionTrigger? trigger,
 		this.negated = false,
@@ -72,6 +77,7 @@ class InputCondition {
   Map<String, dynamic> toJson() => {
         'inputIndex': inputIndex,
         if (isRtc) 'rtc': rtc!.toJson(),
+        if (isAnalog) 'analog': analog!.toJson(),
         'expectedState': expectedState,
         'trigger': trigger.name,
 				'negated': false,
@@ -81,6 +87,10 @@ class InputCondition {
     final expectedState = json['expectedState'] as bool? ?? true;
     final index = json['inputIndex'] as int;
     final rtc = json['rtc'];
+    final analog = json['analog'];
+    if (index == analogInputIndex ? (analog is! Map || json['trigger'] != 'highLevel' || !expectedState || json['negated'] == true) : analog != null) {
+      throw const FormatException('Geçersiz analog koşulu.');
+    }
     final trigger = json['trigger'] as String?;
     if (index == rtcInputIndex &&
         (rtc is! Map || json['negated'] == true ||
@@ -92,6 +102,7 @@ class InputCondition {
     }
     return InputCondition(
   inputIndex: index,
+  analog: analog == null ? null : AnalogCondition.fromJson(Map<String, dynamic>.from(analog as Map)),
   rtc: rtc == null ? null : RtcCondition.fromJson(Map<String, dynamic>.from(rtc as Map)),
   expectedState: index == rtcInputIndex ? trigger == 'highLevel' : expectedState,
   trigger: json['trigger'] == null
@@ -514,6 +525,8 @@ class ControlConditionGroup {
   Iterable<InputCondition> get effectiveConditions => conditionGroups.isEmpty
       ? conditions : conditionGroups.expand((g) => g.conditions);
   bool get hasRtc => effectiveConditions.any((c) => c.isRtc);
+  bool get hasAnalog => effectiveConditions.any((c) => c.isAnalog);
+  bool get hasSpecialCondition => hasRtc || hasAnalog;
   LogicOperator groupsOperator;
   final List<ControlAction> actions;
 	final List<LogicOperator> groupOperators;

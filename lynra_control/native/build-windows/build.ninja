@@ -63,6 +63,13 @@ build CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj: C_COMPILER__ly
   OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
   OBJECT_FILE_DIR = CMakeFiles\lynra_PLC_engine.dir
 
+build CMakeFiles/lynra_PLC_engine.dir/lynra_analog_conditions.c.obj: C_COMPILER__lynra_PLC_engine_Release C$:/control/lynra_control/native/lynra_analog_conditions.c || cmake_object_order_depends_target_lynra_PLC_engine
+  DEFINES = -Dlynra_PLC_engine_EXPORTS
+  DEP_FILE = CMakeFiles\lynra_PLC_engine.dir\lynra_analog_conditions.c.obj.d
+  FLAGS = -O3 -DNDEBUG -Wall -Wextra -std=gnu11
+  OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
+  OBJECT_FILE_DIR = CMakeFiles\lynra_PLC_engine.dir
+
 
 # =============================================================================
 # Link build statements for SHARED_LIBRARY target lynra_PLC_engine
@@ -71,7 +78,7 @@ build CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj: C_COMPILER__ly
 #############################################
 # Link the shared library liblynra_PLC_engine.dll
 
-build liblynra_PLC_engine.dll liblynra_PLC_engine.dll.a: C_SHARED_LIBRARY_LINKER__lynra_PLC_engine_Release CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj
+build liblynra_PLC_engine.dll liblynra_PLC_engine.dll.a: C_SHARED_LIBRARY_LINKER__lynra_PLC_engine_Release CMakeFiles/lynra_PLC_engine.dir/lynra_PLC_engine.c.obj CMakeFiles/lynra_PLC_engine.dir/lynra_rtc_conditions.c.obj CMakeFiles/lynra_PLC_engine.dir/lynra_analog_conditions.c.obj
   LANGUAGE_COMPILE_FLAGS = -O3 -DNDEBUG
   LINK_LIBRARIES = -lm  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\lynra_PLC_engine.dir
@@ -214,6 +221,39 @@ build test_iqm.exe: C_EXECUTABLE_LINKER__test_iqm_Release CMakeFiles/test_iqm.di
   TARGET_IMPLIB = libtest_iqm.dll.a
   TARGET_PDB = test_iqm.exe.dbg
 
+# =============================================================================
+# Object build statements for EXECUTABLE target test_analog
+
+
+#############################################
+# Order-only phony target for test_analog
+
+build cmake_object_order_depends_target_test_analog: phony || cmake_object_order_depends_target_lynra_PLC_engine
+
+build CMakeFiles/test_analog.dir/test_analog.c.obj: C_COMPILER__test_analog_Release C$:/control/lynra_control/native/test_analog.c || cmake_object_order_depends_target_test_analog
+  DEP_FILE = CMakeFiles\test_analog.dir\test_analog.c.obj.d
+  FLAGS = -O3 -DNDEBUG -std=gnu11
+  OBJECT_DIR = CMakeFiles\test_analog.dir
+  OBJECT_FILE_DIR = CMakeFiles\test_analog.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target test_analog
+
+
+#############################################
+# Link the executable test_analog.exe
+
+build test_analog.exe: C_EXECUTABLE_LINKER__test_analog_Release CMakeFiles/test_analog.dir/test_analog.c.obj | liblynra_PLC_engine.dll.a || liblynra_PLC_engine.dll
+  FLAGS = -O3 -DNDEBUG
+  LINK_LIBRARIES = liblynra_PLC_engine.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\test_analog.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = test_analog.exe
+  TARGET_IMPLIB = libtest_analog.dll.a
+  TARGET_PDB = test_analog.exe.dbg
+
 
 #############################################
 # Utility command for test
@@ -254,6 +294,8 @@ build rebuild_cache: phony CMakeFiles/rebuild_cache.util
 
 build lynra_PLC_engine: phony liblynra_PLC_engine.dll
 
+build test_analog: phony test_analog.exe
+
 build test_iqm: phony test_iqm.exe
 
 build test_onoff_retrigger_modes: phony test_onoff_retrigger_modes.exe
@@ -270,7 +312,7 @@ build test_rtc_engine: phony test_rtc_engine.exe
 #############################################
 # Folder: C:/control/lynra_control/native/build-windows
 
-build all: phony liblynra_PLC_engine.dll test_rtc_conditions.exe test_rtc_engine.exe test_onoff_retrigger_modes.exe test_iqm.exe
+build all: phony liblynra_PLC_engine.dll test_rtc_conditions.exe test_rtc_engine.exe test_onoff_retrigger_modes.exe test_iqm.exe test_analog.exe
 
 # =============================================================================
 # Built-in targets

@@ -1,6 +1,7 @@
 import '../models/signal_ref.dart';
 import '../models/rtc_simulation.dart';
 import '../core/widgets/rtc_simulation_panel.dart';
+import '../core/widgets/analog_simulation_panel.dart';
 import 'package:flutter/material.dart';
 import '../services/lynra_native_engine.dart';
 import '../models/control_program.dart';
@@ -29,6 +30,32 @@ class _ProgramSimulatorPageState extends State<ProgramSimulatorPage> {
   DateTime _civilStart = simulationCivilTime();
   SimulationLocation? _location;
   String? _engineError;
+  final Map<int, int> _analogValues = {};
+  final Map<int, int> _analogRawValues = {};
+  Widget _analogPanel() => AnalogSimulationPanel(
+    channels: widget.program.analogChannels, values: _analogValues,
+    faultMask: _engine!.analogFaultMask,
+    unitFor: widget.program.analogUnit,
+    rawValues: _analogRawValues,
+    settingsFor: widget.program.analogInput,
+    scaleRaw: (settings, raw) => _engine?.scaleAnalog(settings, raw),
+    onRawChanged: (channel, raw) {
+      final settings = widget.program.analogInput(channel);
+      final scaled = raw == null || settings == null ? null : _engine?.scaleAnalog(settings, raw);
+      setState(() {
+        if (raw == null) { _analogRawValues.remove(channel); }
+        else { _analogRawValues[channel] = raw; }
+        if (scaled == null) { _analogValues.remove(channel); }
+        else { _analogValues[channel] = scaled; }
+        if (_engine != null) _scan();
+      });
+    },
+    onChanged: (channel, value) => setState(() {
+      if (value == null) { _analogValues.remove(channel); }
+      else { _analogValues[channel] = value; }
+      if (_engine != null) _scan();
+    }),
+  );
   DateTime get _civilNow => _civilStart.add(Duration(milliseconds: _nowMs));
 
   void _changeRtcTime(DateTime value) => setState(() {
@@ -82,7 +109,7 @@ void dispose() {
   void _scan() {
     _engine!.scan(nowMs: _nowMs, inputs: _inputs,
       civilTime: widget.program.hasRtc ? _civilNow : null,
-      location: _location);
+      location: _location, analogValues: _analogValues);
     _samples.add(_Sample(
       _nowMs,
       [for (var i = 1; i <= 4; i++) _inputs[i] ?? false],
@@ -118,6 +145,7 @@ void dispose() {
           child: Text(_engineError ?? 'Motor yüklenemedi.')))
       : ListView(padding: const EdgeInsets.all(16), children: [
       if (widget.program.hasRtc) _rtcPanel(),
+      if (widget.program.hasAnalog) _analogPanel(),
       Text('Sanal zaman: ${(_nowMs / 1000).toStringAsFixed(3)} sn',
           style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),

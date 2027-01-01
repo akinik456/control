@@ -52,6 +52,10 @@ struct LynraPlcEngine {
  LynraRtcBinding *rtc_bindings;
  uint8_t rtc_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS];
  uint32_t rtc_rule_mask, rtc_fault_mask;
+ LynraAnalogBinding *analog_bindings;
+ uint8_t analog_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS];
+ uint8_t analog_latch[LYNRA_PLC_MAX_RULES]; /* one bit per condition */
+ uint32_t analog_rule_mask, analog_fault_mask;
  LynraRtcLocation solar_location;
  SolarCacheEntry solar_cache[5];
  unsigned solar_next;
@@ -108,6 +112,7 @@ void lynra_plc_destroy(LynraPlcEngine *e) {
  if (e != &instance || !e->in_use) return;
  free(e->rules);
  free(e->rtc_bindings);
+ free(e->analog_bindings);
  free(e->timer_storage);
  memset(e, 0, sizeof(*e));
 }
@@ -125,6 +130,8 @@ void lynra_plc_reset(LynraPlcEngine *e) {
  if (!e || !e->in_use) return;
  e->startup_pending = false;
  e->rtc_fault_mask = 0;
+ e->analog_fault_mask = 0;
+ memset(e->analog_latch, 0, sizeof(e->analog_latch));
  memset(e->solar_cache, 0, sizeof(e->solar_cache));
  e->solar_next = 0;
  if (e->timer_count)
@@ -187,7 +194,25 @@ bool lynra_plc_load_rules(LynraPlcEngine *e, const LynraRule *rules, size_t coun
 }
 bool lynra_plc_load_rules_rtc(LynraPlcEngine *e, const LynraRule *rules, size_t count,
     const LynraRtcBinding *bindings, size_t binding_count) {
+ return lynra_plc_load_rules_ex(e, rules, count, bindings, binding_count, NULL, 0);
+}
+bool lynra_plc_load_rules_ex(LynraPlcEngine *e, const LynraRule *rules, size_t count,
+    const LynraRtcBinding *bindings, size_t binding_count,
+    const LynraAnalogBinding *analog_bindings, size_t analog_count) {
  if (!e || !e->in_use || count > LYNRA_PLC_MAX_RULES || (count && !rules)) return false;
+ if (analog_count > count * LYNRA_PLC_MAX_CONDITIONS || (analog_count && !analog_bindings)) return false;
+ uint8_t analog_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS] = {{0}};
+ uint32_t analog_rule_mask = 0;
+ for (size_t k = 0; k < analog_count; ++k) {
+  const LynraAnalogBinding *b = &analog_bindings[k];
+  if (!lynra_analog_binding_valid(b) || b->rule_index >= count ||
+      b->condition_index >= LYNRA_PLC_MAX_CONDITIONS ||
+      b->condition_index >= rules[b->rule_index].condition_count ||
+      rules[b->rule_index].conditions[b->condition_index].input_index != LYNRA_PLC_ANALOG_INPUT ||
+      analog_index[b->rule_index][b->condition_index]) return false;
+  analog_index[b->rule_index][b->condition_index] = (uint8_t)(k+1);
+  analog_rule_mask |= UINT32_C(1) << b->rule_index;
+ }
  if (binding_count > count * LYNRA_PLC_MAX_CONDITIONS ||
      (binding_count && !bindings)) return false;
  uint8_t rtc_index[LYNRA_PLC_MAX_RULES][LYNRA_PLC_MAX_CONDITIONS] = {{0}};
@@ -229,6 +254,12 @@ bool lynra_plc_load_rules_rtc(LynraPlcEngine *e, const LynraRule *rules, size_t 
    if (depth != 1) return false;
   }
   for (unsigned c = 0; c < r->condition_count; ++c) {
+   if (r->conditions[c].input_index == LYNRA_PLC_ANALOG_INPUT) {
+    if (!analog_index[i][c] || r->conditions[c].trigger != LYNRA_TRIGGER_HIGH ||
+        (!r->expression_count && (r->logic_operator == LYNRA_LOGIC_AND_EDGE ||
+                                  r->logic_operator == LYNRA_LOGIC_NAND_EDGE))) return false;
+    continue;
+   }
    if (r->conditions[c].input_index == LYNRA_PLC_RTC_INPUT) {
     if (!rtc_index[i][c] ||
         (r->conditions[c].trigger != LYNRA_TRIGGER_HIGH &&
@@ -256,7 +287,7 @@ bool lynra_plc_load_rules_rtc(LynraPlcEngine *e, const LynraRule *rules, size_t 
    uint64_t used_outputs = 0;
    for (unsigned a = 0; a < r->action_count; ++a) {
        const LynraAction *act = &r->actions[a];
-       if ((rtc_rule_mask & (UINT32_C(1) << i)) &&
+       if (((rtc_rule_mask | analog_rule_mask) & (UINT32_C(1) << i)) &&
            (act->virtual_start || act->type == LYNRA_COUNTER_UP_DOWN ||
             act->type == LYNRA_COUNTER_HOURS || act->type == LYNRA_THRESHOLD_TRIGGER)) return false;
        if (output_controls) {
@@ -342,14 +373,21 @@ bool lynra_plc_load_rules_rtc(LynraPlcEngine *e, const LynraRule *rules, size_t 
  if (timer_count && !new_timers) { free(new_rules); return false; }
  LynraRtcBinding *new_bindings = binding_count ? malloc(binding_count * sizeof(*new_bindings)) : NULL;
  if (binding_count && !new_bindings) { free(new_rules); free(new_timers); return false; }
+ LynraAnalogBinding *new_analog = analog_count ? malloc(analog_count * sizeof(*new_analog)) : NULL;
+ if (analog_count && !new_analog) { free(new_rules); free(new_timers); free(new_bindings); return false; }
+ if (analog_count) memcpy(new_analog, analog_bindings, analog_count * sizeof(*new_analog));
  if (binding_count) memcpy(new_bindings, bindings, binding_count * sizeof(*new_bindings));
  if (count) memcpy(new_rules, rules, count * sizeof(*new_rules));
  free(e->rules);
  free(e->rtc_bindings);
+ free(e->analog_bindings);
  free(e->timer_storage);
  e->rtc_bindings = new_bindings;
  memcpy(e->rtc_index, rtc_index, sizeof(rtc_index));
  e->rtc_rule_mask = rtc_rule_mask;
+ e->analog_bindings = new_analog;
+ memcpy(e->analog_index, analog_index, sizeof(analog_index));
+ e->analog_rule_mask = analog_rule_mask;
  e->rules = new_rules;
  e->timer_storage = new_timers;
  e->timer_count = timer_count;
@@ -439,18 +477,27 @@ static LynraRtcResult cached_solar(void *context, LynraRtcDate date, LynraRtcSol
  return v->result;
 }
 
-static bool matches_rtc(LynraPlcEngine *e, size_t ri, uint32_t inputs,
-    const LynraRtcNow *rtc, bool *active) {
+static bool matches_bound(LynraPlcEngine *e, size_t ri, uint32_t inputs,
+    const LynraRtcNow *rtc, const LynraAnalogFrame *analog, bool *active) {
  const LynraRule *r = &e->rules[ri];
  bool values[LYNRA_PLC_MAX_CONDITIONS];
+ bool rtc_fault = false, analog_fault = false;
  unsigned matched = 0;
  for (unsigned c = 0; c < r->condition_count; ++c) {
   const LynraCondition *cond = &r->conditions[c];
   if (cond->input_index == LYNRA_PLC_RTC_INPUT) {
    LynraRtcResult result = eval_rtc(&e->rtc_bindings[e->rtc_index[ri][c]-1],
                                       rtc, cached_solar, e);
-   if (result != LYNRA_RTC_TRUE && result != LYNRA_RTC_FALSE) return false;
-   values[c] = (result == LYNRA_RTC_TRUE) == (cond->trigger == LYNRA_TRIGGER_HIGH);
+   if (result != LYNRA_RTC_TRUE && result != LYNRA_RTC_FALSE) {
+    rtc_fault = true;
+    values[c] = false;
+   } else values[c] = (result == LYNRA_RTC_TRUE) == (cond->trigger == LYNRA_TRIGGER_HIGH);
+  } else if (cond->input_index == LYNRA_PLC_ANALOG_INPUT) {
+   const uint8_t bit = (uint8_t)(1u << c);
+   if (!lynra_analog_compare(&e->analog_bindings[e->analog_index[ri][c]-1],
+       analog, (e->analog_latch[ri] & bit) != 0, &values[c])) analog_fault = true;
+   if (values[c]) e->analog_latch[ri] |= bit;
+   else e->analog_latch[ri] &= (uint8_t)~bit;
   } else {
    bool now = source_level(inputs, e->outputs, cond->input_index);
    bool before = source_level(e->previous_inputs, e->previous_sample_outputs, cond->input_index);
@@ -459,6 +506,12 @@ static bool matches_rtc(LynraPlcEngine *e, size_t ri, uint32_t inputs,
                cond->trigger == LYNRA_TRIGGER_RISING ? now && !before : !now && before;
   }
   matched += values[c];
+ }
+ if (rtc_fault || analog_fault) {
+  if (rtc_fault) e->rtc_fault_mask |= UINT32_C(1) << ri;
+  if (analog_fault) e->analog_fault_mask |= UINT32_C(1) << ri;
+  e->analog_latch[ri] = 0;
+  return false;
  }
  if (r->expression_count) {
   bool stack[LYNRA_PLC_MAX_EXPR_TOKENS];
@@ -512,6 +565,13 @@ bool lynra_plc_scan(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs) {
 }
 bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
     const LynraRtcNow *rtc, const LynraRtcLocation *location) {
+ return lynra_plc_scan_ex(e, now_ms, inputs, rtc, location, NULL);
+}
+uint32_t lynra_plc_get_analog_fault_mask(const LynraPlcEngine *e) {
+ return e && e->in_use ? e->analog_fault_mask : 0;
+}
+bool lynra_plc_scan_ex(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
+    const LynraRtcNow *rtc, const LynraRtcLocation *location, const LynraAnalogFrame *analog) {
  if (!e || !e->in_use || (e->has_last_scan && now_ms < e->last_scan)) return false;
  if (e->rtc_rule_mask) {
   LynraRtcLocation loc = {0};
@@ -526,6 +586,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
   }
  }
  e->rtc_fault_mask = 0;
+ e->analog_fault_mask = 0;
  uint64_t inhibit_mask = 0;
  const bool startup = e->startup_pending;
  e->startup_pending = false;
@@ -533,9 +594,8 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
  for (size_t i = 0; i < e->count; ++i) {
   const LynraRule *r = &e->rules[i];
   bool active;
-  if (e->rtc_rule_mask & (UINT32_C(1) << i)) {
-   if (!matches_rtc(e, i, inputs, rtc, &active)) {
-    e->rtc_fault_mask |= UINT32_C(1) << i;
+  if ((e->rtc_rule_mask | e->analog_rule_mask) & (UINT32_C(1) << i)) {
+   if (!matches_bound(e, i, inputs, rtc, analog, &active)) {
     inhibit_mask |= inhibit_rtc_rule(e, i, now_ms);
     result &= ~inhibit_mask;
     continue;
@@ -1624,7 +1684,8 @@ bool lynra_plc_get_field(
     const LynraAction *a = &r->actions[action_index];
     switch (field) {
 			case LYNRA_FIELD_INPUT:
-    if (r->condition_count != 1 || r->conditions[0].input_index == LYNRA_PLC_RTC_INPUT)
+    if (r->condition_count != 1 || (r->conditions[0].input_index == LYNRA_PLC_RTC_INPUT ||
+       r->conditions[0].input_index == LYNRA_PLC_ANALOG_INPUT))
         return false;
 
     *value = r->conditions[0].input_index;
@@ -1653,7 +1714,7 @@ bool lynra_plc_set_field(LynraPlcEngine *e, size_t ri, size_t ai,
     LynraAction next = *a;
     switch (field) {
     case LYNRA_FIELD_VIRTUAL_START:
-        if (value && (e->rtc_rule_mask & (UINT32_C(1) << ri))) return false;
+        if (value && ((e->rtc_rule_mask | e->analog_rule_mask) & (UINT32_C(1) << ri))) return false;
         if ((a->type < LYNRA_TIMER_WIPING_RELAY ||
              (a->type > LYNRA_TIMER_RANDOM_GENERATOR && a->type != LYNRA_TIMER_STOPWATCH)) || value < 0 || value > 1) return false;
         next.virtual_start = (uint8_t)value;

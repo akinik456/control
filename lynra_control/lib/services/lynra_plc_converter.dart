@@ -24,7 +24,10 @@ class LynraPlcConverter {
   }
 
   static void writeCondition(InputCondition source, LynraCondition target) {
-    if (source.isRtc) {
+    if (source.isAnalog) {
+      source.analog!.validate();
+      if (source.trigger != ConditionTrigger.highLevel || source.negated) throw StateError("Invalid analog condition");
+    } else if (source.isRtc) {
       if (source.rtc == null || source.negated ||
           (source.trigger != ConditionTrigger.highLevel &&
            source.trigger != ConditionTrigger.lowLevel)) {
@@ -285,7 +288,7 @@ target.thresholdOff =
 
   static void writeRule(ControlConditionGroup source, LynraRule target, int ruleId) {
 		
-    final allConditions = source.hasRtc
+    final allConditions = source.hasSpecialCondition
         ? source.effectiveConditions.toList()
         : [
             ...source.conditions,
@@ -338,9 +341,9 @@ if (conditionCount < 1 || conditionCount > ControlProgramLimits.maxConditions) {
       LogicOperator.and => 0,
       LogicOperator.or => 1,
       LogicOperator.xor => 2,
-      LogicOperator.nand => source.hasRtc ? 4 : 3,
-      LogicOperator.nor => source.hasRtc ? 6 : 4,
-      LogicOperator.not => source.hasRtc ? 7 : 5,
+      LogicOperator.nand => source.hasSpecialCondition ? 4 : 3,
+      LogicOperator.nor => source.hasSpecialCondition ? 6 : 4,
+      LogicOperator.not => source.hasSpecialCondition ? 7 : 5,
     };
     target.runPolicy = switch (source.runPolicy) {
       RuleRunPolicy.once => 0,

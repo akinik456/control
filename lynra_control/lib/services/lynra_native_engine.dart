@@ -1,4 +1,6 @@
 import '../models/signal_ref.dart';
+import '../models/analog_condition.dart';
+import '../models/analog_input_settings.dart';
 
 import 'dart:ffi';
 import 'package:ffi/ffi.dart';
@@ -13,6 +15,15 @@ class LynraNativeEngine {
   late final Pointer<Void> _engine;
   bool _disposed = false;
   late final bool _hasRtc;
+  late final bool _hasAnalog;
+  Pointer<LynraAnalogFrameNative>? _analogFrame;
+  int? scaleAnalog(AnalogInputSettings settings, int raw) {
+    if (_disposed) throw StateError('PLC engine disposed');
+    settings.validate();
+    if (!settings.acceptsRaw(raw)) return null;
+    return _plc.scaleAnalogRaw(settings.type.index, raw, settings.engineeringMin, settings.engineeringMax);
+  }
+  int get analogFaultMask => _hasAnalog && !_disposed ? _plc.analogFaultMask(_engine) : 0;
   Pointer<LynraRtcNowNative>? _rtcNow;
   Pointer<LynraRtcLocationNative>? _rtcLocation;
   int get rtcFaultMask => _hasRtc && !_disposed ? _plc.rtcFaultMask(_engine) : 0;
@@ -20,12 +31,15 @@ class LynraNativeEngine {
     final now = _rtcNow, location = _rtcLocation;
     if (now != null) calloc.free(now);
     if (location != null) calloc.free(location);
+    if (_analogFrame != null) calloc.free(_analogFrame!);
+    _analogFrame = null;
     _rtcNow = null;
     _rtcLocation = null;
   }
 
   LynraNativeEngine(ControlProgram program) {
     _hasRtc = program.hasRtc;
+    _hasAnalog = program.hasAnalog;
     _engine = _plc.createEngine();
 
     if (_engine == nullptr) {
@@ -46,27 +60,45 @@ class LynraNativeEngine {
           );
         }
 
-        if (_hasRtc) {
+        if (_hasRtc || _hasAnalog) {
           final count = rules.fold<int>(0, (n, r) =>
               n + r.effectiveConditions.where((c) => c.isRtc).length);
-          final bindings = calloc<LynraRtcBindingNative>(count);
+          final bindings = calloc<LynraRtcBindingNative>(count == 0 ? 1 : count);
+          final analogCount = rules.fold<int>(0, (n,r) => n + r.effectiveConditions.where((c) => c.isAnalog).length);
+          final analogBindings = calloc<LynraAnalogBindingNative>(analogCount == 0 ? 1 : analogCount);
           try {
-            var index = 0;
+            var index = 0, ai = 0;
             for (var r = 0; r < rules.length; r++) {
               final conditions = rules[r].effectiveConditions.toList();
               for (var c = 0; c < conditions.length; c++) {
+                if (conditions[c].isAnalog) {
+                  final a = conditions[c].analog!;
+                  final target = (analogBindings + ai++).ref;
+                  target.ruleIndex = r;
+                  target.conditionIndex = c;
+                  target.channel = a.channel;
+                  target.op = a.op.index;
+                  target.low = a.low;
+                  target.high = a.high;
+                  target.hysteresis = a.hysteresis;
+                }
                 if (conditions[c].isRtc) {
                   LynraPlcConverter.writeRtcBinding(
                       conditions[c], (bindings + index++).ref, r, c);
                 }
               }
             }
-            if (!_plc.loadRulesRtc(_engine, buffer, rules.length, bindings, count)) {
+            final loaded = _hasAnalog
+                ? _plc.loadRulesEx(_engine, buffer, rules.length, bindings, count, analogBindings, analogCount)
+                : _plc.loadRulesRtc(_engine, buffer, rules.length, bindings, count);
+            if (!loaded) {
               throw StateError('RTC rule loading failed');
             }
           } finally {
             calloc.free(bindings);
+            calloc.free(analogBindings);
           }
+          if (_hasAnalog) _analogFrame = calloc<LynraAnalogFrameNative>();
           _rtcNow = calloc<LynraRtcNowNative>();
           _rtcLocation = calloc<LynraRtcLocationNative>();
         } else if (!_plc.loadRules(_engine, buffer, rules.length)) {
@@ -88,7 +120,7 @@ class LynraNativeEngine {
   }
 
   void scan({required int nowMs, required Map<int, bool> inputs,
-      DateTime? civilTime, SimulationLocation? location}) {
+      DateTime? civilTime, SimulationLocation? location, Map<int, int> analogValues = const {}}) {
     if (_disposed) throw StateError('PLC engine disposed');
 
     var inputMask = 0;
@@ -100,7 +132,7 @@ class LynraNativeEngine {
     }
 
     bool ok;
-    if (_hasRtc) {
+    if (_hasRtc || _hasAnalog) {
       final n = _rtcNow!.ref;
       n.valid = civilTime != null && civilTime.year >= 2000 && civilTime.year <= 2099;
       if (civilTime != null && n.valid) {
@@ -110,7 +142,18 @@ class LynraNativeEngine {
         n.secondOfDay = civilTime.hour * 3600 + civilTime.minute * 60 + civilTime.second;
       }
       _writeLocation(location);
-      ok = _plc.scanRtc(_engine, nowMs, inputMask, _rtcNow!, _rtcLocation!);
+      if (_hasAnalog) {
+        final frame = _analogFrame!.ref;
+        frame.validMask = 0;
+        for (var i = 1; i <= 8; i++) {
+          final value = analogValues[i];
+          frame.values[i - 1] = value ?? 0;
+          if (value != null && value.abs() <= analogLimit) frame.validMask |= 1 << (i - 1);
+        }
+        ok = _plc.scanEx(_engine, nowMs, inputMask, _rtcNow!, _rtcLocation!, _analogFrame!);
+      } else {
+        ok = _plc.scanRtc(_engine, nowMs, inputMask, _rtcNow!, _rtcLocation!);
+      }
     } else {
       ok = _plc.scan(_engine, nowMs, inputMask);
     }

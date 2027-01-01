@@ -8,6 +8,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/control_block.dart';
 import '../models/control_program.dart';
 import '../models/rtc_condition.dart';
+import 'analog_condition_editor_page.dart';
+import 'analog_input_settings_page.dart';
 import 'rtc_condition_editor_page.dart';
 import 'ai_program_page.dart';
 import 'auth_page.dart';
@@ -182,6 +184,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
       const SnackBar(content: Text('BAŞLANGIÇ ile hazır fonksiyon kullanılamaz.')));
 
   String _conditionText(InputCondition c) {
+  if (c.isAnalog) return c.analog!.summary;
   if (c.isStartup) return 'BAŞLANGIÇ';
   if (c.isRtc) return '${c.rtc!.label}: ${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? ' (dışında)' : ''}';
   final text = switch (c.trigger) {
@@ -448,7 +451,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     if (!_allowAction(rule, replace)) return;
     if (_hasStartup(rule)) { _startupWarning(); return; }
     final type = _timerType(name);
-    if (rule.hasRtc && !_rtcActionCompatible(ControlAction.timer(type))) {
+    if (rule.hasSpecialCondition && !_rtcActionCompatible(ControlAction.timer(type))) {
       _rtcWarning(); return;
     }
     if (_showFunctionHelp) {
@@ -481,7 +484,7 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
     action.type == ControlActionType.stairwayTimer;
 
 for (final condition in rule.effectiveConditions) {
-  if (condition.isRtc) continue;
+  if (condition.isRtc || condition.isAnalog) continue;
   condition.trigger = edgeOnly
       ? ConditionTrigger.risingEdge
       : ConditionTrigger.highLevel;
@@ -618,7 +621,7 @@ for (final condition in rule.effectiveConditions) {
   Widget virtualToken() => _delayToken(
         action.virtualStart ? 'SANAL GİRİŞ: AÇIK' : 'SANAL GİRİŞ: KAPALI',
         () {
-          if (rule.hasRtc) { _rtcWarning(); return; }
+          if (rule.hasSpecialCondition) { _rtcWarning(); return; }
           setState(() => action.virtualStart = !action.virtualStart);
         },
       );
@@ -628,7 +631,7 @@ for (final condition in rule.effectiveConditions) {
       spacing: 4,
       runSpacing: 6,
       children: [
-        if (!rule.hasRtc) virtualToken(),
+        if (!rule.hasSpecialCondition) virtualToken(),
         resetToken(),
         timeToken('Kronometre hedef süresi'),
       ],
@@ -653,7 +656,7 @@ for (final condition in rule.effectiveConditions) {
         ControlActionType.asynchronousPulse,
         ControlActionType.randomGenerator,
       }.contains(action.type))
-        if (!rule.hasRtc) virtualToken(),
+        if (!rule.hasSpecialCondition) virtualToken(),
       if (action.type == ControlActionType.onOffDelay)
         resetToken(),
       if (edgeTimer) ...[
@@ -775,7 +778,7 @@ Future<void> _chooseFunction(
   final category = quickCategory ?? await _choose<String>('Fonksiyon grubu', [
     if (!_hasStartup(rule)) ...[
       ('timers', 'ZAMAN FONKSİYONLARI'),
-      if (!rule.hasRtc) ('counters', 'SAYAÇLAR'),
+      if (!rule.hasSpecialCondition) ('counters', 'SAYAÇLAR'),
     ],
     ('outputs', 'ÇIKIŞ KONTROLÜ'),
   ]);
@@ -783,7 +786,7 @@ Future<void> _chooseFunction(
   if (category == null || !mounted) return;
   if (_hasStartup(rule) && category != 'outputs') { _startupWarning(); return; }
 
-  if (category == 'counters' && rule.hasRtc) { _rtcWarning(); return; }
+  if (category == 'counters' && rule.hasSpecialCondition) { _rtcWarning(); return; }
 
   if (category == 'timers') {
     await _chooseTimer(rule, replace: replace);
@@ -907,14 +910,14 @@ if (selected == 'threshold') {
       {ControlAction? replace}) async {
     final name = await _choose<String>('Zaman fonksiyonu', [
       for (final name in _timerFunctions)
-        if (!rule.hasRtc || _rtcActionCompatible(ControlAction.timer(_timerType(name)))) (name, name),
+        if (!rule.hasSpecialCondition || _rtcActionCompatible(ControlAction.timer(_timerType(name)))) (name, name),
     ]);
     if (name != null && mounted) await _selectTimerWithHelp(rule, name, replace: replace);
   }
 
   void _addAction(ControlConditionGroup rule, ControlActionType type) {
     if (!_allowAction(rule, null)) return;
-    if (rule.hasRtc && (ControlAction.counterTypes.contains(type) ||
+    if (rule.hasSpecialCondition && (ControlAction.counterTypes.contains(type) ||
         type == ControlActionType.stopwatchOutput)) { _rtcWarning(); return; }
     setState(() {
     if (type == ControlActionType.stopwatchOutput) {
@@ -1122,7 +1125,7 @@ if (selected == 'threshold') {
 
   void _rtcWarning() => ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(content: Text(
-      'Bu işlem zaman koşuluyla kullanılamıyor. Ayrı bir kural kullanın.')));
+      'Bu işlem zaman/analog koşuluyla kullanılamıyor. Ayrı bir kural kullanın.')));
 
   bool _rtcDuplicate(ControlConditionGroup rule, InputCondition condition,
       RtcCondition rtc, ConditionTrigger trigger) {
@@ -1150,8 +1153,49 @@ if (selected == 'threshold') {
       if (condition.isStartup) rule.runPolicy = RuleRunPolicy.repeat;
       condition.inputIndex = InputCondition.rtcInputIndex;
       condition.rtc = rtc;
+      condition.analog = null;
       condition.trigger = trigger;
       condition.expectedState = trigger == ConditionTrigger.highLevel;
+      condition.negated = false;
+    });
+  }
+
+  void _analogLocalOnly() => ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Analog programlar şimdilik yerel kayıt ve simülatörde destekleniyor.')));
+
+  Future<void> _editAnalogSettings() async {
+    final result = await editAnalogInputSettings(context, channel: 1,
+      original: _program.analogInput(1), existingUnit: _program.analogUnit(1));
+    if (!mounted || result == null) return;
+    setState(() {
+      if (result.removed) {
+        _program.removeAnalogInput(1);
+      } else if (result.settings != null) {
+        _program.setAnalogInput(result.settings!);
+      }
+    });
+  }
+
+  Future<void> _editAnalog(ControlConditionGroup rule, InputCondition condition) async {
+    if (!rule.actions.every(_rtcActionCompatible)) { _rtcWarning(); return; }
+    // The actual hardware has A1 only. Other channels are reserved for expansion.
+    final analog = await editAnalogCondition(context, condition.analog,
+      configuredUnit: _program.analogInput(condition.analog?.channel ?? 1)?.unit);
+    if (!mounted || analog == null) return;
+    final duplicate = _sameConditionGroup(rule, condition).any((c) =>
+        !identical(c, condition) && c.isAnalog &&
+        jsonEncode(c.analog!.toJson()) == jsonEncode(analog.toJson()));
+    if (duplicate) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu analog koşul grupta zaten var.')));
+      return;
+    }
+    setState(() {
+      if (condition.isStartup) rule.runPolicy = RuleRunPolicy.repeat;
+      condition.inputIndex = InputCondition.analogInputIndex;
+      condition.analog = analog;
+      condition.rtc = null;
+      condition.trigger = ConditionTrigger.highLevel;
+      condition.expectedState = true;
       condition.negated = false;
     });
   }
@@ -1162,15 +1206,17 @@ if (selected == 'threshold') {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       _token(condition.isStartup ? 'BAŞLANGIÇ'
-          : condition.isRtc ? condition.rtc!.label : '${SignalRef.sourceLabel(condition.inputIndex)}', () async {
+          : condition.isAnalog ? 'A${condition.analog!.channel}' : condition.isRtc ? condition.rtc!.label : '${SignalRef.sourceLabel(condition.inputIndex)}', () async {
         final v = await _choose<int>('Koşul seç', [
           ...SignalRef.sources,
           if (_canSelectStartup(rule)) (InputCondition.startupInputIndex, 'BAŞLANGIÇ'),
           (34, 'Haftalık zaman'),
           (35, 'Takvim'),
           (36, 'Astronomik zaman'),
+          (37, 'Analog giriş A1'),
         ]);
         if (v == null || !mounted) return;
+        if (v == 37) { await _editAnalog(rule, condition); return; }
         if (v >= 34 && v <= 36) {
           await _editRtc(rule, condition, RtcConditionType.values[v-34]);
           return;
@@ -1178,14 +1224,15 @@ if (selected == 'threshold') {
         if (v == condition.inputIndex) return;
         final nextTrigger = v == InputCondition.startupInputIndex
             ? ConditionTrigger.risingEdge
-            : condition.isStartup || condition.isRtc
+            : condition.isStartup || condition.isRtc || condition.isAnalog
                 ? ConditionTrigger.highLevel
                 : condition.trigger;
         if (!_allowConditionChoice(rule, condition, v, nextTrigger)) return;
         setState(() {
-          final wasSpecial = condition.isStartup || condition.isRtc;
+          final wasSpecial = condition.isStartup || condition.isRtc || condition.isAnalog;
           condition.inputIndex = v;
           condition.rtc = null;
+          condition.analog = null;
           if (condition.isStartup) {
             rule.runPolicy = RuleRunPolicy.once;
             condition.trigger = ConditionTrigger.risingEdge;
@@ -1202,7 +1249,9 @@ if (selected == 'threshold') {
           }
         });
       }, color: Colors.blue),
-      if (condition.isRtc) ...[
+      if (condition.isAnalog)
+        _token(condition.analog!.summary, () => _editAnalog(rule, condition))
+      else if (condition.isRtc) ...[
         _token(condition.rtc!.summary, () => _editRtc(rule, condition, condition.rtc!.type)),
         _token(condition.trigger == ConditionTrigger.highLevel ? 'İçinde' : 'Dışında', () async {
           final v = await _choose<ConditionTrigger>('Zaman koşulu', [
@@ -2448,11 +2497,11 @@ String _ruleSummary(ControlConditionGroup rule) {
                     _quickFunctionHeading('ZAMAN FONKSİYONLARI'),
                     _quickFunctionGrid(2, [
                       for (final name in _timerFunctions)
-                        if (!rule.hasRtc || _rtcActionCompatible(ControlAction.timer(_timerType(name))))
+                        if (!rule.hasSpecialCondition || _rtcActionCompatible(ControlAction.timer(_timerType(name))))
                         _quickFunctionButton(name, () => _selectTimerWithHelp(rule, name)),
                     ]),
                     const Divider(height: 10),
-                    if (!rule.hasRtc) ...[
+                    if (!rule.hasSpecialCondition) ...[
                     _quickFunctionHeading('SAYAÇLAR'),
                     _quickFunctionGrid(3, [
                       for (final item in <(String, String)>[
@@ -2510,7 +2559,7 @@ String _ruleSummary(ControlConditionGroup rule) {
   }
 
   String _summaryCondition(InputCondition c) =>
-      c.isRtc ? _conditionText(c) : c.isStartup ? 'BAŞLANGIÇ' : '${SignalRef.sourceLabel(c.inputIndex)} ${_triggerName(c.trigger)}';
+      (c.isRtc || c.isAnalog) ? _conditionText(c) : c.isStartup ? 'BAŞLANGIÇ' : '${SignalRef.sourceLabel(c.inputIndex)} ${_triggerName(c.trigger)}';
 
   String _summaryOperator(LogicOperator op) => switch (op) {
   LogicOperator.and => 'VE',
@@ -3544,6 +3593,7 @@ Future<void> _saveToLocal({
   }
 
   Future<void> _saveToCloud({bool asNew = false, String? newName}) async {
+    if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
     if (_cloudSaving) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -3743,6 +3793,8 @@ Future<void> _saveToLocal({
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
 			title: Text(_operationsOnly ? 'Program İşlemleri' : 'Program Editörü'),
+      actions: [if (!_operationsOnly) IconButton(tooltip: 'Analog giriş ayarları',
+        icon: const Icon(Icons.tune), onPressed: _editAnalogSettings)],
 		),
     bottomNavigationBar: _operationsOnly ? null : SafeArea(
       top: false,
@@ -3930,10 +3982,12 @@ _storageActionButton(
         ]),
         Row(children: [
           Expanded(child: _storageActionButton('Link Oluştur', Icons.link_outlined, () {
+            if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
             setState(() => _programActionsOpen = false);
             _createShareLink();
           })),
           Expanded(child: _storageActionButton('Cihaza Program Gönder', Icons.upload_outlined, () {
+            if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
             setState(() => _programActionsOpen = false);
             _program.name = _name.text.trim();
             Navigator.of(context).push(MaterialPageRoute<void>(
@@ -4014,6 +4068,14 @@ _storageActionButton(
           ),
         ),
         const SizedBox(height: 2),
+        if (_program.requiresAnalogFormat)
+          Card(child: ListTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('A1 - Analog giriş ayarları'),
+            subtitle: Text(_program.analogInput(1)?.summary ?? 'Ölçeklendirme tanımlanmadı'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _editAnalogSettings,
+          )),
         for (var i = 0; i < _rules.length; i++) _ruleEditor(_rules[i], i),
         const SizedBox(height: 4),
         FilledButton.icon(

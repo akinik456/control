@@ -208,7 +208,49 @@ final class LynraRtcSolarTimesNative extends Struct {
   external int sunset;
 }
 
+final class LynraAnalogBindingNative extends Struct {
+  @Uint8() external int ruleIndex;
+  @Uint8() external int conditionIndex;
+  @Uint8() external int channel;
+  @Uint8() external int op;
+  @Int64() external int low;
+  @Int64() external int high;
+  @Int64() external int hysteresis;
+}
+final class LynraAnalogFrameNative extends Struct {
+  @Uint32() external int validMask;
+  @Array(8) external Array<Int64> values;
+}
+
 class LynraPlcFfi {
+  late final _scaleAnalog = _library.lookupFunction<
+      Bool Function(Uint8, Int32, Int64, Int64, Pointer<Int64>),
+      bool Function(int, int, int, int, Pointer<Int64>)>('lynra_analog_scale_raw');
+
+  int? scaleAnalogRaw(int type, int raw, int low, int high) {
+    if (raw < -2147483648 || raw > 2147483647) return null;
+    final output = calloc<Int64>();
+    try {
+      if (!_scaleAnalog(type, raw, low, high, output)) return null;
+      return output.value;
+    } finally {
+      calloc.free(output);
+    }
+  }
+
+  late final _loadEx = _library.lookupFunction<
+      Bool Function(Pointer<Void>, Pointer<LynraRule>, IntPtr, Pointer<LynraRtcBindingNative>, IntPtr, Pointer<LynraAnalogBindingNative>, IntPtr),
+      bool Function(Pointer<Void>, Pointer<LynraRule>, int, Pointer<LynraRtcBindingNative>, int, Pointer<LynraAnalogBindingNative>, int)>('lynra_plc_load_rules_ex');
+  bool loadRulesEx(Pointer<Void> e, Pointer<LynraRule> r, int n, Pointer<LynraRtcBindingNative> rtc, int nr, Pointer<LynraAnalogBindingNative> analog, int na) =>
+      _loadEx(e,r,n,rtc,nr,analog,na);
+  late final _scanEx = _library.lookupFunction<
+      Bool Function(Pointer<Void>, Uint64, Uint32, Pointer<LynraRtcNowNative>, Pointer<LynraRtcLocationNative>, Pointer<LynraAnalogFrameNative>),
+      bool Function(Pointer<Void>, int, int, Pointer<LynraRtcNowNative>, Pointer<LynraRtcLocationNative>, Pointer<LynraAnalogFrameNative>)>('lynra_plc_scan_ex');
+  bool scanEx(Pointer<Void> e, int ms, int inputs, Pointer<LynraRtcNowNative> rtc, Pointer<LynraRtcLocationNative> loc, Pointer<LynraAnalogFrameNative> frame) =>
+      _scanEx(e,ms,inputs,rtc,loc,frame);
+  late final _analogFault = _library.lookupFunction<Uint32 Function(Pointer<Void>), int Function(Pointer<Void>)>('lynra_plc_get_analog_fault_mask');
+  int analogFaultMask(Pointer<Void> e) => _analogFault(e);
+
   late final DynamicLibrary _library;
 
   LynraPlcFfi() {

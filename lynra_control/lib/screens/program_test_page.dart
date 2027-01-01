@@ -1,6 +1,7 @@
 import '../models/signal_ref.dart';
 import '../models/rtc_simulation.dart';
 import '../core/widgets/rtc_simulation_panel.dart';
+import '../core/widgets/analog_simulation_panel.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/control_program.dart';
@@ -50,6 +51,32 @@ class _ProgramTestPageState extends State<ProgramTestPage> {
   DateTime _civilStart = simulationCivilTime();
   SimulationLocation? _location;
   String? _engineError;
+  final Map<int, int> _analogValues = {};
+  final Map<int, int> _analogRawValues = {};
+  Widget _analogPanel() => AnalogSimulationPanel(
+    channels: widget.program.analogChannels, values: _analogValues,
+    faultMask: _engine!.analogFaultMask,
+    unitFor: widget.program.analogUnit,
+    rawValues: _analogRawValues,
+    settingsFor: widget.program.analogInput,
+    scaleRaw: (settings, raw) => _engine?.scaleAnalog(settings, raw),
+    onRawChanged: (channel, raw) {
+      final settings = widget.program.analogInput(channel);
+      final scaled = raw == null || settings == null ? null : _engine?.scaleAnalog(settings, raw);
+      setState(() {
+        if (raw == null) { _analogRawValues.remove(channel); }
+        else { _analogRawValues[channel] = raw; }
+        if (scaled == null) { _analogValues.remove(channel); }
+        else { _analogValues[channel] = scaled; }
+        if (_engine != null) _scan();
+      });
+    },
+    onChanged: (channel, value) => setState(() {
+      if (value == null) { _analogValues.remove(channel); }
+      else { _analogValues[channel] = value; }
+      if (_engine != null) _scan();
+    }),
+  );
   DateTime get _civilNow => _civilStart.add(Duration(milliseconds: _nowMs));
 
   void _changeRtcTime(DateTime value) => setState(() {
@@ -298,7 +325,7 @@ int get _autoStepDurationMs {
 void _scan() {
   _engine!.scan(nowMs: _nowMs, inputs: _inputs,
       civilTime: widget.program.hasRtc ? _civilNow : null,
-      location: _location);
+      location: _location, analogValues: _analogValues);
 
   bool? relayState;
 
@@ -540,6 +567,7 @@ Expanded(
   child: ListView(
     children: [
       if (widget.program.hasRtc) _rtcPanel(),
+      if (widget.program.hasAnalog) _analogPanel(),
       for (final (index, rule) in [
         for (final block in widget.program.controlBlocks)
           ...block.groups,
@@ -681,7 +709,9 @@ Expanded(
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         for (final c in rule.effectiveConditions)
-          if (c.isRtc && c.rtc != null)
+          if (c.isAnalog && c.analog != null)
+            Text(c.analog!.summary)
+          else if (c.isRtc && c.rtc != null)
             Text('${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? " (Dışı)" : ""}'),
         for (final entry in internalRoles.entries)
           if (SignalRef.isQSource(entry.key) || SignalRef.isMarker(entry.key))

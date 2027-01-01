@@ -110,7 +110,7 @@ _Node? _conditionChain(List<InputCondition> conditions,
     List<LogicOperator> operators, LogicOperator fallback) {
   if (conditions.isEmpty) return null;
   _Node leaf(InputCondition c) {
-    final input = _Node(c.isRtc
+    final input = _Node(c.isAnalog ? c.analog!.summary : c.isRtc
         ? '${c.rtc!.label} ${c.trigger == ConditionTrigger.lowLevel ? "DIŞ" : "İÇ"}'
         : c.isStartup ? 'BAŞLANGIÇ' : '${SignalRef.sourceLabel(c.inputIndex)} ${c.expectedState ? "ON" : "OFF"}');
     return c.negated ? _Node('DEĞİL', input) : input;

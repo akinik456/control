@@ -3,6 +3,7 @@ C:/control/lynra_control/native/build-windows/CMakeFiles/test_rtc_conditions.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/test_rtc_engine.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/test_onoff_retrigger_modes.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/test_iqm.dir
+C:/control/lynra_control/native/build-windows/CMakeFiles/test_analog.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/test.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/edit_cache.dir
 C:/control/lynra_control/native/build-windows/CMakeFiles/rebuild_cache.dir

@@ -8,6 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 add_library(lynra_PLC_engine SHARED
     lynra_PLC_engine.c
     lynra_rtc_conditions.c
+    lynra_analog_conditions.c
 )
 
 if(NOT MSVC)
@@ -37,4 +38,8 @@ if(NOT ANDROID)
     add_executable(test_iqm test_iqm.c)
     target_link_libraries(test_iqm PRIVATE lynra_PLC_engine)
     add_test(NAME iqm COMMAND test_iqm)
+
+    add_executable(test_analog test_analog.c)
+    target_link_libraries(test_analog PRIVATE lynra_PLC_engine)
+    add_test(NAME analog COMMAND test_analog)
 endif()
