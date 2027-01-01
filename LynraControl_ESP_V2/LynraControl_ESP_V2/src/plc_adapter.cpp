@@ -142,10 +142,11 @@ static bool convertAction(const ControlAction &a, LynraAction &d, int version)
     d.virtual_start = a.virtualStart && (onoff || edge || a.type == A::WipingRelay || a.type == A::AsynchronousPulse || a.type == A::RandomGenerator || a.type == A::StopwatchTimer);
     return true;
 }
-bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &rules, std::vector<LynraRtcBinding> &rtcBindings, String &error)
+bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &rules, std::vector<LynraRtcBinding> &rtcBindings, std::vector<LynraAnalogBinding> &analogBindings, String &error)
 {
     rules.clear();
     rtcBindings.clear();
+    analogBindings.clear();
     if (!program.validate(error))
         return false;
     size_t total = 0;
@@ -201,7 +202,7 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
      const auto &source = cs[i];
      if(r.condition_count>=LYNRA_PLC_MAX_CONDITIONS ||
         (!ProgramSignal::source(program.formatVersion, source.inputIndex) &&
-         source.inputIndex!=LYNRA_PLC_STARTUP_INPUT && source.inputIndex!=LYNRA_PLC_RTC_INPUT)) return false;
+         source.inputIndex!=LYNRA_PLC_STARTUP_INPUT && source.inputIndex!=LYNRA_PLC_RTC_INPUT && source.inputIndex!=LYNRA_PLC_ANALOG_INPUT)) return false;
      uint8_t idx=r.condition_count++;
      auto& c=r.conditions[idx];
      c.input_index=source.inputIndex;
@@ -211,6 +212,11 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
          b.rule_index = static_cast<uint8_t>(rules.size()-1);
          b.condition_index = idx;
          rtcBindings.push_back(b);
+     } else if (source.inputIndex == LYNRA_PLC_ANALOG_INPUT) {
+         LynraAnalogBinding b = source.analog;
+         b.rule_index = static_cast<uint8_t>(rules.size()-1);
+         b.condition_index = idx;
+         analogBindings.push_back(b);
      }
      if(expr&&(!token(LYNRA_EXPR_CONDITION,idx)||(i&&!oper(i-1<ops.size()?ops[i-1]:fallback)))) return false;
  } return true; };
@@ -247,10 +253,18 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
             }
 
         }
-    if (!lynra_plc_validate_rules_rtc(rules.data(),rules.size(),rtcBindings.data(),rtcBindings.size())) {
-        error = "Invalid native rule or RTC binding";
+    if (!lynra_plc_validate_rules_ex(rules.data(),rules.size(),rtcBindings.data(),rtcBindings.size(),analogBindings.data(),analogBindings.size())) {
+        error = "Invalid native rule, RTC or analog binding";
         return false;
     }
     error = "";
+    return true;
+}
+
+bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &rules,
+    std::vector<LynraRtcBinding> &rtcBindings, String &error) {
+    std::vector<LynraAnalogBinding> analog;
+    if (!plcConvertProgram(program, rules, rtcBindings, analog, error)) return false;
+    if (!analog.empty()) { error = "Analog bindings require extended adapter"; return false; }
     return true;
 }

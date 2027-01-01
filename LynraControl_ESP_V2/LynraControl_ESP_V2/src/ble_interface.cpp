@@ -448,7 +448,7 @@ static void processPacket(const std::string& value)
             ((uint32_t)data[20] << 24);
 
         // Separate commissioning wire protocol. Only the BLE owner can mutate it.
-        if (type == 0xB0 || type == 0xB2 || type == 0xB4 || type == 0xB6 || type == 0xB8) {
+        if (type == 0xB0 || type == 0xB2 || type == 0xB4 || type == 0xB6 || type == 0xB8 || type == 0xBC) {
             const uint16_t n=uint16_t(data[21]) | (uint16_t(data[22])<<8);
             const bool allowed=DeviceConfig::hardwareReady() && !restartPending && !fwReady &&
                 !FirmwareUpdate::active() && !DeviceApi::programActive();
@@ -463,6 +463,16 @@ static void processPacket(const std::string& value)
                 else if (type==0xB6 && n==2 && data[24]<=1)
                     ok=DeviceApi::testSetOutput(BLE_CHANNEL,data[23],data[24]!=0);
                 else if (type==0xB8 && n==0) ok=DeviceApi::testEnd(BLE_CHANNEL);
+                else if (type==0xBC && n==5 && data[23]<=1 &&
+                         DeviceAccess::currentLock()==Lock::Test &&
+                         DeviceAccess::lockOwner()==BLE_CHANNEL) {
+                    // DeviceAccess mutex is held by processPacket.
+                    const uint32_t bits=uint32_t(data[24]) | (uint32_t(data[25])<<8) |
+                        (uint32_t(data[26])<<16) | (uint32_t(data[27])<<24);
+                    int32_t raw;
+                    memcpy(&raw, &bits, sizeof(raw));
+                    ok=plcTestSetAnalogRaw(data[23]!=0,raw);
+                }
                 // Only successful commands refresh the test lease.
                 if (ok) ok=DeviceApi::testRead(BLE_CHANNEL,snapshot);
             }

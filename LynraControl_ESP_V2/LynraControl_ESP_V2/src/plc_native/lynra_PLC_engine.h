@@ -4,16 +4,18 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "lynra_rtc_conditions.h"
+#include "lynra_analog_conditions.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 #define LYNRA_PLC_MAX_INPUTS 32
 #define LYNRA_PLC_RTC_INPUT 34 /* RTC binding marker, never a physical input */
+#define LYNRA_PLC_ANALOG_INPUT 35 /* Analog comparison binding marker */
 #define LYNRA_PLC_STARTUP_INPUT 33 /* One-shot boot event, not a physical input */
 #define LYNRA_PLC_MAX_OUTPUTS 32
 #define LYNRA_PLC_MAX_MARKERS 32
 /* Encoded references: physical I and legacy Q targets keep indices 1..32.
-   Source Q: 65..96; M source/target: 97..128. 33/34 stay startup/RTC.
+   Source Q: 65..96; M source/target: 97..128. 33/34/35 stay startup/RTC/analog.
    Q/M are sampled from the preceding completed scan, not physical feedback. */
 #define LYNRA_PLC_SOURCE_Q(n) (64u + (n))
 #define LYNRA_PLC_MARKER(n) (96u + (n))
@@ -198,9 +200,6 @@ void lynra_plc_reset(LynraPlcEngine *engine);
 bool lynra_plc_signal_startup(LynraPlcEngine *engine);
 bool lynra_plc_load_rules(LynraPlcEngine *engine, const LynraRule *rules, size_t count);
 bool lynra_plc_scan(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs);
-/* Pure validation: no allocations or changes to an existing engine. */
-bool lynra_plc_validate_rules_rtc(const LynraRule *rules, size_t count,
-    const LynraRtcBinding *bindings, size_t binding_count);
 /* Copies rules and bindings atomically. RTC markers accept HIGH/LOW only.
    RTC rules cannot use legacy AND_EDGE/NAND_EDGE, counters or virtual startup. */
 bool lynra_plc_load_rules_rtc(LynraPlcEngine *engine, const LynraRule *rules,
@@ -212,6 +211,23 @@ bool lynra_plc_load_rules_rtc(LynraPlcEngine *engine, const LynraRule *rules,
    even if another rule also targets those outputs. Legacy scan supplies no RTC. */
 bool lynra_plc_scan_rtc(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs,
     const LynraRtcNow *rtc, const LynraRtcLocation *location);
+/* Extended load/scan preserve legacy ABI. Analog marker requires HIGH and
+   exactly one binding. Invalid/missing samples inhibit the affected rule
+   and force its targets OFF (including any shared Q/M targets). No analog
+   conditions are treated as digital inputs. */
+/* Side-effect-free preflight; no temporary engine or allocation. */
+bool lynra_plc_validate_rules_rtc(const LynraRule *rules, size_t count,
+    const LynraRtcBinding *bindings, size_t binding_count);
+bool lynra_plc_validate_rules_ex(const LynraRule *rules, size_t count,
+    const LynraRtcBinding *rtc_bindings, size_t rtc_count,
+    const LynraAnalogBinding *analog_bindings, size_t analog_count);
+bool lynra_plc_load_rules_ex(LynraPlcEngine *engine, const LynraRule *rules,
+    size_t count, const LynraRtcBinding *rtc_bindings, size_t rtc_count,
+    const LynraAnalogBinding *analog_bindings, size_t analog_count);
+bool lynra_plc_scan_ex(LynraPlcEngine *engine, uint64_t now_ms, uint32_t inputs,
+    const LynraRtcNow *rtc, const LynraRtcLocation *location,
+    const LynraAnalogFrame *analog);
+uint32_t lynra_plc_get_analog_fault_mask(const LynraPlcEngine *engine);
 /* Bit n: zero-based RTC rule n inhibited in the last scan. */
 uint32_t lynra_plc_get_rtc_fault_mask(const LynraPlcEngine *engine);
 size_t lynra_plc_get_rule_count(const LynraPlcEngine *engine);

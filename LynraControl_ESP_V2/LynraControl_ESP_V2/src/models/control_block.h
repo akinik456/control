@@ -70,6 +70,7 @@ struct InputCondition
     int inputIndex = 1;
     bool expectedState = true;
     ConditionTrigger trigger = ConditionTrigger::HighLevel;
+    LynraAnalogBinding analog{}; // used only for marker 35
     LynraRtcBinding rtc{}; // used only when inputIndex == LYNRA_PLC_RTC_INPUT
 };
 

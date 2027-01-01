@@ -26,6 +26,18 @@ static PlcState plcState = PlcState::Stop;
 static bool programLoaded = false;
 static bool programHasRtc = false;
 static uint32_t lastRtcFault = 0;
+static bool programHasAnalog = false;
+static uint32_t lastAnalogFault = 0;
+// Acquisition parameters copied only after a successful native load.
+static uint8_t analogType = LYNRA_ANALOG_4_20MA;
+static int64_t analogMin = 0, analogMax = 0;
+static bool benchAnalogValid = false;
+static int32_t benchAnalogRaw = 0;
+
+// No physical ADC is implemented in this preparation. Never synthesize samples in RUN.
+static bool analogHardwareReady() { return false; }
+static void clearAnalogBenchLocked() { benchAnalogValid = false; benchAnalogRaw = 0; }
+
 static uint32_t programRevision = 0;
 
 
@@ -168,6 +180,7 @@ bool plcSetModbusOutput(uint8_t index, bool on) { return writeIo(true, true, ind
 static void endTestLocked() {
     if (!testSession.active()) return;
     testSession.end();
+    clearAnalogBenchLocked();
     setStateLocked(PlcState::Stop);
     if (nativeEngine) lynra_plc_reset(nativeEngine);
     applyOutputsLocked();
@@ -189,6 +202,8 @@ bool plcTestBegin(PlcTestMode mode) {
         manualInputMask=manualOutputMask=0;
         lynra_plc_reset(nativeEngine);
         lastRtcFault=0;
+        lastAnalogFault=0;
+        clearAnalogBenchLocked();
         ok=testSession.begin(mode,millis());
         if (ok) setStateLocked(PlcState::Test);
         applyOutputsLocked();
@@ -230,6 +245,21 @@ bool plcTestSetInput(uint8_t index,uint8_t source) {
     expireTestLocked();
     const bool ok=testSession.setInput(index,source,DeviceConfig::kInputCount,millis());
     xSemaphoreGive(plcMutex);return ok;
+}
+// Called only by the BLE commissioning owner (or host test). No legacy manual path.
+bool plcTestSetAnalogRaw(bool valid, int32_t raw) {
+#if defined(LYNRA_ANALOG_BENCH) && LYNRA_ANALOG_BENCH
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000)) != pdTRUE) return false;
+    expireTestLocked();
+    const bool ok = nativeEngine && programHasAnalog && plcState == PlcState::Test &&
+        testSession.mode() == PlcTestMode::Program && testSession.touch(millis());
+    if (ok) { benchAnalogValid=valid; benchAnalogRaw=valid ? raw : 0; }
+    xSemaphoreGive(plcMutex);
+    return ok;
+#else
+    (void)valid; (void)raw;
+    return false;
+#endif
 }
 bool plcTestSetOutput(uint8_t index,bool on) {
     if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000))!=pdTRUE)return false;
@@ -395,6 +425,7 @@ static bool plcRunInternal(bool startup)
 
     if (nativeEngine != nullptr &&
         programLoaded &&
+        (!programHasAnalog || analogHardwareReady()) &&
         plcState != PlcState::Programming && plcState != PlcState::Test &&
         (!startup || !DeviceConfig::commissioningHold()) &&
         (startup || DeviceConfig::setCommissioningHold(false)))
@@ -458,15 +489,37 @@ void plcLoop()
 
         const int64_t scanStartUs = esp_timer_get_time();
         const uint64_t nowMs = static_cast<uint64_t>(scanStartUs) / 1000;
-        if (programHasRtc) {
+        if (programHasAnalog) {
+            LynraAnalogFrame frame{};
+            // Future ADC acquisition plugs in here; no physical raw values before PCB.
+            if (plcState == PlcState::Test && testSession.mode() == PlcTestMode::Program &&
+                benchAnalogValid &&
+                lynra_analog_scale_raw(analogType, benchAnalogRaw, analogMin, analogMax, &frame.values[0])) {
+                frame.valid_mask = 1;
+            }
+            if (programHasRtc) {
+                const auto clock = RtcService::snapshot();
+                lynra_plc_scan_ex(nativeEngine, nowMs, inputMask, &clock.now, &clock.location, &frame);
+            } else {
+                lynra_plc_scan_ex(nativeEngine, nowMs, inputMask, nullptr, nullptr, &frame);
+            }
+            const uint32_t faults = lynra_plc_get_analog_fault_mask(nativeEngine);
+            if (faults != lastAnalogFault) {
+                lastAnalogFault = faults;
+                Serial.printf("[ANALOG] RULE FAULT MASK=%08lX\n", (unsigned long)faults);
+            }
+        } else if (programHasRtc) {
             const auto clock = RtcService::snapshot();
             lynra_plc_scan_rtc(nativeEngine, nowMs, inputMask, &clock.now, &clock.location);
+        } else lynra_plc_scan(nativeEngine, nowMs, inputMask);
+
+        if (programHasRtc) {
             const uint32_t faults = lynra_plc_get_rtc_fault_mask(nativeEngine);
             if (faults != lastRtcFault) {
                 lastRtcFault = faults;
                 Serial.printf("[RTC] RULE FAULT MASK=%08lX\n", (unsigned long)faults);
             }
-        } else lynra_plc_scan(nativeEngine, nowMs, inputMask);
+        }
 
         const uint32_t elapsedUs = static_cast<uint32_t>(esp_timer_get_time() - scanStartUs);
         static uint32_t peakScanUs = 0;
@@ -514,7 +567,8 @@ bool plcPreflightProgram(const ControlProgram &program)
     String error;
     std::vector<LynraRule> rules;
     std::vector<LynraRtcBinding> rtcBindings;
-    if (!plcConvertProgram(program, rules, rtcBindings, error))
+    std::vector<LynraAnalogBinding> analogBindings;
+    if (!plcConvertProgram(program, rules, rtcBindings, analogBindings, error))
     {
         Serial.printf("PLC PREFLIGHT FAILED: %s\n", error.c_str());
         return false;
@@ -533,9 +587,10 @@ bool plcLoadProgram(const ControlProgram &program)
     String error;
     std::vector<LynraRule> rules;
     std::vector<LynraRtcBinding> rtcBindings;
+    std::vector<LynraAnalogBinding> analogBindings;
 
     Serial.printf("[PLC MEM] CONVERT BEFORE free=%u largest=%u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    if (!plcConvertProgram(program, rules, rtcBindings, error))
+    if (!plcConvertProgram(program, rules, rtcBindings, analogBindings, error))
     {
         Serial.printf("PLC ADAPTER ERROR: %s\n", error.c_str());
         return false;
@@ -556,13 +611,20 @@ bool plcLoadProgram(const ControlProgram &program)
 
     if (nativeEngine != nullptr && !testSession.active())
     {
-        success = lynra_plc_load_rules_rtc(nativeEngine, rules.data(), rules.size(),
-                                          rtcBindings.data(), rtcBindings.size());
+        success = lynra_plc_load_rules_ex(nativeEngine, rules.data(), rules.size(),
+                                          rtcBindings.data(), rtcBindings.size(),
+                                          analogBindings.data(), analogBindings.size());
 
         if (success)
         {
             programLoaded = true;
             programHasRtc = !rtcBindings.empty();
+            programHasAnalog = !analogBindings.empty();
+            analogType = program.analogInput.type;
+            analogMin = program.analogInput.engineeringMin;
+            analogMax = program.analogInput.engineeringMax;
+            clearAnalogBenchLocked();
+            lastAnalogFault = 0;
             lastRtcFault = 0;
 						++programRevision;
             if (functionLast)
@@ -656,7 +718,8 @@ bool plcFinishProgramming(bool runAfter)
         programLoaded)
     {
         lynra_plc_reset(nativeEngine);
-        const bool run = runAfter && !DeviceConfig::commissioningHold();
+        const bool run = runAfter && !DeviceConfig::commissioningHold() &&
+            (!programHasAnalog || analogHardwareReady());
         setStateLocked(run ? PlcState::Run : PlcState::Stop);
         applyOutputsLocked();
         Serial.println(run ? "PLC STATE: RUN" : "PLC STATE: STOP");

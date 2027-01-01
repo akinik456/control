@@ -33,6 +33,7 @@ idf_component_register(
         "rtc_clock_math.cpp"
         "models/rtc_condition_json.cpp"
         "plc_native/lynra_rtc_conditions.c"
+        "plc_native/lynra_analog_conditions.c"
         "plc_program_store.cpp"
         "program_identity.cpp"
         "serial_interface.cpp"
@@ -45,3 +46,9 @@ idf_component_register(
 target_compile_options(${COMPONENT_LIB} PRIVATE
     -Wno-error=misleading-indentation
 )
+# Prototype-only analog injection; turn OFF for production builds.
+# No analog test command can drive hardware outputs even when enabled.
+option(LYNRA_ANALOG_BENCH "Enable analog commissioning injection" ON)
+if(LYNRA_ANALOG_BENCH)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LYNRA_ANALOG_BENCH=1)
+endif()

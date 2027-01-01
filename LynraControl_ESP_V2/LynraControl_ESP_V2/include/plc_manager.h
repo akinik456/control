@@ -82,3 +82,6 @@ bool plcTestActive();
 bool plcTestRead(PlcTestSnapshot &snapshot, bool refresh);
 bool plcTestSetInput(uint8_t index,uint8_t source);
 bool plcTestSetOutput(uint8_t index,bool on);
+
+// Raw test signal (uA/uV). Only commissioning Program mode with bench build.
+bool plcTestSetAnalogRaw(bool valid, int32_t raw);

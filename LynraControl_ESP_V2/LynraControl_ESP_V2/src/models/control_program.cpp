@@ -1,5 +1,6 @@
 #include "control_program.h"
 #include "rtc_condition_json.h"
+#include <string.h>
 
 bool ControlProgram::fromJson(JsonVariantConst json)
 {
@@ -14,7 +15,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
     if (!json["formatVersion"].is<int>()) return false;
     int version = json["formatVersion"].as<int>();
 
-    if (version != 1 && version != 2 && version != 3 && version != 4)
+    if (version != 1 && version != 2 && version != 3 && version != 4 && version != 5)
     {
         return false;
     }
@@ -26,8 +27,34 @@ bool ControlProgram::fromJson(JsonVariantConst json)
 
     String parsedName = json["name"].as<String>();
     std::vector<ControlBlock> parsedBlocks;
+    AnalogInputConfig parsedAnalog;
+    if (!json["analogInputs"].isNull()) {
+        if (version != 5 || !json["analogInputs"].is<JsonArrayConst>()) return false;
+        const auto settings = json["analogInputs"].as<JsonArrayConst>();
+        if (settings.size() > 1) return false; // A1 only, no phantom channels.
+        for (JsonVariantConst j : settings) {
+            if (!j.is<JsonObjectConst>() || !j["channel"].is<int>() || j["channel"].as<int>() != 1 ||
+                !j["type"].is<const char*>() || !j["engineeringMin"].is<int64_t>() ||
+                !j["engineeringMax"].is<int64_t>() || !j["unit"].is<const char*>() ||
+                !j["decimals"].is<int>()) return false;
+            const char *type = j["type"].as<const char*>();
+            if (strcmp(type, "voltage") == 0) parsedAnalog.type = LYNRA_ANALOG_0_10V;
+            else if (strcmp(type, "current") == 0) parsedAnalog.type = LYNRA_ANALOG_4_20MA;
+            else return false;
+            const int decimals = j["decimals"].as<int>();
+            const char *unit = j["unit"].as<const char*>();
+            // Dart limits to 16 UTF-16 code units; cap UTF-8 storage separately.
+            if (decimals < 0 || decimals > 6 || strlen(unit) > 48) return false;
+            parsedAnalog.decimals = static_cast<uint8_t>(decimals);
+            parsedAnalog.unit = unit;
+            parsedAnalog.engineeringMin = j["engineeringMin"].as<int64_t>();
+            parsedAnalog.engineeringMax = j["engineeringMax"].as<int64_t>();
+            parsedAnalog.configured = true;
+            if (!parsedAnalog.valid()) return false;
+        }
+    }
 
-    if (version == 2 || version == 3 || version == 4)
+    if (version == 2 || version == 3 || version == 4 || version == 5)
     {
         JsonArrayConst blocks = json["controlBlocks"].as<JsonArrayConst>();
 
@@ -141,6 +168,30 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     condition.inputIndex = conditionJson["inputIndex"].as<int>();
 
                     if (condition.inputIndex < 1) return false;
+                    if (condition.inputIndex == LYNRA_PLC_ANALOG_INPUT) {
+                        if (version != 5 || !parsedAnalog.valid() ||
+                            !conditionJson["trigger"].is<const char*>() ||
+                            strcmp(conditionJson["trigger"].as<const char*>(), "highLevel") ||
+                            !conditionJson["expectedState"].is<bool>() ||
+                            !conditionJson["expectedState"].as<bool>() ||
+                            (!conditionJson["negated"].isNull() &&
+                             (!conditionJson["negated"].is<bool>() || conditionJson["negated"].as<bool>()))) return false;
+                        const auto a = conditionJson["analog"];
+                        if (!a.is<JsonObjectConst>() || !a["channel"].is<int>() || a["channel"].as<int>() != 1 ||
+                            !a["op"].is<const char*>() || !a["low"].is<int64_t>() ||
+                            !a["high"].is<int64_t>() || !a["hysteresis"].is<int64_t>() ||
+                            !a["unit"].is<const char*>() || !(parsedAnalog.unit == a["unit"].as<const char*>())) return false;
+                        static const char *const names[] = {"ge","gt","le","lt","between","outside"};
+                        int op;
+                        if (!parseEnum(a["op"], names, 6, op)) return false;
+                        condition.analog.channel = 1;
+                        condition.analog.op = static_cast<uint8_t>(op);
+                        condition.analog.low = a["low"].as<int64_t>();
+                        condition.analog.high = a["high"].as<int64_t>();
+                        condition.analog.hysteresis = a["hysteresis"].as<int64_t>();
+                        if (!lynra_analog_binding_valid(&condition.analog)) return false;
+                    } else if (!conditionJson["analog"].isNull()) return false;
+
                     if (condition.inputIndex == LYNRA_PLC_RTC_INPUT) {
                         if (version < 3 || !readRtcCondition(conditionJson["rtc"],condition.rtc))
                             return false;
@@ -234,7 +285,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     }
                     else
                     {
-                        if (version == 4 && !actionJson["outputIndex"].is<int>()) return false;
+                        if (version >= 4 && !actionJson["outputIndex"].is<int>()) return false;
                         action.outputIndex = actionJson["outputIndex"] | 1;
 
                         if (action.outputIndex < 1)
@@ -292,17 +343,21 @@ bool ControlProgram::fromJson(JsonVariantConst json)
     formatVersion = version;
     name = std::move(parsedName);
     controlBlocks = std::move(parsedBlocks);
+    analogInput = std::move(parsedAnalog);
     return true;
 }
 
 bool ControlProgram::validate(String &error) const
 {
     error = "";
-    if (formatVersion < 1 || formatVersion > 4) {
+    if (formatVersion < 1 || formatVersion > 5) {
         error = "Unsupported program format";
         return false;
     }
 
+    if (analogInput.configured && (formatVersion != 5 || !analogInput.valid())) {
+        error = "Invalid analog input config"; return false;
+    }
     std::vector<String> ruleIds;
 
     for (const auto &block : controlBlocks)
@@ -339,7 +394,7 @@ bool ControlProgram::validate(String &error) const
             }
 
             // Startup is a standalone rising-edge condition, never a physical input.
-            bool startup = false, hasRtc = false;
+            bool startup = false, hasRtc = false, hasAnalog = false;
             size_t conditionCount = 0;
             auto validateConditions = [&](const std::vector<InputCondition>& conditions) {
                 for (const auto &c : conditions) {
@@ -351,6 +406,11 @@ bool ControlProgram::validate(String &error) const
                         if (formatVersion < 3 || (c.trigger != ConditionTrigger::HighLevel && c.trigger != ConditionTrigger::LowLevel) ||
                             !validRtcBinding(c.rtc)) return false;
                         hasRtc = true;
+                    } else if (c.inputIndex == LYNRA_PLC_ANALOG_INPUT) {
+                        if (formatVersion != 5 || !analogInput.valid() ||
+                            c.trigger != ConditionTrigger::HighLevel || !c.expectedState ||
+                            c.analog.channel != 1 || !lynra_analog_binding_valid(&c.analog)) return false;
+                        hasAnalog = true;
                     } else if (!ProgramSignal::source(formatVersion, c.inputIndex)) return false;
                 }
                 return true;
@@ -382,15 +442,15 @@ bool ControlProgram::validate(String &error) const
                     }
                 }
             }
-            if (hasRtc && !rule.conditions.empty() && !rule.conditionGroups.empty()) {
-                error = "Ambiguous RTC condition groups: " + rule.id; return false;
+            if ((hasRtc || hasAnalog) && !rule.conditions.empty() && !rule.conditionGroups.empty()) {
+                error = "Ambiguous RTC/analog condition groups: " + rule.id; return false;
             }
             for (const auto &action : rule.actions)
             {
                 using A = ControlActionType;
-                if (hasRtc && (action.virtualStart || action.type == A::UpDownCounter ||
+                if ((hasRtc || hasAnalog) && (action.virtualStart || action.type == A::UpDownCounter ||
                     action.type == A::HoursCounter || action.type == A::ThresholdTrigger)) {
-                    error = "RTC rule cannot use counter/virtual start: " + rule.id;
+                    error = "RTC/analog rule cannot use counter/virtual start: " + rule.id;
                     return false;
                 }
                 if (action.type != ControlActionType::Delay &&
