@@ -33,4 +33,8 @@ if(NOT ANDROID)
     add_executable(test_onoff_retrigger_modes test_onoff_retrigger_modes.c)
     target_link_libraries(test_onoff_retrigger_modes PRIVATE lynra_PLC_engine)
     add_test(NAME onoff_retrigger_modes COMMAND test_onoff_retrigger_modes)
+
+    add_executable(test_iqm test_iqm.c)
+    target_link_libraries(test_iqm PRIVATE lynra_PLC_engine)
+    add_test(NAME iqm COMMAND test_iqm)
 endif()

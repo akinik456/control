@@ -361,7 +361,8 @@ void plcLoop()
     {
         const uint32_t inputMask = effectiveInputsLocked();
 
-        const uint64_t nowMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000;
+        const int64_t scanStartUs = esp_timer_get_time();
+        const uint64_t nowMs = static_cast<uint64_t>(scanStartUs) / 1000;
         if (programHasRtc) {
             const auto clock = RtcService::snapshot();
             lynra_plc_scan_rtc(nativeEngine, nowMs, inputMask, &clock.now, &clock.location);
@@ -372,6 +373,9 @@ void plcLoop()
             }
         } else lynra_plc_scan(nativeEngine, nowMs, inputMask);
 
+        const uint32_t elapsedUs = static_cast<uint32_t>(esp_timer_get_time() - scanStartUs);
+        static uint32_t peakScanUs = 0;
+        if (elapsedUs > peakScanUs) peakScanUs = elapsedUs;
         const uint32_t outputMask =
             lynra_plc_get_outputs(nativeEngine);
 
@@ -379,9 +383,12 @@ void plcLoop()
         if (millis() - lastLog >= 1000)
         {
             lastLog = millis();
-            Serial.printf("PLC DEBUG: IN=%08lX OUT=%08lX\n",
+            Serial.printf("PLC DEBUG: IN=%08lX OUT=%08lX M=%08lX SCAN_MAX_US=%lu\n",
                           (unsigned long)inputMask,
-                          (unsigned long)outputMask);
+                          (unsigned long)outputMask,
+                          (unsigned long)lynra_plc_get_markers(nativeEngine),
+                          (unsigned long)peakScanUs);
+            peakScanUs = 0;
         }
 
 

@@ -1,7 +1,7 @@
 #include "plc_adapter.h"
 using A = ControlActionType;
 using L = LogicOperator;
-static bool convertAction(const ControlAction &a, LynraAction &d)
+static bool convertAction(const ControlAction &a, LynraAction &d, int version)
 {
     if (a.type == A::Delay)
     {
@@ -62,7 +62,7 @@ static bool convertAction(const ControlAction &a, LynraAction &d)
     default:
         return false;
     }
-    if (a.outputIndex < 1 || a.outputIndex > 4)
+    if (!ProgramSignal::target(version, a.outputIndex))
         return false;
     d.output_index = a.outputIndex;
     if (a.timerTMs < 0 || a.timerTMs > UINT32_MAX)
@@ -98,13 +98,13 @@ static bool convertAction(const ControlAction &a, LynraAction &d)
         return false;
     if (onoff || a.type == A::UpDownCounter || a.type == A::HoursCounter || a.type == A::StopwatchTimer || (edge && a.timerRepeat))
     {
-        if (a.resetInputIndex < 0 || a.resetInputIndex > 4)
+        if (!ProgramSignal::source(version, a.resetInputIndex, true))
             return false;
         d.reset_input_index = a.resetInputIndex;
     }
     if (a.type == A::UpDownCounter)
     {
-        if (a.counterInputIndex < 1 || a.counterInputIndex > 4 || a.directionInputIndex < 0 || a.directionInputIndex > 4)
+        if (!ProgramSignal::source(version, a.counterInputIndex) || !ProgramSignal::source(version, a.directionInputIndex, true))
             return false;
         if ((a.directionInputIndex && a.directionInputIndex == a.counterInputIndex) || (a.resetInputIndex && (a.resetInputIndex == a.counterInputIndex || a.resetInputIndex == a.directionInputIndex)))
             return false;
@@ -122,7 +122,7 @@ static bool convertAction(const ControlAction &a, LynraAction &d)
     }
     if (a.type == A::HoursCounter)
     {
-        if (a.hoursEnableInputIndex < 1 || a.hoursEnableInputIndex > 4 || a.hoursResetAllInputIndex < 0 || a.hoursResetAllInputIndex > 4 || a.hoursTargetMs <= 0)
+        if (!ProgramSignal::source(version, a.hoursEnableInputIndex) || !ProgramSignal::source(version, a.hoursResetAllInputIndex, true) || a.hoursTargetMs <= 0)
             return false;
         if ((a.resetInputIndex && a.resetInputIndex == a.hoursEnableInputIndex) || (a.hoursResetAllInputIndex && (a.hoursResetAllInputIndex == a.hoursEnableInputIndex || a.hoursResetAllInputIndex == a.resetInputIndex)))
             return false;
@@ -132,7 +132,7 @@ static bool convertAction(const ControlAction &a, LynraAction &d)
     }
     if (a.type == A::ThresholdTrigger)
     {
-        if (a.thresholdInputIndex < 1 || a.thresholdInputIndex > 4 || a.thresholdGateMs < 1000 || a.thresholdGateMs > 100000 || a.thresholdGateMs % 1000 || a.thresholdOn < 0 || a.thresholdOn > 9999 || a.thresholdOff < 0 || a.thresholdOff > 9999)
+        if (!ProgramSignal::source(version, a.thresholdInputIndex) || a.thresholdGateMs < 1000 || a.thresholdGateMs > 100000 || a.thresholdGateMs % 1000 || a.thresholdOn < 0 || a.thresholdOn > 9999 || a.thresholdOff < 0 || a.thresholdOff > 9999)
             return false;
         d.threshold_input_index = a.thresholdInputIndex;
         d.threshold_gate_ms = a.thresholdGateMs;
@@ -199,9 +199,9 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
  if(cs.empty()) return false;
  for(size_t i=0;i<cs.size();++i) {
      const auto &source = cs[i];
-     if(r.condition_count>=LYNRA_PLC_MAX_CONDITIONS || source.inputIndex<1 ||
-        (source.inputIndex>4 && source.inputIndex!=LYNRA_PLC_STARTUP_INPUT &&
-         source.inputIndex!=LYNRA_PLC_RTC_INPUT)) return false;
+     if(r.condition_count>=LYNRA_PLC_MAX_CONDITIONS ||
+        (!ProgramSignal::source(program.formatVersion, source.inputIndex) &&
+         source.inputIndex!=LYNRA_PLC_STARTUP_INPUT && source.inputIndex!=LYNRA_PLC_RTC_INPUT)) return false;
      uint8_t idx=r.condition_count++;
      auto& c=r.conditions[idx];
      c.input_index=source.inputIndex;
@@ -232,13 +232,13 @@ bool plcConvertProgram(const ControlProgram &program, std::vector<LynraRule> &ru
                     return false;
                 if ((a.type == A::EdgeWipingRelay || a.type == A::StairwayTimer) && a.timerRepeat)
                 {
-                    if (a.resetInputIndex < 1 || a.resetInputIndex > 4)
+                    if (!ProgramSignal::source(program.formatVersion, a.resetInputIndex))
                         return false;
                     for (const auto &c : g.conditions)
                         if (c.inputIndex == a.resetInputIndex)
                             return false;
                 }
-                if (!convertAction(a, r.actions[r.action_count]))
+                if (!convertAction(a, r.actions[r.action_count], program.formatVersion))
                 {
                     error = "Unsupported/invalid action: " + g.id;
                     return false;

@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import '../models/rtc_simulation.dart';
 import '../core/widgets/rtc_simulation_panel.dart';
 import 'dart:async';
@@ -25,6 +26,7 @@ class _ProgramTestPageState extends State<ProgramTestPage> {
   // Keep the latest five transition timestamps for each physical I/O.
   final Map<int, List<int>> _inputChangeMs = {};
   final Map<int, List<int>> _outputChangeMs = {};
+  final Map<int, bool> _previousMarkers = {};
 
   void _recordChange(Map<int, List<int>> history, int index) {
     final ticks = history.putIfAbsent(index, () => <int>[]);
@@ -75,11 +77,12 @@ bool _counterRunning = false;
 	
   // Collect every physical input referenced by a rule, including
   // auxiliary timer/counter inputs that are not part of EGER conditions.
-  Map<int, Set<String>> _ruleInputRoles(ControlConditionGroup rule) {
+  Map<int, Set<String>> _ruleInputRoles(ControlConditionGroup rule, {bool includeInternal = false}) {
     final roles = <int, Set<String>>{};
 
     void add(int index, String role) {
-      if (index < 1 || index > 4) return;
+      if (index < 1 || (index > 4 &&
+          !(includeInternal && (SignalRef.isQSource(index) || SignalRef.isMarker(index))))) return;
       roles.putIfAbsent(index, () => <String>{}).add(role);
     }
 
@@ -108,7 +111,9 @@ bool _counterRunning = false;
         default:
           // Timer RESET inputs (including stopwatch) are optional for
           // some timer types; index 0 means no external input.
-          if (ControlAction.timerTypes.contains(action.type)) {
+          if (action.type == ControlActionType.onOffDelay ||
+              action.type == ControlActionType.stopwatchTimer ||
+              (action.type == ControlActionType.edgeWipingRelay && action.timerRepeat)) {
             add(action.resetInputIndex, 'RESET');
           }
       }
@@ -139,7 +144,7 @@ List<int> get _usedOutputs {
     }
   }
 
-  return indexes.where((i) => i >= 1 && i <= 4).toList()..sort();
+  return indexes.where((i) => SignalRef.isTarget(i, physical: 4)).toList()..sort();
 }
 
   @override
@@ -165,6 +170,7 @@ List<int> get _usedOutputs {
     _nowMs = 0;
     _inputChangeMs.clear();
     _outputChangeMs.clear();
+    _previousMarkers.clear();
     _autoTesting = restartAuto;
     _autoPaused = false;
     _autoPauseAtMs = 0;
@@ -305,6 +311,14 @@ void _scan() {
     }
 
     _previousOutputs[i - 1] = current;
+  }
+
+  for (final id in widget.program.usedMarkers) {
+    final current = _engine!.output(id);
+    if (current != (_previousMarkers[id] ?? false)) {
+      _recordChange(_outputChangeMs, id);
+    }
+    _previousMarkers[id] = current;
   }
 
   if (relayState != null && _soundEnabled) {
@@ -621,7 +635,7 @@ Expanded(
       children: [
         for (final a in rule.actions) ...[
           const SizedBox(height: 6),
-          Text('Q${a.outputIndex} · ${_actionTitle(a.type)}',
+          Text('${SignalRef.targetLabel(a.outputIndex)} · ${_actionTitle(a.type)}',
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           if (_actionParameters(a).isNotEmpty)
             Wrap(
@@ -641,11 +655,12 @@ Expanded(
 	Widget _ruleCard(int ruleNumber, ControlConditionGroup rule) {
   final inputRoles = _ruleInputRoles(rule);
   final inputs = inputRoles.keys.toList()..sort();
+  final internalRoles = _ruleInputRoles(rule, includeInternal: true);
 
   final outputs = rule.actions
       .where((a) => a.type != ControlActionType.delay)
       .map((a) => a.outputIndex)
-      .where((i) => i >= 1 && i <= 4)
+      .where((i) => SignalRef.isTarget(i, physical: 4))
       .toSet()
       .toList()
     ..sort();
@@ -668,6 +683,11 @@ Expanded(
         for (final c in rule.effectiveConditions)
           if (c.isRtc && c.rtc != null)
             Text('${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? " (Dışı)" : ""}'),
+        for (final entry in internalRoles.entries)
+          if (SignalRef.isQSource(entry.key) || SignalRef.isMarker(entry.key))
+            Text('${SignalRef.sourceLabel(entry.key)} '
+              '${entry.value.where((v) => v.isNotEmpty).join("/")} : '
+              '${_engine!.output(SignalRef.isQSource(entry.key) ? entry.key - 64 : entry.key) ? "ON" : "OFF"}'),
         _ruleParameters(rule),
         const SizedBox(height: 8),
         Row(
@@ -697,7 +717,7 @@ Expanded(
                 children: [
                   for (final i in outputs) ...[
                     _ioCard(
-                      'Q$i',
+                      '${SignalRef.targetLabel(i)}',
                       _engine!.output(i),
                       isInput: false,
                       changeMs: _outputChangeMs[i],

@@ -57,7 +57,8 @@ struct LynraPlcEngine {
  bool in_use, has_last_scan;
  bool startup_issued, startup_pending;
  uint64_t last_scan;
- uint32_t outputs, previous_inputs, random_state;
+ uint64_t outputs, previous_sample_outputs;
+ uint32_t previous_inputs, random_state;
  size_t count;
  LynraRule *rules;
  LynraRtcBinding *rtc_bindings;
@@ -71,15 +72,42 @@ struct LynraPlcEngine {
   bool cmd_running[LYNRA_PLC_MAX_RULES];
   bool cmd_waiting[LYNRA_PLC_MAX_RULES];
   uint64_t cmd_wait_at[LYNRA_PLC_MAX_RULES];
-  uint32_t cmd_latch_mask[LYNRA_PLC_MAX_RULES];
-  uint32_t cmd_latch_values[LYNRA_PLC_MAX_RULES];
-  uint32_t cmd_follow_mask[LYNRA_PLC_MAX_RULES];
- uint32_t output_control_mask;
- uint32_t output_control_values;
+  uint64_t cmd_latch_mask[LYNRA_PLC_MAX_RULES];
+  uint64_t cmd_latch_values[LYNRA_PLC_MAX_RULES];
+  uint64_t cmd_follow_mask[LYNRA_PLC_MAX_RULES];
+ uint64_t output_control_mask;
+ uint64_t output_control_values;
  TimerState *timers[LYNRA_PLC_MAX_RULES];
  TimerState *timer_storage;
  size_t timer_count;
 };
+/* Source and target IDs occupy distinct namespaces. Never shift by an encoded ID. */
+static bool valid_source(unsigned id) {
+ return (id >= 1 && id <= LYNRA_PLC_MAX_INPUTS) ||
+        (id >= LYNRA_PLC_SOURCE_Q(1) && id <= LYNRA_PLC_SOURCE_Q(32)) ||
+        (id >= LYNRA_PLC_MARKER(1) && id <= LYNRA_PLC_MARKER(32));
+}
+static bool optional_source(unsigned id) { return id == 0 || valid_source(id); }
+static bool valid_target(unsigned id) {
+ return (id >= 1 && id <= LYNRA_PLC_MAX_OUTPUTS) ||
+        (id >= LYNRA_PLC_MARKER(1) && id <= LYNRA_PLC_MARKER(32));
+}
+static uint64_t target_mask(unsigned id) {
+ if (id >= 1 && id <= LYNRA_PLC_MAX_OUTPUTS) return UINT64_C(1) << (id - 1);
+ if (id >= LYNRA_PLC_MARKER(1) && id <= LYNRA_PLC_MARKER(32))
+  return UINT64_C(1) << (32 + id - LYNRA_PLC_MARKER(1));
+ return 0;
+}
+static bool source_level(uint32_t inputs, uint64_t outputs, unsigned id) {
+ if (id >= 1 && id <= LYNRA_PLC_MAX_INPUTS)
+  return (inputs & (UINT32_C(1) << (id - 1))) != 0;
+ if (id >= LYNRA_PLC_SOURCE_Q(1) && id <= LYNRA_PLC_SOURCE_Q(32))
+  return (outputs & target_mask(id - 64)) != 0;
+ if (id >= LYNRA_PLC_MARKER(1) && id <= LYNRA_PLC_MARKER(32))
+  return (outputs & target_mask(id)) != 0;
+ return false;
+}
+
 /* One engine instance; program storage is allocated only on load. */
 static LynraPlcEngine instance;
 LynraPlcEngine *lynra_plc_create(void) {
@@ -133,7 +161,7 @@ void lynra_plc_reset(LynraPlcEngine *e) {
  memset(e->cmd_follow_mask, 0, sizeof(e->cmd_follow_mask));
  e->output_control_mask = 0;
  e->output_control_values = 0;
- e->outputs = 0; e->previous_inputs = 0; e->random_state = 0x9E3779B9u; e->last_scan = 0; e->has_last_scan = false;
+ e->outputs = 0; e->previous_sample_outputs = 0; e->previous_inputs = 0; e->random_state = 0x9E3779B9u; e->last_scan = 0; e->has_last_scan = false;
 }
 bool lynra_plc_signal_startup(LynraPlcEngine *e) {
  if (!e || !e->in_use || !e->count || e->startup_issued) return false;
@@ -235,13 +263,13 @@ static bool validate_rules_rtc(const LynraRule *rules, size_t count,
     }
     continue;
    }
-   if (r->conditions[c].input_index < 1 || r->conditions[c].input_index > LYNRA_PLC_MAX_INPUTS ||
+   if (!valid_source(r->conditions[c].input_index) ||
        r->conditions[c].trigger > LYNRA_TRIGGER_FALLING) return false;
   }
    /* Command sequences cannot mix with predefined function blocks. */
    bool output_controls = output_sequence(r);
    bool commands = !output_controls && r->actions[0].type >= LYNRA_CMD_WAIT;
-   uint32_t used_outputs = 0;
+   uint64_t used_outputs = 0;
    for (unsigned a = 0; a < r->action_count; ++a) {
        const LynraAction *act = &r->actions[a];
        if ((rtc_rule_mask & (UINT32_C(1) << i)) &&
@@ -253,7 +281,7 @@ static bool validate_rules_rtc(const LynraRule *rules, size_t count,
                continue;
            }
            if (act->type < LYNRA_OUTPUT_ON || act->type > LYNRA_OUTPUT_TOGGLE ||
-               act->output_index < 1 || act->output_index > LYNRA_PLC_MAX_OUTPUTS) return false;
+               !valid_target(act->output_index)) return false;
            continue;
        }
        if ((act->type >= LYNRA_CMD_WAIT) != commands) return false;
@@ -262,12 +290,12 @@ static bool validate_rules_rtc(const LynraRule *rules, size_t count,
            if (act->type == LYNRA_CMD_WAIT) {
                if (act->output_index != 0) return false;
            } else {
-               if (act->output_index < 1 || act->output_index > LYNRA_PLC_MAX_OUTPUTS) return false;
-               uint32_t bit = 1u << (act->output_index - 1);
+               if (!valid_target(act->output_index)) return false;
+               uint64_t bit = target_mask(act->output_index);
                if (used_outputs & bit) return false;
                used_outputs |= bit;
                if (act->type == LYNRA_CMD_FOLLOW &&
-                   (act->follow_input_index < 1 || act->follow_input_index > LYNRA_PLC_MAX_INPUTS)) return false;
+                   (!valid_source(act->follow_input_index))) return false;
            }
        }
    }
@@ -284,14 +312,15 @@ static bool validate_rules_rtc(const LynraRule *rules, size_t count,
 				r->actions[a].type != LYNRA_COUNTER_UP_DOWN &&
 				r->actions[a].type != LYNRA_COUNTER_HOURS &&
 				r->actions[a].type != LYNRA_THRESHOLD_TRIGGER) ||
-        r->actions[a].output_index < 1 || r->actions[a].output_index > LYNRA_PLC_MAX_OUTPUTS ||
-        r->actions[a].reset_input_index > LYNRA_PLC_MAX_INPUTS ||
-			  r->actions[a].direction_input_index > LYNRA_PLC_MAX_INPUTS ||
+        !valid_target(r->actions[a].output_index) ||
+        !optional_source(r->actions[a].reset_input_index) ||
+			  !optional_source(r->actions[a].direction_input_index) ||
+        !optional_source(r->actions[a].hours_enable_input_index) ||
+        !optional_source(r->actions[a].hours_reset_all_input_index) ||
 				(r->actions[a].type == LYNRA_COUNTER_UP_DOWN &&
-				r->actions[a].counter_input_index == 0) ||
+				!valid_source(r->actions[a].counter_input_index)) ||
 				(r->actions[a].type == LYNRA_THRESHOLD_TRIGGER &&
-			  (r->actions[a].threshold_input_index < 1 ||
-				r->actions[a].threshold_input_index > LYNRA_PLC_MAX_INPUTS ||
+			  (!valid_source(r->actions[a].threshold_input_index) ||
 				r->actions[a].threshold_gate_ms < 1000 ||
 				r->actions[a].threshold_gate_ms > 100000 ||
 				r->actions[a].threshold_on > 9999 ||
@@ -382,7 +411,7 @@ static uint32_t random_delay(LynraPlcEngine *e, uint32_t upper_ms) {
  e->random_state = x;
  return (uint32_t)((uint64_t)x % ((uint64_t)upper_ms + 1u));
 }
-static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous, bool startup) {
+static bool matches(const LynraPlcEngine *e, const LynraRule *r, uint32_t inputs, bool startup) {
  if (r->conditions[0].input_index == LYNRA_PLC_STARTUP_INPUT) return startup;
  if (r->expression_count) {
   bool stack[LYNRA_PLC_MAX_EXPR_TOKENS];
@@ -391,9 +420,8 @@ static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous, bool
    const LynraExprToken *x = &r->expression[t];
    if (x->op == LYNRA_EXPR_CONDITION) {
     const LynraCondition *cond = &r->conditions[x->condition_index];
-    uint32_t bit = 1u << (cond->input_index - 1);
-    bool now = (inputs & bit) != 0;
-    bool before = (previous & bit) != 0;
+    bool now = source_level(inputs, e->outputs, cond->input_index);
+    bool before = source_level(e->previous_inputs, e->previous_sample_outputs, cond->input_index);
     stack[depth++] = cond->trigger == LYNRA_TRIGGER_HIGH ? now :
        cond->trigger == LYNRA_TRIGGER_LOW ? !now :
        cond->trigger == LYNRA_TRIGGER_RISING ? now && !before : !now && before;
@@ -411,8 +439,8 @@ static bool matches(const LynraRule *r, uint32_t inputs, uint32_t previous, bool
  unsigned matched = 0, previous_matched = 0;
  for (unsigned i = 0; i < r->condition_count; ++i) {
   const LynraCondition *c = &r->conditions[i];
-  uint32_t bit = 1u << (c->input_index - 1);
-  bool now = (inputs & bit) != 0, before = (previous & bit) != 0;
+  bool now = source_level(inputs, e->outputs, c->input_index);
+  bool before = source_level(e->previous_inputs, e->previous_sample_outputs, c->input_index);
   bool yes = c->trigger == LYNRA_TRIGGER_HIGH ? now :
              c->trigger == LYNRA_TRIGGER_LOW ? !now :
              c->trigger == LYNRA_TRIGGER_RISING ? now && !before : !now && before;
@@ -464,8 +492,8 @@ static bool matches_rtc(LynraPlcEngine *e, size_t ri, uint32_t inputs,
    if (result != LYNRA_RTC_TRUE && result != LYNRA_RTC_FALSE) return false;
    values[c] = (result == LYNRA_RTC_TRUE) == (cond->trigger == LYNRA_TRIGGER_HIGH);
   } else {
-   uint32_t bit = UINT32_C(1) << (cond->input_index - 1);
-   bool now = (inputs & bit) != 0, before = (e->previous_inputs & bit) != 0;
+   bool now = source_level(inputs, e->outputs, cond->input_index);
+   bool before = source_level(e->previous_inputs, e->previous_sample_outputs, cond->input_index);
    values[c] = cond->trigger == LYNRA_TRIGGER_HIGH ? now :
                cond->trigger == LYNRA_TRIGGER_LOW ? !now :
                cond->trigger == LYNRA_TRIGGER_RISING ? now && !before : !now && before;
@@ -498,7 +526,7 @@ static bool matches_rtc(LynraPlcEngine *e, size_t ri, uint32_t inputs,
  return true;
 }
 
-static uint32_t inhibit_rtc_rule(LynraPlcEngine *e, size_t i, uint64_t now_ms) {
+static uint64_t inhibit_rtc_rule(LynraPlcEngine *e, size_t i, uint64_t now_ms) {
  const LynraRule *r = &e->rules[i];
  if (e->cmd_waiting[i])
   emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_CANCEL, 0);
@@ -507,10 +535,10 @@ static uint32_t inhibit_rtc_rule(LynraPlcEngine *e, size_t i, uint64_t now_ms) {
  e->cmd_wait_at[i] = 0; e->cmd_latch_mask[i] = 0;
  e->cmd_latch_values[i] = 0; e->cmd_follow_mask[i] = 0;
  memset(e->timers[i], 0, r->action_count * sizeof(TimerState));
- uint32_t mask = 0;
+ uint64_t mask = 0;
  for (unsigned j = 0; j < r->action_count; ++j)
   if (r->actions[j].output_index)
-   mask |= UINT32_C(1) << (r->actions[j].output_index - 1);
+   mask |= target_mask(r->actions[j].output_index);
  e->output_control_mask &= ~mask;
  e->output_control_values &= ~mask;
  return mask;
@@ -538,10 +566,10 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
   }
  }
  e->rtc_fault_mask = 0;
- uint32_t inhibit_mask = 0;
+ uint64_t inhibit_mask = 0;
  const bool startup = e->startup_pending;
  e->startup_pending = false;
- uint32_t result = e->output_control_values & e->output_control_mask;
+ uint64_t result = e->output_control_values & e->output_control_mask;
  for (size_t i = 0; i < e->count; ++i) {
   const LynraRule *r = &e->rules[i];
   bool active;
@@ -552,7 +580,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
     result &= ~inhibit_mask;
     continue;
    }
-  } else active = matches(r, inputs, e->previous_inputs, startup);
+  } else active = matches(e, r, inputs, startup);
   /* A trigger is a rule-level event, shared by all actions. */
   bool trigger_event = active && !e->rule_prev_active[i];
   e->rule_prev_active[i] = active;
@@ -570,7 +598,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
                if (!e->timers[i][j].started ||
                    (a->type != LYNRA_OUTPUT_ON && a->type != LYNRA_OUTPUT_OFF)) continue;
                e->timers[i][j].started = false;
-               uint32_t bit = 1u << (a->output_index - 1);
+               uint64_t bit = target_mask(a->output_index);
                e->output_control_mask |= bit;
                if (a->type == LYNRA_OUTPUT_OFF) {
                    result |= bit; e->output_control_values |= bit;
@@ -584,7 +612,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
            const LynraAction *a = &r->actions[j];
            if (!e->timers[i][j].started ||
                (a->type != LYNRA_OUTPUT_ON && a->type != LYNRA_OUTPUT_OFF)) continue;
-           uint32_t bit = 1u << (a->output_index - 1);
+           uint64_t bit = target_mask(a->output_index);
            bool value = a->type == LYNRA_OUTPUT_ON ? active : !active;
            e->output_control_mask |= bit;
            if (value) { result |= bit; e->output_control_values |= bit; }
@@ -603,7 +631,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
                emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_DONE, a->t_ms);
                e->cmd_waiting[i] = false;
            } else {
-               uint32_t bit = 1u << (a->output_index - 1);
+               uint64_t bit = target_mask(a->output_index);
                /* The last reached action for this output replaces its previous mode. */
                for (unsigned k = 0; k < r->action_count; ++k)
                    if (r->actions[k].output_index == a->output_index)
@@ -628,7 +656,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
    if (r->actions[0].type >= LYNRA_OUTPUT_ON) {
        for (unsigned j = 0; j < r->action_count; ++j) {
            const LynraAction *a = &r->actions[j];
-           uint32_t bit = 1u << (a->output_index - 1);
+           uint64_t bit = target_mask(a->output_index);
            bool execute = (a->type == LYNRA_OUTPUT_ON || a->type == LYNRA_OUTPUT_OFF || trigger_event);
            if (!execute) continue;
            bool value = false;
@@ -665,7 +693,7 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
                emit_event(e, now_ms, i, e->cmd_pc[i], LYNRA_EVENT_WAIT_DONE, a->t_ms);
                e->cmd_waiting[i] = false;
            } else {
-               uint32_t bit = 1u << (a->output_index - 1);
+               uint64_t bit = target_mask(a->output_index);
                if (a->type == LYNRA_CMD_FOLLOW) {
                    e->cmd_follow_mask[i] |= bit;
                } else {
@@ -678,15 +706,15 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
        }
        if (e->cmd_pc[i] >= r->action_count) e->cmd_running[i] = false;
   /* Command output arbitration: later command rules take precedence. */
-      uint32_t mask = e->cmd_latch_mask[i];
-      uint32_t bits = e->cmd_latch_values[i];
+      uint64_t mask = e->cmd_latch_mask[i];
+      uint64_t bits = e->cmd_latch_values[i];
       for (unsigned j = 0; j < e->rules[i].action_count; ++j) {
           const LynraAction *a = &e->rules[i].actions[j];
           if (a->type != LYNRA_CMD_FOLLOW) continue;
-          uint32_t bit = 1u << (a->output_index - 1);
+          uint64_t bit = target_mask(a->output_index);
           if (!(e->cmd_follow_mask[i] & bit)) continue;
           mask |= bit;
-          if (inputs & (1u << (a->follow_input_index - 1))) bits |= bit;
+          if (source_level(inputs, e->outputs, a->follow_input_index)) bits |= bit;
           else bits &= ~bit;
       }
       result = (result & ~mask) | (bits & mask);
@@ -706,8 +734,8 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
         the engine/program is reset, while physical inputs remain usable. */
      if (a->type == LYNRA_TIMER_ON_OFF_DELAY &&
          a->reset_input_index != 0 &&
-         (inputs & (1u << (a->reset_input_index - 1))) != 0) {
-                   if (!(e->previous_inputs & (1u << (a->reset_input_index - 1))))
+         source_level(inputs, e->outputs, a->reset_input_index)) {
+                   if (!source_level(e->previous_inputs, e->previous_sample_outputs, a->reset_input_index))
               emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
           memset(s, 0, sizeof(*s));
           s->virtual_started = true;
@@ -739,11 +767,8 @@ bool lynra_plc_scan_rtc(LynraPlcEngine *e, uint64_t now_ms, uint32_t inputs,
  bool reset_rising = false;
 
 if (a->reset_input_index != 0) {
-    uint32_t mask = 1u << (a->reset_input_index - 1);
-
-    reset_rising =
-        (inputs & mask) != 0 &&
-        (e->previous_inputs & mask) == 0;
+    reset_rising = source_level(inputs, e->outputs, a->reset_input_index) &&
+        !source_level(e->previous_inputs, e->previous_sample_outputs, a->reset_input_index);
 }
    if (a->type == LYNRA_TIMER_ON_OFF_DELAY && r->condition_count == 1 &&
        (r->conditions[0].trigger == LYNRA_TRIGGER_RISING ||
@@ -1056,7 +1081,7 @@ if (a->reset_input_index != 0) {
      const bool stopwatch_en = physical_active ||
          (a->virtual_start && s->virtual_started && !s->physical_taken_over);
     bool reset = a->reset_input_index &&
-        (inputs & (1u << (a->reset_input_index - 1))) != 0;
+        source_level(inputs, e->outputs, a->reset_input_index);
 
     if (reset) {
          if (reset_rising) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 0);
@@ -1105,18 +1130,17 @@ if (a->reset_input_index != 0) {
 }
    if (a->type == LYNRA_COUNTER_UP_DOWN) {
     const int32_t previous_counter = s->counter_value;
-    uint32_t cnt_mask = 1u << (a->counter_input_index - 1);
-    bool cnt = (inputs & cnt_mask) != 0;
+    bool cnt = source_level(inputs, e->outputs, a->counter_input_index);
 
     bool reset = a->reset_input_index != 0 &&
-        (inputs & (1u << (a->reset_input_index - 1))) != 0;
+        source_level(inputs, e->outputs, a->reset_input_index);
 
     if (reset) {
         s->counter_value = a->counter_start_value;
         s->output_on = false;
     } else if (cnt && !s->counter_prev_cnt) {
         bool down = a->direction_input_index != 0 &&
-            (inputs & (1u << (a->direction_input_index - 1))) != 0;
+            source_level(inputs, e->outputs, a->direction_input_index);
 
         if (down) {
             if (s->counter_value > INT32_MIN)
@@ -1152,29 +1176,28 @@ if (a->reset_input_index != 0) {
 }
 if (a->type == LYNRA_COUNTER_HOURS) {
     bool en = a->hours_enable_input_index != 0 &&
-        (inputs & (1u << (a->hours_enable_input_index - 1))) != 0;
+        source_level(inputs, e->outputs, a->hours_enable_input_index);
 
     bool reset = a->reset_input_index != 0 &&
-        (inputs & (1u << (a->reset_input_index - 1))) != 0;
+        source_level(inputs, e->outputs, a->reset_input_index);
 
     bool reset_all = a->hours_reset_all_input_index != 0 &&
-        (inputs & (1u << (a->hours_reset_all_input_index - 1))) != 0;
+        source_level(inputs, e->outputs, a->hours_reset_all_input_index);
 
     uint64_t delta = e->has_last_scan
         ? now_ms - e->last_scan : 0;
 
     const bool was_on = s->output_on;
-    const bool was_en = a->hours_enable_input_index && (e->previous_inputs & (1u << (a->hours_enable_input_index - 1)));
+    const bool was_en = a->hours_enable_input_index && source_level(e->previous_inputs, e->previous_sample_outputs, a->hours_enable_input_index);
     if (en != was_en) emit_event(e, now_ms, i, j, en ? LYNRA_EVENT_TIMER_RESUME : LYNRA_EVENT_TIMER_PAUSE, 0);
     if (reset_all) {
-        if (!(e->previous_inputs & (1u << (a->hours_reset_all_input_index - 1)))) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 1);
+        if (!source_level(e->previous_inputs, e->previous_sample_outputs, a->hours_reset_all_input_index)) emit_event(e, now_ms, i, j, LYNRA_EVENT_TIMER_RESET, 1);
         s->hours_elapsed_ms = 0;
         s->hours_total_ms = 0;
         s->output_on = false;
     } else {
         bool previous_en = a->hours_enable_input_index != 0 &&
-    (e->previous_inputs &
-     (1u << (a->hours_enable_input_index - 1))) != 0;
+    source_level(e->previous_inputs, e->previous_sample_outputs, a->hours_enable_input_index);
 
 if (en && previous_en) {
     if (!reset) {
@@ -1205,8 +1228,7 @@ if (en && previous_en) {
         : en ? LYNRA_EXEC_RUNNING : LYNRA_EXEC_IDLE;
 }
 	 if (a->type == LYNRA_THRESHOLD_TRIGGER) {
-    uint32_t mask = 1u << (a->threshold_input_index - 1);
-    bool fre = (inputs & mask) != 0;
+    bool fre = source_level(inputs, e->outputs, a->threshold_input_index);
 
     uint64_t gate_ms = a->threshold_gate_ms;
 
@@ -1267,12 +1289,13 @@ if (now_ms - s->threshold_window_start_ms >= 2 * gate_ms) {
         ? LYNRA_EXEC_COMPLETED
         : LYNRA_EXEC_RUNNING;
 }
-	 if (on) result |= 1u << (a->output_index - 1);
+	 if (on) result |= target_mask(a->output_index);
    s->prev_match = active;
   }
  }
  e->output_control_mask &= ~inhibit_mask;
  e->output_control_values &= ~inhibit_mask;
+ e->previous_sample_outputs = e->outputs;
  e->outputs = result & ~inhibit_mask; e->previous_inputs = inputs; e->last_scan = now_ms; e->has_last_scan = true;
  return true;
 }
@@ -1308,7 +1331,10 @@ uint32_t lynra_plc_get_inputs(const LynraPlcEngine *e)
 {
     return e && e->in_use ? e->previous_inputs : 0;
 }
-uint32_t lynra_plc_get_outputs(const LynraPlcEngine *e) { return e && e->in_use ? e->outputs : 0; }
+uint32_t lynra_plc_get_outputs(const LynraPlcEngine *e) { return e && e->in_use ? (uint32_t)e->outputs : 0; }
+uint32_t lynra_plc_get_markers(const LynraPlcEngine *e) {
+ return e && e->in_use ? (uint32_t)(e->outputs >> 32) : 0;
+}
 
 bool lynra_plc_get_stopwatch(const LynraPlcEngine *e, size_t rule_index,
                             size_t action_index, uint64_t *value) {
@@ -1559,7 +1585,7 @@ bool lynra_plc_get_values(const LynraPlcEngine *e, size_t ri, size_t ai,
             DIAG_ADD(values, ELAPSED_MS, diag_u64(passed));
             DIAG_ADD(values, REMAINING_MS, a->t_ms - passed);
         } else {
-            DIAG_ADD(values, OUTPUT_STATE, (e->outputs >> (a->output_index - 1)) & 1u);
+            DIAG_ADD(values, OUTPUT_STATE, (e->outputs & target_mask(a->output_index)) != 0);
         }
         return true;
     }
@@ -1611,8 +1637,8 @@ bool lynra_plc_get_values(const LynraPlcEngine *e, size_t ri, size_t ai,
     default: return false;
     }
     DIAG_ADD(values, EXECUTION_STATE, s->execution_state);
-    /* This is the aggregate physical output bit, not a per-action arbitration result. */
-    DIAG_ADD(values, OUTPUT_STATE, (e->outputs >> (a->output_index - 1)) & 1u);
+    /* This is the aggregate logical target bit, not a per-action arbitration result. */
+    DIAG_ADD(values, OUTPUT_STATE, (e->outputs & target_mask(a->output_index)) != 0);
     if (a->type == LYNRA_TIMER_MULTI_FUNCTION)
         DIAG_ADD(values, MULTI_PERMANENT, s->multi_permanent);
     return true;
@@ -1652,7 +1678,7 @@ case LYNRA_FIELD_TRIGGER_MODE:
     return true;
         case LYNRA_FIELD_OUTPUT:
             if (!a->output_index) return false;
-            *value = (e->outputs >> (a->output_index - 1)) & 1u;
+            *value = (e->outputs & target_mask(a->output_index)) != 0;
             return true;
 
         default:

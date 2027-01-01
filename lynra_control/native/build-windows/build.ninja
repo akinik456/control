@@ -181,6 +181,39 @@ build test_onoff_retrigger_modes.exe: C_EXECUTABLE_LINKER__test_onoff_retrigger_
   TARGET_IMPLIB = libtest_onoff_retrigger_modes.dll.a
   TARGET_PDB = test_onoff_retrigger_modes.exe.dbg
 
+# =============================================================================
+# Object build statements for EXECUTABLE target test_iqm
+
+
+#############################################
+# Order-only phony target for test_iqm
+
+build cmake_object_order_depends_target_test_iqm: phony || cmake_object_order_depends_target_lynra_PLC_engine
+
+build CMakeFiles/test_iqm.dir/test_iqm.c.obj: C_COMPILER__test_iqm_Release C$:/control/lynra_control/native/test_iqm.c || cmake_object_order_depends_target_test_iqm
+  DEP_FILE = CMakeFiles\test_iqm.dir\test_iqm.c.obj.d
+  FLAGS = -O3 -DNDEBUG -std=gnu11
+  OBJECT_DIR = CMakeFiles\test_iqm.dir
+  OBJECT_FILE_DIR = CMakeFiles\test_iqm.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target test_iqm
+
+
+#############################################
+# Link the executable test_iqm.exe
+
+build test_iqm.exe: C_EXECUTABLE_LINKER__test_iqm_Release CMakeFiles/test_iqm.dir/test_iqm.c.obj | liblynra_PLC_engine.dll.a || liblynra_PLC_engine.dll
+  FLAGS = -O3 -DNDEBUG
+  LINK_LIBRARIES = liblynra_PLC_engine.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\test_iqm.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = test_iqm.exe
+  TARGET_IMPLIB = libtest_iqm.dll.a
+  TARGET_PDB = test_iqm.exe.dbg
+
 
 #############################################
 # Utility command for test
@@ -221,6 +254,8 @@ build rebuild_cache: phony CMakeFiles/rebuild_cache.util
 
 build lynra_PLC_engine: phony liblynra_PLC_engine.dll
 
+build test_iqm: phony test_iqm.exe
+
 build test_onoff_retrigger_modes: phony test_onoff_retrigger_modes.exe
 
 build test_rtc_conditions: phony test_rtc_conditions.exe
@@ -235,7 +270,7 @@ build test_rtc_engine: phony test_rtc_engine.exe
 #############################################
 # Folder: C:/control/lynra_control/native/build-windows
 
-build all: phony liblynra_PLC_engine.dll test_rtc_conditions.exe test_rtc_engine.exe test_onoff_retrigger_modes.exe
+build all: phony liblynra_PLC_engine.dll test_rtc_conditions.exe test_rtc_engine.exe test_onoff_retrigger_modes.exe test_iqm.exe
 
 # =============================================================================
 # Built-in targets

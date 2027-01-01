@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import '../models/rtc_simulation.dart';
 import '../core/widgets/rtc_simulation_panel.dart';
 import 'package:flutter/material.dart';
@@ -132,6 +133,17 @@ void dispose() {
           backgroundColor: _engine!.output(i)
               ? Colors.green.withValues(alpha: .2) : null),
       ]),
+      if (widget.program.usedMarkers.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const Text('Dahili röleler (M)'),
+        Wrap(spacing: 8, children: [
+          for (final id in widget.program.usedMarkers)
+            Chip(label: Text('${SignalRef.targetLabel(id)}  ${_engine!.output(id) ? "ON" : "OFF"}'),
+              backgroundColor: _engine!.output(id)
+                  ? Colors.green.withValues(alpha: .2) : null),
+        ]),
+      ],
+
 			for (var r = 0;
     r < widget.program.controlBlocks.first.groups.length;
     r++)

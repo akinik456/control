@@ -12,6 +12,24 @@ struct ControlProgram
 {
     String name;
     std::vector<ControlBlock> controlBlocks;
+    int formatVersion = 2; // v4 allows encoded Q/M references; v1-v3 unchanged.
     bool fromJson(JsonVariantConst json);
     bool validate(String &error) const;
 };
+
+
+// Current Direct44 hardware profile. Engine address space is larger, but
+// nonexistent physical pins must never become valid through the JSON layer.
+namespace ProgramSignal {
+inline bool marker(int64_t id) {
+    return id >= LYNRA_PLC_MARKER(1) && id <= LYNRA_PLC_MARKER(32);
+}
+inline bool source(int version, int64_t id, bool optional = false) {
+    return (optional && id == 0) || (id >= 1 && id <= 4) ||
+        (version == 4 && ((id >= LYNRA_PLC_SOURCE_Q(1) &&
+                           id <= LYNRA_PLC_SOURCE_Q(4)) || marker(id)));
+}
+inline bool target(int version, int64_t id) {
+    return (id >= 1 && id <= 4) || (version == 4 && marker(id));
+}
+}

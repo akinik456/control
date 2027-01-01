@@ -1,16 +1,17 @@
+import '../models/signal_ref.dart';
 import '../models/control_block.dart';
 
 class ProgramDescriptionService {
   static String seconds(int ms) => '${(ms / 1000).toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '').replaceAll('.', ',')} sn';
-  static String input(int i) => i == 0 ? 'YOK' : 'I$i';
+  static String input(int i) => SignalRef.sourceLabel(i);
   static String flag(bool v) => v ? 'Açık' : 'Kapalı';
   static String condition(InputCondition c) => c.isRtc
       ? '${c.rtc!.label}: ${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? ' (dışında)' : ''}'
       : c.isStartup ? 'BAŞLANGIÇ' : switch(c.trigger) {
-    ConditionTrigger.highLevel => 'I${c.inputIndex} ON',
-    ConditionTrigger.lowLevel => 'I${c.inputIndex} OFF',
-    ConditionTrigger.risingEdge => 'I${c.inputIndex} OFF → ON geçişi',
-    ConditionTrigger.fallingEdge => 'I${c.inputIndex} ON → OFF geçişi',
+    ConditionTrigger.highLevel => '${SignalRef.sourceLabel(c.inputIndex)} ON',
+    ConditionTrigger.lowLevel => '${SignalRef.sourceLabel(c.inputIndex)} OFF',
+    ConditionTrigger.risingEdge => '${SignalRef.sourceLabel(c.inputIndex)} OFF → ON geçişi',
+    ConditionTrigger.fallingEdge => '${SignalRef.sourceLabel(c.inputIndex)} ON → OFF geçişi',
   };
   static String combine(List<String> items, List<LogicOperator> ops, LogicOperator fallback) {
     if (items.isEmpty) return 'Koşul yok';
@@ -36,7 +37,7 @@ class ProgramDescriptionService {
   static bool isOutput(ControlAction a)=>const {ControlActionType.setOutput,ControlActionType.setLatch,ControlActionType.resetLatch,ControlActionType.toggleOutput}.contains(a.type);
   static ({String text,List<(String,String)> params}) describe(ControlConditionGroup r,ControlAction a) {
     final p=<(String,String)>[];
-    final q='Q${a.outputIndex}';
+    final q='${SignalRef.targetLabel(a.outputIndex)}';
     final th=seconds(a.timerTHMs),tl=seconds(a.timerTLMs),t=seconds(a.timerTMs);
     final reset=input(a.resetInputIndex);
     final cs=r.conditionGroups.isEmpty?r.conditions:r.conditionGroups.expand((g)=>g.conditions).toList();
@@ -44,12 +45,12 @@ class ProgramDescriptionService {
     final simple = cs.length == 1 && conditions(r) == condition(cs.first);
     final c = simple && !cs.first.isRtc ? cs.first : null;
     final yes = c == null ? 'Koşul gerçekleştiğinde' : switch(c.trigger) {
-      ConditionTrigger.highLevel => 'I${c.inputIndex} ON olduğunda',
-      ConditionTrigger.lowLevel => 'I${c.inputIndex} OFF olduğunda',
-      ConditionTrigger.risingEdge => 'I${c.inputIndex} OFF durumundan ON durumuna geçtiğinde',
-      ConditionTrigger.fallingEdge => 'I${c.inputIndex} ON durumundan OFF durumuna geçtiğinde',
+      ConditionTrigger.highLevel => '${SignalRef.sourceLabel(c.inputIndex)} ON olduğunda',
+      ConditionTrigger.lowLevel => '${SignalRef.sourceLabel(c.inputIndex)} OFF olduğunda',
+      ConditionTrigger.risingEdge => '${SignalRef.sourceLabel(c.inputIndex)} OFF durumundan ON durumuna geçtiğinde',
+      ConditionTrigger.fallingEdge => '${SignalRef.sourceLabel(c.inputIndex)} ON durumundan OFF durumuna geçtiğinde',
     };
-    final no = c == null || edge ? 'Koşul ortadan kalktığında' : 'I${c.inputIndex} ${c.trigger == ConditionTrigger.highLevel ? 'OFF' : 'ON'} olduğunda';
+    final no = c == null || edge ? 'Koşul ortadan kalktığında' : '${SignalRef.sourceLabel(c.inputIndex)} ${c.trigger == ConditionTrigger.highLevel ? 'OFF' : 'ON'} olduğunda';
     String text='';
     void add(String k,String v)=>p.add((k,v));
     void extra(String s)=>text+='\n\n$s';

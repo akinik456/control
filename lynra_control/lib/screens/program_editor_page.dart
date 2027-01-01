@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -184,10 +185,10 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
   if (c.isStartup) return 'BAŞLANGIÇ';
   if (c.isRtc) return '${c.rtc!.label}: ${c.rtc!.summary}${c.trigger == ConditionTrigger.lowLevel ? ' (dışında)' : ''}';
   final text = switch (c.trigger) {
-    ConditionTrigger.highLevel => 'I${c.inputIndex}=ON',
-    ConditionTrigger.lowLevel => 'I${c.inputIndex}=OFF',
-    ConditionTrigger.risingEdge => 'I${c.inputIndex}=↑',
-    ConditionTrigger.fallingEdge => 'I${c.inputIndex}=↓',
+    ConditionTrigger.highLevel => '${SignalRef.sourceLabel(c.inputIndex)}=ON',
+    ConditionTrigger.lowLevel => '${SignalRef.sourceLabel(c.inputIndex)}=OFF',
+    ConditionTrigger.risingEdge => '${SignalRef.sourceLabel(c.inputIndex)}=↑',
+    ConditionTrigger.fallingEdge => '${SignalRef.sourceLabel(c.inputIndex)}=↓',
   };
 
   return text;
@@ -290,14 +291,34 @@ class _ProgramEditorPageState extends State<ProgramEditorPage> {
         context: context,
         isScrollControlled: true,
         builder: (ctx) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (title.isNotEmpty)
   ListTile(title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))),
-            ...choices.map((c) => ListTile(
+            if (choices.length > 30) ...[
+              for (final group in [
+                ('Girişler', choices.where((c) => RegExp(r'^I[0-9]+$').hasMatch(c.$2))),
+                ('Çıkışlar', choices.where((c) => RegExp(r'^Q[0-9]+$').hasMatch(c.$2))),
+                ('Diğer', choices.where((c) => !RegExp(r'^[IQM][0-9]+$').hasMatch(c.$2))),
+                ('Dahili röleler (M)', choices.where((c) => RegExp(r'^M[0-9]+$').hasMatch(c.$2))),
+              ])
+                if (group.$2.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(group.$1, style: Theme.of(ctx).textTheme.labelLarge),
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 6, runSpacing: 4, children: [
+                        for (final c in group.$2)
+                          ActionChip(label: Text(c.$2),
+                            onPressed: () => Navigator.pop(ctx, c.$1)),
+                      ]),
+                    ]),
+                  ),
+            ] else ...choices.map((c) => ListTile(
               title: Text(c.$2),
               onTap: () => Navigator.pop(ctx, c.$1),
             )),
-          ]),
+          ])),
         ),
       );
 
@@ -569,10 +590,10 @@ for (final condition in rule.effectiveConditions) {
       );
 
   Widget resetToken() => _delayToken(
-        'RESET: ${action.resetInputIndex == 0 ? "YOK" : "I${action.resetInputIndex}"}',
+        'RESET: ${SignalRef.sourceLabel(action.resetInputIndex)}',
         () async {
           final v = await _choose<int>('RESET girişi', [
-            for (var i = 1; i <= 4; i++) (i, 'I$i'),
+            ...SignalRef.sources,
           ]);
           if (v != null && mounted) {
             setState(() => action.resetInputIndex = v);
@@ -1070,6 +1091,7 @@ if (selected == 'threshold') {
         if (!usedInputs.contains(i)) i,
       for (var i = 1; i <= 4; i++)
         if (usedInputs.contains(i)) i,
+      for (final s in SignalRef.sources) if (s.$1 > 32) s.$1,
     ];
     for (final input in inputOrder) {
       for (final trigger in allowedTriggers) {
@@ -1140,9 +1162,9 @@ if (selected == 'threshold') {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       _token(condition.isStartup ? 'BAŞLANGIÇ'
-          : condition.isRtc ? condition.rtc!.label : 'I${condition.inputIndex}', () async {
+          : condition.isRtc ? condition.rtc!.label : '${SignalRef.sourceLabel(condition.inputIndex)}', () async {
         final v = await _choose<int>('Koşul seç', [
-          for (var i = 1; i <= 4; i++) (i, 'I$i'),
+          ...SignalRef.sources,
           if (_canSelectStartup(rule)) (InputCondition.startupInputIndex, 'BAŞLANGIÇ'),
           (34, 'Haftalık zaman'),
           (35, 'Takvim'),
@@ -1226,9 +1248,9 @@ if (selected == 'threshold') {
         ])));
     }
 
-    final output = _outputToken('Q${action.outputIndex}', () async {
+    final output = _outputToken('${SignalRef.targetLabel(action.outputIndex)}', () async {
       final v = await _choose<int>('Çıkış seç',
-          [for (var i = 1; i <= 4; i++) (i, 'Q$i')]);
+          [...SignalRef.targets]);
       if (v != null) setState(() => action.outputIndex = v);
     }, color: Colors.deepOrange);
     final operation = _operationToken(_timerName(action), () async {
@@ -1385,11 +1407,11 @@ Widget _hoursInputToken(
   void Function(int) update,
 ) {
   return _delayToken(
-    '$label: ${value == 0 ? "YOK" : "I$value"}',
+    '$label: ${SignalRef.sourceLabel(value)}',
     () async {
       final selected = await _choose<int>('$label girişi', [
         if (label != 'EN') (0, 'YOK'),
-        for (var i = 1; i <= 4; i++) (i, 'I$i'),
+        ...SignalRef.sources,
       ]);
 
       if (selected == null || !mounted) return;
@@ -1421,10 +1443,10 @@ Widget _counterInputToken(
   int value,
   void Function(int) update,
 ) {
-  return _delayToken('$label: ${value == 0 ? "YOK" : "I$value"}', () async {
+  return _delayToken('$label: ${SignalRef.sourceLabel(value)}', () async {
     final selected = await _choose<int>('$label girişi', [
       if (label != 'CNT') (0, 'YOK'),
-      for (var i = 1; i <= 4; i++) (i, 'I$i'),
+      ...SignalRef.sources,
     ]);
 
     if (selected == null || !mounted) return;
@@ -1973,7 +1995,7 @@ String _ruleSummary(ControlConditionGroup rule) {
   final actions = rule.actions.map((action) {
     return action.type == ControlActionType.delay
         ? '${_seconds(action.durationMs)} BEKLE'
-        : 'Q${action.outputIndex} - ${_timerName(action)}';
+        : '${SignalRef.targetLabel(action.outputIndex)} - ${_timerName(action)}';
   }).join(' → ');
 
   return 'EĞER\n$conditions\nİSE\n${actions.replaceAll(' → ', '\n')}';
@@ -2326,7 +2348,7 @@ String _ruleSummary(ControlConditionGroup rule) {
                 child: Text(
                   action.type == ControlActionType.delay
                       ? '${_seconds(action.durationMs)} BEKLE'
-                      : 'Q${action.outputIndex} · ${_timerName(action)}',
+                      : '${SignalRef.targetLabel(action.outputIndex)} · ${_timerName(action)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -2338,9 +2360,9 @@ String _ruleSummary(ControlConditionGroup rule) {
 
         if (expanded) ...[
           if (action.type != ControlActionType.delay) ...[
-            _outputToken('Q${action.outputIndex}', () async {
+            _outputToken('${SignalRef.targetLabel(action.outputIndex)}', () async {
               final v = await _choose<int>('Çıkış seç', [
-                for (var n = 1; n <= 4; n++) (n, 'Q$n'),
+                ...SignalRef.targets,
               ]);
               if (v != null && mounted) {
                 setState(() => action.outputIndex = v);
@@ -2488,7 +2510,7 @@ String _ruleSummary(ControlConditionGroup rule) {
   }
 
   String _summaryCondition(InputCondition c) =>
-      c.isRtc ? _conditionText(c) : c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${_triggerName(c.trigger)}';
+      c.isRtc ? _conditionText(c) : c.isStartup ? 'BAŞLANGIÇ' : '${SignalRef.sourceLabel(c.inputIndex)} ${_triggerName(c.trigger)}';
 
   String _summaryOperator(LogicOperator op) => switch (op) {
   LogicOperator.and => 'VE',
@@ -2618,7 +2640,7 @@ String _ruleSummary(ControlConditionGroup rule) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           labeled('İSE', action.type == ControlActionType.delay
               ? '${_seconds(action.durationMs)} BEKLE'
-              : 'Q${action.outputIndex} ${_timerName(action)}'),
+              : '${SignalRef.targetLabel(action.outputIndex)} ${_timerName(action)}'),
           if (description.params.isNotEmpty) ...[
             heading('Parametreler'),
             for (final param in description.params)
@@ -2641,7 +2663,7 @@ String _ruleSummary(ControlConditionGroup rule) {
             if (rules.isEmpty) const Text('Henüz kural eklenmedi.'),
             for (final entry in uses.entries.where((e) => e.value > 1))
               Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(
-                'Q${entry.key} birden fazla işlem tarafından kullanılıyor. Aşağıdaki açıklamalar işlemleri ayrı ayrı anlatır; ortak çıkışın sonucu diğer işlemlerden de etkilenebilir.',
+                '${SignalRef.targetLabel(entry.key)} birden fazla işlem tarafından kullanılıyor. Aşağıdaki açıklamalar işlemleri ayrı ayrı anlatır; ortak çıkışın sonucu diğer işlemlerden de etkilenebilir.',
                 style: TextStyle(color: scheme.primary))),
             for (var i = 0; i < rules.length; i++)
               Container(

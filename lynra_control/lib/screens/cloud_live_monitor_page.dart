@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -325,7 +326,7 @@ else if (rawValues is List) {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Q${programAction.outputIndex} • '
+                      '${SignalRef.targetLabel(programAction.outputIndex)} • '
 '${_functionName(programAction)}',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,

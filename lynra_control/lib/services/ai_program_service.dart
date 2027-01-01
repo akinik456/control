@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/control_block.dart';
 import '../models/control_program.dart';
+import '../models/signal_ref.dart';
 import 'lynra_native_engine.dart';
 
 class AiProgramQuota {
@@ -40,6 +41,14 @@ class AiProgramQuota {
   }
 }
 
+class AiConversationMessage {
+  final String role;
+  final String content;
+  const AiConversationMessage(this.role, this.content);
+
+  Map<String, String> toJson() => {'role': role, 'content': content};
+}
+
 enum AiProgramStatus { program, clarify, unsupported }
 
 class AiProgramResult {
@@ -47,12 +56,14 @@ class AiProgramResult {
   final String message;
   final ControlProgram? program;
   final AiProgramQuota? quota;
+  final Map<String, dynamic>? draftContext;
 
   const AiProgramResult({
     required this.status,
     required this.message,
     required this.program,
     required this.quota,
+    this.draftContext,
   });
 }
 
@@ -85,6 +96,10 @@ class AiProgramService {
         return 'Bugünkü genel yapay zekâ kullanım limiti doldu.';
       case 'PROMPT':
         return 'Program açıklaması boş veya çok uzun.';
+      case 'SESSION_TOO_LONG':
+        return 'Oturum çok uzadı. Yeni oturum açıp devam et.';
+      case 'SESSION_INVALID':
+        return 'Oturum geçmişi geçersiz. Yeni oturum aç.';
       case 'INVALID_DRAFT':
         return 'Üretilen program doğrulanamadı. İsteğini daha açık yazıp tekrar dene.';
       case 'AI_CONFIG':
@@ -108,7 +123,7 @@ class AiProgramService {
   static ControlProgram _decodeProgram(Map raw) {
     final json = Map<String, dynamic>.from(raw);
     final version = json['formatVersion'];
-    if (version != 2 && version != 3) {
+    if (version != 2 && version != 3 && version != 4) {
       throw const FormatException('Program version');
     }
     final program = ControlProgram.fromJson(json);
@@ -116,7 +131,8 @@ class AiProgramService {
         program.name.length > 80 ||
         program.steps.isNotEmpty ||
         program.controlBlocks.length != 1 ||
-        program.hasRtc != (version == 3)) {
+        (version != 4 && program.hasRtc != (version == 3)) ||
+        program.hasIqM != (version == 4)) {
       throw const FormatException('Program format');
     }
     final rules = program.controlBlocks.single.groups;
@@ -131,12 +147,13 @@ class AiProgramService {
           rule.actions.length > ControlProgramLimits.maxActions ||
           rule.effectiveConditions.any((c) =>
               !c.isRtc && !c.isStartup &&
-              (c.inputIndex < 1 || c.inputIndex > 4)) ||
+              !SignalRef.isSource(c.inputIndex, physical: 4)) ||
           rule.actions.any((a) => a.type != ControlActionType.delay &&
-              (a.outputIndex < 1 || a.outputIndex > 4))) {
+              !SignalRef.isTarget(a.outputIndex, physical: 4))) {
         throw const FormatException('Rule bounds');
       }
     }
+    program.validateSignals(version: version as int);
     final engine = LynraNativeEngine(program);
     engine.dispose();
     return program;
@@ -145,10 +162,25 @@ class AiProgramService {
   static Future<AiProgramResult> generate({
     required String prompt,
     required String expectedUid,
+    List<AiConversationMessage> history = const [],
+    Map<String, dynamic>? previousDraft,
   }) async {
     final text = prompt.trim();
     if (text.isEmpty || utf8.encode(text).length > 6000) {
       throw const AiProgramException('Program açıklaması boş veya çok uzun.');
+    }
+    final transcript = history.map((m) => m.toJson()).toList();
+    if (transcript.length > 40 ||
+        utf8.encode(jsonEncode(transcript)).length > 18000) {
+      throw const AiProgramException('Oturum çok uzadı. Yeni oturum açıp devam et.');
+    }
+    final body = <String, dynamic>{'prompt': text};
+    if (transcript.isNotEmpty) {
+      body['history'] = transcript;
+      if (previousDraft != null &&
+          utf8.encode(jsonEncode(previousDraft)).length <= 32768) {
+        body['previousDraft'] = previousDraft;
+      }
     }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.uid != expectedUid) {
@@ -167,7 +199,7 @@ class AiProgramService {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
         },
-        body: jsonEncode({'prompt': text}),
+        body: jsonEncode(body),
       ).timeout(const Duration(seconds: 100));
     } on AiProgramException {
       rethrow;
@@ -226,11 +258,18 @@ class AiProgramService {
       throw AiProgramException('Sunucudan geçersiz yanıt geldi.', quota: quota);
     }
 
+    final rawContext = data['draftContext'];
+    final draftContext = program != null && rawContext is Map &&
+        utf8.encode(jsonEncode(rawContext)).length <= 32768
+        ? Map<String, dynamic>.from(rawContext)
+        : null;
+
     return AiProgramResult(
       status: status,
       message: (data['message'] as String).trim(),
       program: program,
       quota: quota,
+      draftContext: draftContext,
     );
   }
 }

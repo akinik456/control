@@ -97,6 +97,47 @@
 
 <script>
 'use strict';
+// Format 4 uses the Direct44 hardware profile: I1..4, Q1..4 and M1..32.
+// Check address domains before accepting/transferring a v4 program.
+// Full execution/RTC/timer validation remains in the existing engine.
+function validIqMAddresses(program) {
+  if (program.formatVersion !== 4) return true;
+  const marker = n => Number.isInteger(n) && n >= 97 && n <= 128;
+  const physical = n => Number.isInteger(n) && n >= 1 && n <= 4;
+  const source = n => physical(n) || marker(n) ||
+    (Number.isInteger(n) && n >= 65 && n <= 68);
+  const target = n => physical(n) || marker(n);
+  const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const condition = c => object(c) &&
+    (source(c.inputIndex) || c.inputIndex === 33 ||
+      (c.inputIndex === 34 && object(c.rtc)));
+  const action = a => {
+    if (!object(a) || typeof a.type !== 'string') return false;
+    if (a.type !== 'delay' && !target(a.outputIndex)) return false;
+    // Absent/null optional parameters use the firmware's existing defaults.
+    const check = (key, optional) => a[key] == null ||
+      (optional && a[key] === 0) || source(a[key]);
+    const resetUsed = ['onOffDelay', 'onDelay', 'offDelay', 'upDownCounter',
+      'hoursCounter', 'stopwatchTimer'].includes(a.type) ||
+      (a.type === 'edgeWipingRelay' && a.timerRepeat === true);
+    if (resetUsed && !check('resetInputIndex', true)) return false;
+    if (a.type === 'upDownCounter' &&
+        (!check('counterInputIndex', false) || !check('directionInputIndex', true))) return false;
+    if (a.type === 'hoursCounter' &&
+        (!check('hoursEnableInputIndex', false) || !check('hoursResetAllInputIndex', true))) return false;
+    if (a.type === 'thresholdTrigger' && !check('thresholdInputIndex', false)) return false;
+    return true;
+  };
+  if (!Array.isArray(program.controlBlocks) || !program.controlBlocks.length) return false;
+  return program.controlBlocks.every(b => object(b) && Array.isArray(b.groups) &&
+    b.groups.every(g => object(g) &&
+      (g.conditions == null || (Array.isArray(g.conditions) && g.conditions.every(condition))) &&
+      (g.conditionGroups == null || (Array.isArray(g.conditionGroups) &&
+        g.conditionGroups.every(s => object(s) && Array.isArray(s.conditions) &&
+          s.conditions.length > 0 && s.conditions.every(condition)))) &&
+      Array.isArray(g.actions) && g.actions.every(action)));
+}
+
 const SERVICE_UUID = '8d21a100-64c2-4c3a-9d1e-123456789abc';
 const WRITE_UUID   = '8d21a101-64c2-4c3a-9d1e-123456789abc';
 const NOTIFY_UUID  = '8d21a102-64c2-4c3a-9d1e-123456789abc';
@@ -380,7 +421,7 @@ async function loadSharedProgram() {
     if (!total || total > 32768) throw new Error('Program boyutu geçersiz');
     const program = JSON.parse(json);
     if (!program || typeof program !== 'object' || Array.isArray(program) ||
-        ![2, 3].includes(program.formatVersion) || !Array.isArray(program.controlBlocks))
+        ![2, 3, 4].includes(program.formatVersion) || !validIqMAddresses(program) || !Array.isArray(program.controlBlocks))
       throw new Error('PLC program formatı geçersiz');
     sharedProgram = program;
     $('programHeading').textContent = 'Paylaşılan program';
@@ -486,7 +527,7 @@ async function readDeviceProgram() {
     if (calculateCRC32(bytes) !== crc) throw new Error('Program CRC hatası');
     const json = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
     const program = JSON.parse(json);
-    if (!program || ![2, 3].includes(program.formatVersion) || typeof program.name !== 'string' ||
+    if (!program || ![2, 3, 4].includes(program.formatVersion) || !validIqMAddresses(program) || typeof program.name !== 'string' ||
         program.name.length > 256 || !Array.isArray(program.controlBlocks) ||
         !program.controlBlocks.length) throw new Error('Program formatı geçersiz');
     readProgramJson = json;

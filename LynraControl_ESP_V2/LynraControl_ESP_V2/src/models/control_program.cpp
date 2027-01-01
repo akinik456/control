@@ -4,7 +4,7 @@
 bool ControlProgram::fromJson(JsonVariantConst json)
 {
     // Flutter ControlProgram.fromJson():
-    // RTC conditions require formatVersion 3; legacy v1/v2 stay readable.
+    // RTC needs v3+; I/Q/M encoded references need v4. Legacy formats remain readable.
 
     if (!json.is<JsonObjectConst>())
     {
@@ -14,7 +14,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
     if (!json["formatVersion"].is<int>()) return false;
     int version = json["formatVersion"].as<int>();
 
-    if (version != 1 && version != 2 && version != 3)
+    if (version != 1 && version != 2 && version != 3 && version != 4)
     {
         return false;
     }
@@ -27,7 +27,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
     String parsedName = json["name"].as<String>();
     std::vector<ControlBlock> parsedBlocks;
 
-    if (version == 2 || version == 3)
+    if (version == 2 || version == 3 || version == 4)
     {
         JsonArrayConst blocks = json["controlBlocks"].as<JsonArrayConst>();
 
@@ -142,7 +142,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
 
                     if (condition.inputIndex < 1) return false;
                     if (condition.inputIndex == LYNRA_PLC_RTC_INPUT) {
-                        if (version != 3 || !readRtcCondition(conditionJson["rtc"],condition.rtc))
+                        if (version < 3 || !readRtcCondition(conditionJson["rtc"],condition.rtc))
                             return false;
                     } else if (!conditionJson["rtc"].isNull()) return false;
 
@@ -234,6 +234,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     }
                     else
                     {
+                        if (version == 4 && !actionJson["outputIndex"].is<int>()) return false;
                         action.outputIndex = actionJson["outputIndex"] | 1;
 
                         if (action.outputIndex < 1)
@@ -275,7 +276,8 @@ bool ControlProgram::fromJson(JsonVariantConst json)
                     action.timerRetrigger = actionJson["timerRetrigger"] | false;
                     action.virtualStart = actionJson["virtualStart"] | false;
                     action.stopwatchTimeBase = actionJson["stopwatchTimeBase"] | "seconds";
-                    if (action.type == ControlActionType::UpDownCounter || action.type == ControlActionType::HoursCounter || action.type == ControlActionType::ThresholdTrigger) action.resetInputIndex = actionJson["resetInputIndex"] | 3;
+                    if ((action.type == ControlActionType::UpDownCounter || action.type == ControlActionType::HoursCounter || action.type == ControlActionType::ThresholdTrigger) &&
+                        actionJson["resetInputIndex"].isNull()) action.resetInputIndex = 3;
                     if (action.type == ControlActionType::OnDelay || action.type == ControlActionType::OffDelay) { action.timerTHMs = action.type == ControlActionType::OnDelay ? action.timerTMs : 0; action.timerTLMs = action.type == ControlActionType::OffDelay ? action.timerTMs : 0; action.timerTMs = 0; action.type = ControlActionType::OnOffDelay; }
 
                 }
@@ -287,6 +289,7 @@ bool ControlProgram::fromJson(JsonVariantConst json)
         }
     }
     // Bu aşamada yalnızca üst seviye alanları doğruluyoruz.
+    formatVersion = version;
     name = std::move(parsedName);
     controlBlocks = std::move(parsedBlocks);
     return true;
@@ -295,6 +298,10 @@ bool ControlProgram::fromJson(JsonVariantConst json)
 bool ControlProgram::validate(String &error) const
 {
     error = "";
+    if (formatVersion < 1 || formatVersion > 4) {
+        error = "Unsupported program format";
+        return false;
+    }
 
     std::vector<String> ruleIds;
 
@@ -341,10 +348,10 @@ bool ControlProgram::validate(String &error) const
                         if (c.trigger != ConditionTrigger::RisingEdge) return false;
                         startup = true;
                     } else if (c.inputIndex == LYNRA_PLC_RTC_INPUT) {
-                        if ((c.trigger != ConditionTrigger::HighLevel && c.trigger != ConditionTrigger::LowLevel) ||
+                        if (formatVersion < 3 || (c.trigger != ConditionTrigger::HighLevel && c.trigger != ConditionTrigger::LowLevel) ||
                             !validRtcBinding(c.rtc)) return false;
                         hasRtc = true;
-                    } else if (c.inputIndex < 1 || c.inputIndex > 4) return false;
+                    } else if (!ProgramSignal::source(formatVersion, c.inputIndex)) return false;
                 }
                 return true;
             };
@@ -387,10 +394,26 @@ bool ControlProgram::validate(String &error) const
                     return false;
                 }
                 if (action.type != ControlActionType::Delay &&
-                    (action.outputIndex < 1 ||
-                     action.outputIndex > 4))
+                    !ProgramSignal::target(formatVersion, action.outputIndex))
                 {
                     error = "Invalid output: " + rule.id;
+                    return false;
+                }
+
+                const bool resetUsed = action.type == A::OnOffDelay ||
+                    action.type == A::UpDownCounter || action.type == A::HoursCounter ||
+                    action.type == A::StopwatchTimer ||
+                    (action.type == A::EdgeWipingRelay && action.timerRepeat);
+                if ((resetUsed && !ProgramSignal::source(formatVersion, action.resetInputIndex, true)) ||
+                    (action.type == A::UpDownCounter &&
+                     (!ProgramSignal::source(formatVersion, action.counterInputIndex) ||
+                      !ProgramSignal::source(formatVersion, action.directionInputIndex, true))) ||
+                    (action.type == A::HoursCounter &&
+                     (!ProgramSignal::source(formatVersion, action.hoursEnableInputIndex) ||
+                      !ProgramSignal::source(formatVersion, action.hoursResetAllInputIndex, true))) ||
+                    (action.type == A::ThresholdTrigger &&
+                     !ProgramSignal::source(formatVersion, action.thresholdInputIndex))) {
+                    error = "Invalid function source: " + rule.id;
                     return false;
                 }
 

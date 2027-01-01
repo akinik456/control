@@ -10,3 +10,5 @@ add_test(rtc_engine "C:/control/lynra_control/native/build-windows/test_rtc_engi
 set_tests_properties(rtc_engine PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;31;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")
 add_test(onoff_retrigger_modes "C:/control/lynra_control/native/build-windows/test_onoff_retrigger_modes.exe")
 set_tests_properties(onoff_retrigger_modes PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;35;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")
+add_test(iqm "C:/control/lynra_control/native/build-windows/test_iqm.exe")
+set_tests_properties(iqm PROPERTIES  _BACKTRACE_TRIPLES "C:/control/lynra_control/native/CMakeLists.txt;39;add_test;C:/control/lynra_control/native/CMakeLists.txt;0;")

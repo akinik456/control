@@ -22,22 +22,26 @@ class AiProgramPage extends StatefulWidget {
 
 class _AiProgramPageState extends State<AiProgramPage> {
   final _prompt = TextEditingController();
+  final _scroll = ScrollController();
+  // This is page-lifetime memory only. Never saved in preferences/Firestore.
+  final List<AiConversationMessage> _history = [];
+  Map<String, dynamic>? _lastDraftContext;
   AiProgramResult? _result;
   AiProgramQuota? _quota;
   String? _error;
-  String? _submittedPrompt;
   bool _busy = false;
   bool _opening = false;
 
   bool get _sameAccount =>
       FirebaseAuth.instance.currentUser?.uid == widget.expectedUid;
-  bool get _promptChanged => _prompt.text.trim() != _submittedPrompt;
+  bool get _promptChanged => _prompt.text.trim().isNotEmpty;
   bool get _quotaExhausted => _quota != null &&
       _quota!.remaining == 0 &&
       DateTime.now().isBefore(_quota!.resetAt);
 
   @override
   void dispose() {
+    _scroll.dispose();
     _prompt.dispose();
     super.dispose();
   }
@@ -53,17 +57,23 @@ class _AiProgramPageState extends State<AiProgramPage> {
     setState(() {
       _busy = true;
       _error = null;
-      _result = null;
-      _submittedPrompt = text;
     });
     try {
       final result = await AiProgramService.generate(
         prompt: text,
         expectedUid: widget.expectedUid,
+        history: List.of(_history),
+        previousDraft: _lastDraftContext,
       );
       if (!mounted) return;
       setState(() {
+        _history.add(AiConversationMessage('user', text));
+        _history.add(AiConversationMessage('assistant', result.message));
+        _prompt.clear();
         _result = result;
+        if (result.program != null) {
+          _lastDraftContext = result.draftContext;
+        }
         _quota = result.quota ?? _quota;
       });
     } on AiProgramException catch (e) {
@@ -77,8 +87,82 @@ class _AiProgramPageState extends State<AiProgramPage> {
         setState(() => _error = 'Program oluşturulamadı.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        _scrollToBottom();
+      }
     }
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  Future<void> _newSession() async {
+    if (_busy || _opening) return;
+    if (_history.isNotEmpty || _prompt.text.trim().isNotEmpty) {
+      final clear = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Yeni Oturum'),
+          content: const Text('Bu sohbetin geçmişi ve hazırlanan YZ taslağı silinecek. '
+              'Editöründeki program ve günlük limitin değişmeyecek.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Yeni Başla')),
+          ],
+        ),
+      );
+      if (!mounted || clear != true) return;
+    }
+    setState(() {
+      _history.clear();
+      _lastDraftContext = null;
+      _prompt.clear();
+      _result = null;
+      _error = null;
+      // Quota deliberately stays unchanged.
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Widget _messageBubble(AiConversationMessage message) {
+    final scheme = Theme.of(context).colorScheme;
+    final isUser = message.role == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Container(
+          margin: EdgeInsets.only(top: 5, bottom: 5,
+            left: isUser ? 24 : 0, right: isUser ? 0 : 24),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isUser ? scheme.primary.withValues(alpha: 0.12)
+                : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(isUser ? 'Sen' : 'YZ',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
+                  color: scheme.primary)),
+              const SizedBox(height: 4),
+              SelectableText(message.content),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openProgram() async {
@@ -175,10 +259,10 @@ class _AiProgramPageState extends State<AiProgramPage> {
                 label: const Text('Editörde Aç'),
               ),
               if (_promptChanged)
-                const Text('Açıklama değişti. Yeni bir program oluştur.'),
+                const Text('Yeni mesajın var. Gönder veya metni temizle.'),
             ] else if (result.status == AiProgramStatus.clarify) ...[
               const SizedBox(height: 8),
-              Text('Yukarıdaki açıklamana eksik bilgileri ekleyip tekrar oluştur.',
+              Text('Sadece eksik bilgileri aşağıya cevap olarak yaz.',
                 style: TextStyle(color: scheme.onSurfaceVariant)),
             ],
           ],
@@ -191,17 +275,38 @@ class _AiProgramPageState extends State<AiProgramPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('YZ ile Program Oluştur')),
+      appBar: AppBar(
+        title: const Text('YZ ile Program'),
+        actions: [
+          TextButton.icon(
+            onPressed: _busy || _opening ? null : _newSession,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Yeni Oturum'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
+              controller: _scroll,
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Ne yapmak istiyorsun?',
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
+                if (_history.isEmpty) ...[
+                  Text('Ne yapmak istiyorsun?',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                ],
+                for (var i = 0; i < _history.length; i++)
+                  // The most recent assistant message is in the result card.
+                  if (_result == null || i != _history.length - 1)
+                    _messageBubble(_history[i]),
+                if (_result != null) ...[
+                  const SizedBox(height: 8),
+                  _resultCard(_result!),
+                ],
+                const SizedBox(height: 12),
                 TextField(
                   controller: _prompt,
                   enabled: !_busy && !_opening,
@@ -209,10 +314,11 @@ class _AiProgramPageState extends State<AiProgramPage> {
                   maxLines: 8,
                   maxLength: 1500,
                   keyboardType: TextInputType.multiline,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: 'Örn. I1 ON ise Q1 5 saniye sonra açılsın; '
-                        'I1 OFF olunca 2 saniye sonra kapansın.',
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    hintText: _history.isEmpty
+                        ? 'Ne yapmak istediğini anlat…'
+                        : 'Cevabını veya istediğin değişikliği yaz…',
                     alignLabelWithHint: true,
                   ),
                   onChanged: (_) => setState(() => _error = null),
@@ -224,7 +330,8 @@ class _AiProgramPageState extends State<AiProgramPage> {
                       ? const SizedBox(width: 18, height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.auto_awesome),
-                  label: Text(_busy ? 'Program oluşturuluyor…' : 'Program Oluştur'),
+                  label: Text(_busy ? 'YZ yanıtlıyor…'
+                      : _history.isEmpty ? 'Program Oluştur' : 'Gönder'),
                 ),
                 if (_quota != null)
                   Padding(
@@ -241,10 +348,6 @@ class _AiProgramPageState extends State<AiProgramPage> {
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: TextStyle(color: scheme.error)),
-                ],
-                if (_result != null) ...[
-                  const SizedBox(height: 12),
-                  _resultCard(_result!),
                 ],
               ],
             ),

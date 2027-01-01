@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/lynra_ble_service.dart';
@@ -151,7 +152,7 @@ class _LiveMonitorPageState extends State<LiveMonitorPage> {
             margin: const EdgeInsets.symmetric(vertical: 5),
             child: Padding(padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Q${action.outputIndex} • ${_functionName(action)}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text('${SignalRef.targetLabel(action.outputIndex)} • ${_functionName(action)}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 Text('Kural ${ri + 1} / Fonksiyon ${ai + 1}', style: Theme.of(context).textTheme.bodySmall),
                 if (params.isNotEmpty) ...[
                   const SizedBox(height: 6),

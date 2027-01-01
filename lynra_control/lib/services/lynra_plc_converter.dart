@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 import 'dart:ffi';
 import '../models/control_program.dart';
 import '../models/control_block.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 /// Converter for LynraControl C Engine v1.0 (11 timer functions only).
 class LynraPlcConverter {
   static List<ControlConditionGroup> collectRules(ControlProgram program) {
+    program.validateSignals();
     final rules = [for (final block in program.controlBlocks) ...block.groups];
     if (rules.length > ControlProgramLimits.maxRules) {
       throw StateError('Maximum ${ControlProgramLimits.maxRules} rules supported; found ${rules.length}');
@@ -32,8 +34,8 @@ class LynraPlcConverter {
       if (source.trigger != ConditionTrigger.risingEdge || source.negated) {
         throw StateError('Startup requires a rising edge');
       }
-    } else if (source.inputIndex < 1 || source.inputIndex > 32) {
-      throw RangeError('Input index must be 1..32');
+    } else if (!SignalRef.isSource(source.inputIndex)) {
+      throw RangeError('Invalid I/Q/M source');
     }
     target.inputIndex = source.inputIndex;
     target.trigger = switch (source.trigger) {
@@ -87,10 +89,10 @@ class LynraPlcConverter {
   final dir = source.directionInputIndex;
   final reset = source.resetInputIndex;
 
-  if (cnt < 1 || cnt > 32 ||
-      dir < 0 || dir > 32 ||
-      reset < 0 || reset > 32) {
-    throw RangeError('Counter input indices must be 0..32; Cnt must be 1..32');
+  if (!SignalRef.isSource(cnt) ||
+      !SignalRef.isSource(dir, optional: true) ||
+      !SignalRef.isSource(reset, optional: true)) {
+    throw RangeError('Invalid counter I/Q/M source');
   }
 
   if ((dir != 0 && dir == cnt) ||
@@ -113,10 +115,10 @@ if (source.type == ControlActionType.hoursCounter) {
   final r = source.resetInputIndex;
   final ral = source.hoursResetAllInputIndex;
 
-  if (en < 1 || en > 32 ||
-      r < 0 || r > 32 ||
-      ral < 0 || ral > 32) {
-    throw RangeError('Hours Counter inputs must be 0..32; EN must be 1..32');
+  if (!SignalRef.isSource(en) ||
+      !SignalRef.isSource(r, optional: true) ||
+      !SignalRef.isSource(ral, optional: true)) {
+    throw RangeError('Invalid hours counter I/Q/M source');
   }
 
   if ((r != 0 && r == en) ||
@@ -129,9 +131,8 @@ debugPrint('CONVERTER HOURS TARGET: ${source.hoursTargetMs}');
   }
 }
 if (source.type == ControlActionType.thresholdTrigger) {
-  if (source.thresholdInputIndex < 1 ||
-      source.thresholdInputIndex > 32) {
-    throw RangeError('Threshold Fre input must be 1..32');
+  if (!SignalRef.isSource(source.thresholdInputIndex)) {
+    throw RangeError('Invalid threshold I/Q/M source');
   }
 
   if (source.thresholdGateMs < 1000 ||
@@ -154,8 +155,8 @@ if (source.type == ControlActionType.thresholdTrigger) {
       throw UnsupportedError('Legacy action not supported by C Engine v1.0: ${source.type.name}');
     }
     if (source.type != ControlActionType.delay &&
-        (source.outputIndex < 1 || source.outputIndex > 32)) {
-      throw RangeError('Output index must be 1..32');
+        !SignalRef.isTarget(source.outputIndex)) {
+      throw RangeError('Invalid Q/M target');
     }
     target.type = switch (source.type) {
       ControlActionType.setOutput => source.outputState ? 18 : 19,
@@ -207,6 +208,12 @@ target.retrigger = (
   source.type == ControlActionType.stairwayTimer
 ) && source.timerRetrigger ? 1 : 0;
 
+if ((source.type == ControlActionType.onOffDelay ||
+     source.type == ControlActionType.stopwatchTimer ||
+     (repeatable && source.timerRepeat)) &&
+    !SignalRef.isSource(source.resetInputIndex, optional: true)) {
+  throw RangeError('Invalid RESET I/Q/M source');
+}
 target.resetInputIndex =
     source.type == ControlActionType.onOffDelay ||
 		source.type == ControlActionType.upDownCounter ||
@@ -355,7 +362,7 @@ if (stopwatchActions.isNotEmpty) {
   final en = source.conditions[0].inputIndex;
   final reset = stopwatchActions.first.resetInputIndex;
 
-  if (reset < 1 || reset > 32 || reset == en) {
+  if (!SignalRef.isSource(reset) || reset == en) {
     throw StateError('Stopwatch RESET must differ from EN');
   }
 
@@ -503,7 +510,7 @@ if (source.conditionGroups.isEmpty &&
   if (repeatable && action.timerRepeat) {
     final reset = action.resetInputIndex;
 
-    if (reset < 1 || reset > 32 ||
+    if (!SignalRef.isSource(reset) ||
         source.conditions.any((c) => c.inputIndex == reset)) {
       throw StateError(
         'RESET must be a valid input different from trigger inputs',

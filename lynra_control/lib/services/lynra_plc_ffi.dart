@@ -267,6 +267,12 @@ int getOutputs(Pointer<Void> engine) {
 
   return nativeGetOutputs(engine);
 }
+int getMarkers(Pointer<Void> engine) {
+  final get = _library.lookupFunction<
+      Uint32 Function(Pointer<Void>),
+      int Function(Pointer<Void>)>('lynra_plc_get_markers');
+  return get(engine);
+}
 int? getCounter(
   Pointer<Void> engine,
   int ruleIndex,

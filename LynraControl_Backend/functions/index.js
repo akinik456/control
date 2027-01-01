@@ -19,6 +19,47 @@ const rtdb = getDatabaseWithUrl(
 const options = {region:'europe-west1', maxInstances:2, concurrency:10, timeoutSeconds:30, cors:['https://lynra.app']};
 const hash = s => createHash('sha256').update(s).digest('hex');
 const codes = db.collection('readRequests');
+// Format 4 uses the Direct44 hardware profile: I1..4, Q1..4 and M1..32.
+// Check address domains before accepting/transferring a v4 program.
+// Full execution/RTC/timer validation remains in the existing engine.
+function validIqMAddresses(program) {
+  if (program.formatVersion !== 4) return true;
+  const marker = n => Number.isInteger(n) && n >= 97 && n <= 128;
+  const physical = n => Number.isInteger(n) && n >= 1 && n <= 4;
+  const source = n => physical(n) || marker(n) ||
+    (Number.isInteger(n) && n >= 65 && n <= 68);
+  const target = n => physical(n) || marker(n);
+  const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const condition = c => object(c) &&
+    (source(c.inputIndex) || c.inputIndex === 33 ||
+      (c.inputIndex === 34 && object(c.rtc)));
+  const action = a => {
+    if (!object(a) || typeof a.type !== 'string') return false;
+    if (a.type !== 'delay' && !target(a.outputIndex)) return false;
+    // Absent/null optional parameters use the firmware's existing defaults.
+    const check = (key, optional) => a[key] == null ||
+      (optional && a[key] === 0) || source(a[key]);
+    const resetUsed = ['onOffDelay', 'onDelay', 'offDelay', 'upDownCounter',
+      'hoursCounter', 'stopwatchTimer'].includes(a.type) ||
+      (a.type === 'edgeWipingRelay' && a.timerRepeat === true);
+    if (resetUsed && !check('resetInputIndex', true)) return false;
+    if (a.type === 'upDownCounter' &&
+        (!check('counterInputIndex', false) || !check('directionInputIndex', true))) return false;
+    if (a.type === 'hoursCounter' &&
+        (!check('hoursEnableInputIndex', false) || !check('hoursResetAllInputIndex', true))) return false;
+    if (a.type === 'thresholdTrigger' && !check('thresholdInputIndex', false)) return false;
+    return true;
+  };
+  if (!Array.isArray(program.controlBlocks) || !program.controlBlocks.length) return false;
+  return program.controlBlocks.every(b => object(b) && Array.isArray(b.groups) &&
+    b.groups.every(g => object(g) &&
+      (g.conditions == null || (Array.isArray(g.conditions) && g.conditions.every(condition))) &&
+      (g.conditionGroups == null || (Array.isArray(g.conditionGroups) &&
+        g.conditionGroups.every(s => object(s) && Array.isArray(s.conditions) &&
+          s.conditions.length > 0 && s.conditions.every(condition)))) &&
+      Array.isArray(g.actions) && g.actions.every(action)));
+}
+
 class Failure extends Error { constructor(status,message){super(message);this.status=status;} }
 function endpoint(fn){return onRequest(options,async(req,res)=>{
   res.set('Cache-Control','no-store');
@@ -48,7 +89,7 @@ exports.submitReadProgram=endpoint(async req=>{
  await limit('submit:'+req.ip,10,15*60000);const code=codeOf(req);const {token,programJson}=req.body;
  if(typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token)||typeof programJson!=='string'||Buffer.byteLength(programJson)>32768)throw new Failure(400,'Invalid program or token');
  let p;try{p=JSON.parse(programJson);}catch{throw new Failure(400,'Invalid JSON');}
- if(!p||![2,3].includes(p.formatVersion)||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
+ if(!p||![2,3,4].includes(p.formatVersion)||!validIqMAddresses(p)||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
  await db.runTransaction(async t=>{const ref=codes.doc(code);const s=await t.get(ref);const d=s.data();if(!active(d)||d.tokenHash!==hash(token))throw new Failure(403,'Code or token invalid');
  const dest=db.collection('users').doc(d.ownerId).collection('programs').doc('read_'+d.requestId);
  t.create(dest,{name:p.name,program:p,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});t.update(ref,{used:true,tokenHash:FieldValue.delete(),completedAt:FieldValue.serverTimestamp()});});return {ok:true};
@@ -97,7 +138,7 @@ exports.submitReadLink = endpoint(async req => {
   let p;
   try { p = JSON.parse(programJson); }
   catch { throw new Failure(400, 'Invalid JSON'); }
-  if (!p || ![2, 3].includes(p.formatVersion) || typeof p.name !== 'string' ||
+  if (!p || ![2, 3, 4].includes(p.formatVersion) || !validIqMAddresses(p) || typeof p.name !== 'string' ||
       p.name.length > 256 || !Array.isArray(p.controlBlocks) ||
       !p.controlBlocks.length) throw new Failure(400, 'Invalid program format');
   const programHash = hash(programJson);
@@ -629,7 +670,8 @@ exports.syncDeviceProgram = endpoint(async req => {
     }
 
     if (!program ||
-        ![2, 3].includes(program.formatVersion) ||
+        ![2, 3, 4].includes(program.formatVersion) ||
+        !validIqMAddresses(program) ||
         typeof program.name !== 'string' ||
         !Array.isArray(program.controlBlocks)) {
       throw new Failure(400, 'Invalid program format');

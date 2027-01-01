@@ -1,3 +1,4 @@
+import '../models/signal_ref.dart';
 
 import 'dart:ffi';
 import 'package:ffi/ffi.dart';
@@ -32,6 +33,7 @@ class LynraNativeEngine {
     }
 
     try {
+      if (program.hasIqM) _plc.getMarkers(_engine);
       final rules = LynraPlcConverter.collectRules(program);
       final buffer = calloc<LynraRule>(rules.length == 0 ? 1 : rules.length);
 
@@ -140,6 +142,9 @@ class LynraNativeEngine {
 
   bool output(int index) {
     if (_disposed) throw StateError('PLC engine disposed');
+    if (SignalRef.isMarker(index)) {
+      return (_plc.getMarkers(_engine) & (1 << (index - 97))) != 0;
+    }
     if (index < 1 || index > 32) return false;
 
     return (_plc.getOutputs(_engine) & (1 << (index - 1))) != 0;

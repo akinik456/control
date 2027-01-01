@@ -11,6 +11,12 @@ extern "C" {
 #define LYNRA_PLC_RTC_INPUT 34 /* RTC binding marker, never a physical input */
 #define LYNRA_PLC_STARTUP_INPUT 33 /* One-shot boot event, not a physical input */
 #define LYNRA_PLC_MAX_OUTPUTS 32
+#define LYNRA_PLC_MAX_MARKERS 32
+/* Encoded references: physical I and legacy Q targets keep indices 1..32.
+   Source Q: 65..96; M source/target: 97..128. 33/34 stay startup/RTC.
+   Q/M are sampled from the preceding completed scan, not physical feedback. */
+#define LYNRA_PLC_SOURCE_Q(n) (64u + (n))
+#define LYNRA_PLC_MARKER(n) (96u + (n))
 #define LYNRA_PLC_MAX_RULES 32
 #define LYNRA_PLC_MAX_CONDITIONS 4
 #define LYNRA_PLC_MAX_ACTIONS 8
@@ -41,7 +47,7 @@ typedef struct { LynraExprOp op; uint8_t condition_index; } LynraExprToken;
 typedef struct {
  LynraActionType type;
  uint8_t output_index;
- uint8_t follow_input_index; /* FOLLOW: 1..32; WAIT: unused */
+ uint8_t follow_input_index; /* FOLLOW: encoded I/Q/M source; WAIT: unused */
  uint32_t t_ms, th_ms, tl_ms;
  uint32_t warning_before_ms, warning_off_ms;
  uint8_t n;
@@ -217,6 +223,8 @@ bool lynra_plc_get_action_info(
     size_t *action_count);
 uint32_t lynra_plc_get_inputs(const LynraPlcEngine *engine);
 uint32_t lynra_plc_get_outputs(const LynraPlcEngine *engine);
+/* Logical M1..M32, never included in physical outputs. Reset clears all M. */
+uint32_t lynra_plc_get_markers(const LynraPlcEngine *engine);
 bool lynra_plc_get_action_state(const LynraPlcEngine *engine, size_t rule_index,
                                 size_t action_index, LynraExecutionState *state);
 bool lynra_plc_get_rule_state(const LynraPlcEngine *engine, size_t rule_index,

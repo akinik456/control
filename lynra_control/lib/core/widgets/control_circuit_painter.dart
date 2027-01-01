@@ -1,3 +1,4 @@
+import '../../models/signal_ref.dart';
 import 'package:flutter/material.dart';
 import '../../models/control_block.dart';
 
@@ -111,7 +112,7 @@ _Node? _conditionChain(List<InputCondition> conditions,
   _Node leaf(InputCondition c) {
     final input = _Node(c.isRtc
         ? '${c.rtc!.label} ${c.trigger == ConditionTrigger.lowLevel ? "DIŞ" : "İÇ"}'
-        : c.isStartup ? 'BAŞLANGIÇ' : 'I${c.inputIndex} ${c.expectedState ? "ON" : "OFF"}');
+        : c.isStartup ? 'BAŞLANGIÇ' : '${SignalRef.sourceLabel(c.inputIndex)} ${c.expectedState ? "ON" : "OFF"}');
     return c.negated ? _Node('DEĞİL', input) : input;
   }
   var result = leaf(conditions.first);
@@ -287,7 +288,7 @@ class _FbdPainter extends CustomPainter {
         final qX = actionX + 118.0;
         canvas.drawLine(Offset(actionX + 94, y), Offset(qX, y), wire);
         _block(canvas, Rect.fromLTWH(qX, y - 18, 56, 36),
-            'Q${action.outputIndex}', outputColor);
+            '${SignalRef.targetLabel(action.outputIndex)}', outputColor);
       }
       final duration = _actionDuration(action);
       if (duration != null) {
