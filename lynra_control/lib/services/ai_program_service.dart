@@ -57,6 +57,8 @@ class AiProgramResult {
   final ControlProgram? program;
   final AiProgramQuota? quota;
   final Map<String, dynamic>? draftContext;
+  final int repairAttempts;
+  final List<String> repairDiagnostics;
 
   const AiProgramResult({
     required this.status,
@@ -64,6 +66,8 @@ class AiProgramResult {
     required this.program,
     required this.quota,
     this.draftContext,
+    this.repairAttempts = 0,
+    this.repairDiagnostics = const [],
   });
 }
 
@@ -101,7 +105,7 @@ class AiProgramService {
       case 'SESSION_INVALID':
         return 'Oturum geçmişi geçersiz. Yeni oturum aç.';
       case 'INVALID_DRAFT':
-        return 'Üretilen program doğrulanamadı. İsteğini daha açık yazıp tekrar dene.';
+        return 'Üretilen program doğrulanamadı. Geçersiz taslak açılmadı.';
       case 'AI_CONFIG':
       case 'AI_UNAVAILABLE':
       case 'AI_INVALID':
@@ -200,12 +204,12 @@ class AiProgramService {
           'Content-Type': 'application/json',
         },
         body: jsonEncode(body),
-      ).timeout(const Duration(seconds: 100));
+      ).timeout(const Duration(seconds: 250));
     } on AiProgramException {
       rethrow;
     } on TimeoutException {
       throw const AiProgramException(
-          'Yanıt zamanında alınamadı. Bir istek hakkı kullanılmış olabilir.');
+          'Yanıt zamanında alınamadı. Bir veya daha fazla istek hakkı kullanılmış olabilir.');
     } on FirebaseAuthException {
       throw const AiProgramException('Oturum doğrulanamadı. Tekrar giriş yap.');
     } catch (_) {
@@ -225,9 +229,26 @@ class AiProgramService {
       // The HTTP status below still provides a safe error message.
     }
     final quota = AiProgramQuota.fromJson(data?['quota']);
+    final rawRepairs = data?['repairAttempts'];
+    final repairAttempts = rawRepairs is int && rawRepairs >= 0 && rawRepairs <= 2
+        ? rawRepairs : 0;
     if (response.statusCode != 200) {
-      throw AiProgramException(
-        _errorMessage(response.statusCode, data?['code']), quota: quota);
+      var message = _errorMessage(response.statusCode, data?['code']);
+      if (data?['code'] == 'INVALID_DRAFT') {
+        final diagnostic = data?['diagnostic'];
+        if (diagnostic is Map) {
+          final location = diagnostic['location'];
+          final detail = diagnostic['message'];
+          if (location is String && location.length <= 180 &&
+              detail is String && detail.length <= 500) {
+            message += '\n$location: $detail';
+          }
+        }
+        if (repairAttempts > 0) {
+          message += '\n$repairAttempts otomatik düzeltme denendi.';
+        }
+      }
+      throw AiProgramException(message, quota: quota);
     }
     if (data == null || data['message'] is! String ||
         (data['message'] as String).trim().isEmpty || quota == null) {
@@ -264,12 +285,28 @@ class AiProgramService {
         ? Map<String, dynamic>.from(rawContext)
         : null;
 
+    final repairDiagnostics = <String>[];
+    final rawDiagnostics = data['repairDiagnostics'];
+    if (rawDiagnostics is List && rawDiagnostics.length <= 2) {
+      for (final entry in rawDiagnostics) {
+        if (entry is! Map) continue;
+        final location = entry['location'];
+        final detail = entry['message'];
+        if (location is String && location.length <= 180 &&
+            detail is String && detail.length <= 500) {
+          repairDiagnostics.add('$location: $detail');
+        }
+      }
+    }
+
     return AiProgramResult(
       status: status,
       message: (data['message'] as String).trim(),
       program: program,
       quota: quota,
       draftContext: draftContext,
+      repairAttempts: repairAttempts,
+      repairDiagnostics: repairDiagnostics,
     );
   }
 }

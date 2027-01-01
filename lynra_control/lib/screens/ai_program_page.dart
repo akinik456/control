@@ -243,6 +243,19 @@ class _AiProgramPageState extends State<AiProgramPage> {
             ]),
             const SizedBox(height: 8),
             Text(result.message),
+            if (result.repairAttempts > 0)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text('${result.repairAttempts} otomatik düzeltme denendi.',
+                  style: TextStyle(color: scheme.onSurfaceVariant)),
+                children: [
+                  for (final detail in result.repairDiagnostics)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(detail),
+                    ),
+                ],
+              ),
             if (program != null && rules != null) ...[
               const Divider(height: 24),
               Text(program.name, style: Theme.of(context).textTheme.titleMedium),
@@ -330,7 +343,7 @@ class _AiProgramPageState extends State<AiProgramPage> {
                       ? const SizedBox(width: 18, height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.auto_awesome),
-                  label: Text(_busy ? 'YZ yanıtlıyor…'
+                  label: Text(_busy ? 'YZ oluşturuyor ve doğruluyor…'
                       : _history.isEmpty ? 'Program Oluştur' : 'Gönder'),
                 ),
                 if (_quota != null)
