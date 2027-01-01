@@ -1160,8 +1160,6 @@ if (selected == 'threshold') {
     });
   }
 
-  void _analogLocalOnly() => ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Analog programlar şimdilik yerel kayıt ve simülatörde destekleniyor.')));
 
   Future<void> _editAnalogSettings() async {
     final result = await editAnalogInputSettings(context, channel: 1,
@@ -2587,9 +2585,9 @@ String _ruleSummary(ControlConditionGroup rule) {
   _program.name = _name.text.trim();
 
   final name = _program.name;
-  final programJson = jsonEncode(_program.toJson());
-
   try {
+    _program.validateForTransfer();
+    final programJson = jsonEncode(_program.toJson());
     final doc = FirebaseFirestore.instance
         .collection('sharedPrograms')
         .doc();
@@ -2656,7 +2654,7 @@ String _ruleSummary(ControlConditionGroup rule) {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Link oluşturulamadı: $e'),
+        content: Text(e is FormatException ? 'Program hatalı: ${e.message}' : 'Link oluşturulamadı: $e'),
       ),
     );
   }
@@ -3593,7 +3591,6 @@ Future<void> _saveToLocal({
   }
 
   Future<void> _saveToCloud({bool asNew = false, String? newName}) async {
-    if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
     if (_cloudSaving) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -3982,12 +3979,18 @@ _storageActionButton(
         ]),
         Row(children: [
           Expanded(child: _storageActionButton('Link Oluştur', Icons.link_outlined, () {
-            if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
             setState(() => _programActionsOpen = false);
             _createShareLink();
           })),
           Expanded(child: _storageActionButton('Cihaza Program Gönder', Icons.upload_outlined, () {
-            if (_program.requiresAnalogFormat) { _analogLocalOnly(); return; }
+            try {
+              _program.validateForTransfer();
+            } on FormatException catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Program hatalı: ${e.message}'),
+                  duration: const Duration(seconds: 5)));
+              return;
+            }
             setState(() => _programActionsOpen = false);
             _program.name = _name.text.trim();
             Navigator.of(context).push(MaterialPageRoute<void>(

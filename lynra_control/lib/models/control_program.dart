@@ -123,6 +123,44 @@ class ControlProgram {
     }
   }
 
+  /// Device transfer preflight, separate from ordinary draft save and simulation.
+  /// Firmware remains the final authority for executable programs.
+  void validateForTransfer() {
+    final rules = controlBlocks.expand((b) => b.groups).toList();
+    if (rules.isEmpty) {
+      throw const FormatException('Programda en az bir kural olmalı.');
+    }
+    final ids = <String>{};
+    for (var i = 0; i < rules.length; i++) {
+      final rule = rules[i];
+      final label = 'Kural ${i + 1}';
+      if (rule.id.isEmpty || !ids.add(rule.id)) {
+        throw FormatException('$label: Kural kimliği geçersiz veya tekrar ediyor.');
+      }
+      if (rule.effectiveConditionCount == 0 ||
+          rule.conditionGroups.any((g) => g.conditions.isEmpty)) {
+        throw FormatException('$label: EĞER koşulu eksik.');
+      }
+      if (rule.actions.isEmpty) {
+        throw FormatException('$label: İSE işlemi eksik.');
+      }
+      if (rule.onDelayMs < 0 || rule.offDelayMs < 0) {
+        throw FormatException('$label: Gecikme değeri negatif olamaz.');
+      }
+    }
+    validateSignals();
+    if (requiresAnalogFormat) {
+      if (_analogInputs.keys.any((c) => c != 1) ||
+          analogChannels.any((c) => c != 1)) {
+        throw const FormatException('Cihaz yalnızca A1 analog girişini destekliyor.');
+      }
+      if (analogInput(1) == null) {
+        throw const FormatException(
+          'A1 ölçeklendirme ayarı eksik. Editörde Analog giriş ayarları bölümünden giriş tipi, minimum, maksimum ve birimi tanımlayın.');
+      }
+    }
+  }
+
   Map<String, dynamic> toJson() => {
         'formatVersion': requiresAnalogFormat ? 5 : hasIqM ? 4 : hasRtc ? 3 : 2,
         'name': name,

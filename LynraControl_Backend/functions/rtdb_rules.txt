@@ -62,7 +62,7 @@
           ".write": "auth != null && newData.exists() && root.child('deviceOwners').child($deviceId).val() === auth.uid && root.child('devices').child($deviceId).child('config').child('monitoringEnabled').val() === true",
           ".validate": "newData.hasChildren(['state', 'inputs', 'outputs', 'manual', 'uptimeMs', 'lastSeen'])",
           "state": {
-            ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2)"
+            ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
           },
           "inputs": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
@@ -93,6 +93,48 @@
           },
           "cloudOutputMask": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295 && newData.val() % 1 === 0"
+          },
+          "analogA1": {
+            ".validate": "newData.hasChildren(['version', 'configured', 'ready', 'present', 'valid', 'type', 'decimals', 'minimum', 'maximum', 'unit', 'raw', 'scaled']) && (newData.child('present').val() === false || (newData.child('configured').val() === true && newData.child('ready').val() === true)) && (newData.child('valid').val() === false || newData.child('present').val() === true) && (newData.child('configured').val() === false || newData.child('minimum').val() !== newData.child('maximum').val()) && (newData.child('present').val() === true || newData.child('raw').val() === 0) && (newData.child('valid').val() === true || newData.child('scaled').val() === 0) && (newData.child('valid').val() === false || ((newData.child('type').val() === 0 && newData.child('raw').val() >= 0 && newData.child('raw').val() <= 10000000) || (newData.child('type').val() === 1 && newData.child('raw').val() >= 4000 && newData.child('raw').val() <= 20000)))",
+            "version": {
+              ".validate": "newData.isNumber() && newData.val() === 1"
+            },
+            "configured": {
+              ".validate": "newData.isBoolean()"
+            },
+            "ready": {
+              ".validate": "newData.isBoolean()"
+            },
+            "present": {
+              ".validate": "newData.isBoolean()"
+            },
+            "valid": {
+              ".validate": "newData.isBoolean()"
+            },
+            "type": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.val() % 1 === 0"
+            },
+            "decimals": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6 && newData.val() % 1 === 0"
+            },
+            "minimum": {
+              ".validate": "newData.isNumber() && newData.val() >= -1000000000000000 && newData.val() <= 1000000000000000 && newData.val() % 1 === 0"
+            },
+            "maximum": {
+              ".validate": "newData.isNumber() && newData.val() >= -1000000000000000 && newData.val() <= 1000000000000000 && newData.val() % 1 === 0"
+            },
+            "unit": {
+              ".validate": "newData.isString() && newData.val().matches(/^[\\s\\S]{0,48}$/)"
+            },
+            "raw": {
+              ".validate": "newData.isNumber() && newData.val() >= -2147483648 && newData.val() <= 2147483647 && newData.val() % 1 === 0"
+            },
+            "scaled": {
+              ".validate": "newData.isNumber() && newData.val() >= -1000000000000000 && newData.val() <= 1000000000000000 && newData.val() % 1 === 0"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "commands": {

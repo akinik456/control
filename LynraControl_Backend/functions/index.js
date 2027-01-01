@@ -23,7 +23,34 @@ const codes = db.collection('readRequests');
 // Check address domains before accepting/transferring a v4 program.
 // Full execution/RTC/timer validation remains in the existing engine.
 function validIqMAddresses(program) {
-  if (program.formatVersion !== 4) return true;
+  if (program.formatVersion !== 4 && program.formatVersion !== 5) return true;
+  const analogVersion = program.formatVersion === 5;
+  const bounds = 1000000000000000;
+  const micro = n => Number.isSafeInteger(n) && Math.abs(n) <= bounds;
+  const unitOK = u => typeof u === 'string' && u.length <= 16 && !u.includes('\u0000') &&
+    [...u].every(ch => { const c=ch.codePointAt(0); return c<0xD800 || c>0xDFFF; });
+  let config = null;
+  if (program.analogInputs != null) {
+    if (!analogVersion || !Array.isArray(program.analogInputs) || program.analogInputs.length !== 1) return false;
+    config = program.analogInputs[0];
+    if (!config || config.channel !== 1 || !['voltage','current'].includes(config.type) ||
+        !micro(config.engineeringMin) || !micro(config.engineeringMax) ||
+        config.engineeringMin === config.engineeringMax || !unitOK(config.unit) ||
+        !Number.isInteger(config.decimals) || config.decimals < 0 || config.decimals > 6) return false;
+  }
+  if (analogVersion && !config) return false;
+  const analogOK = c => {
+    if (!analogVersion || !config || c.trigger !== 'highLevel' || c.expectedState !== true ||
+        (c.negated != null && c.negated !== false) || c.rtc != null) return false;
+    const a = c.analog;
+    if (!a || a.channel !== 1 || a.unit !== config.unit ||
+        !micro(a.low) || !micro(a.high) || !micro(a.hysteresis) || a.hysteresis < 0) return false;
+    const h=a.hysteresis, lo=a.low, hi=a.high;
+    if (['ge','gt','le','lt'].includes(a.op)) return hi===0 && micro(lo-h) && micro(lo+h);
+    if (a.op==='between') return hi>lo && micro(lo-h) && micro(hi+h);
+    if (a.op==='outside') return hi>lo && h<=Math.floor((hi-lo)/2);
+    return false;
+  };
   const marker = n => Number.isInteger(n) && n >= 97 && n <= 128;
   const physical = n => Number.isInteger(n) && n >= 1 && n <= 4;
   const source = n => physical(n) || marker(n) ||
@@ -31,8 +58,9 @@ function validIqMAddresses(program) {
   const target = n => physical(n) || marker(n);
   const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const condition = c => object(c) &&
-    (source(c.inputIndex) || c.inputIndex === 33 ||
-      (c.inputIndex === 34 && object(c.rtc)));
+    (c.inputIndex === 35 ? analogOK(c) :
+      (c.analog == null && (source(c.inputIndex) || c.inputIndex === 33 ||
+        (c.inputIndex === 34 && object(c.rtc)))));
   const action = a => {
     if (!object(a) || typeof a.type !== 'string') return false;
     if (a.type !== 'delay' && !target(a.outputIndex)) return false;
@@ -50,6 +78,15 @@ function validIqMAddresses(program) {
     if (a.type === 'thresholdTrigger' && !check('thresholdInputIndex', false)) return false;
     return true;
   };
+  const ruleAnalogOK = g => {
+    if (!analogVersion) return true;
+    const direct = g.conditions || [], groups = g.conditionGroups || [];
+    const conditions = direct.concat(...groups.map(s => s.conditions));
+    const hasAnalog = conditions.some(c => c.inputIndex === 35);
+    if (!hasAnalog) return true;
+    return !(direct.length && groups.length) && !g.actions.some(a =>
+      a.virtualStart === true || ['upDownCounter','hoursCounter','thresholdTrigger'].includes(a.type));
+  };
   if (!Array.isArray(program.controlBlocks) || !program.controlBlocks.length) return false;
   return program.controlBlocks.every(b => object(b) && Array.isArray(b.groups) &&
     b.groups.every(g => object(g) &&
@@ -57,7 +94,7 @@ function validIqMAddresses(program) {
       (g.conditionGroups == null || (Array.isArray(g.conditionGroups) &&
         g.conditionGroups.every(s => object(s) && Array.isArray(s.conditions) &&
           s.conditions.length > 0 && s.conditions.every(condition)))) &&
-      Array.isArray(g.actions) && g.actions.every(action)));
+      Array.isArray(g.actions) && g.actions.every(action) && ruleAnalogOK(g)));
 }
 
 class Failure extends Error { constructor(status,message){super(message);this.status=status;} }
@@ -89,7 +126,7 @@ exports.submitReadProgram=endpoint(async req=>{
  await limit('submit:'+req.ip,10,15*60000);const code=codeOf(req);const {token,programJson}=req.body;
  if(typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token)||typeof programJson!=='string'||Buffer.byteLength(programJson)>32768)throw new Failure(400,'Invalid program or token');
  let p;try{p=JSON.parse(programJson);}catch{throw new Failure(400,'Invalid JSON');}
- if(!p||![2,3,4].includes(p.formatVersion)||!validIqMAddresses(p)||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
+ if(!p||![2, 3, 4, 5].includes(p.formatVersion)||!validIqMAddresses(p)||typeof p.name!=='string'||p.name.length>256||!Array.isArray(p.controlBlocks)||!p.controlBlocks.length)throw new Failure(400,'Invalid program format');
  await db.runTransaction(async t=>{const ref=codes.doc(code);const s=await t.get(ref);const d=s.data();if(!active(d)||d.tokenHash!==hash(token))throw new Failure(403,'Code or token invalid');
  const dest=db.collection('users').doc(d.ownerId).collection('programs').doc('read_'+d.requestId);
  t.create(dest,{name:p.name,program:p,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});t.update(ref,{used:true,tokenHash:FieldValue.delete(),completedAt:FieldValue.serverTimestamp()});});return {ok:true};
@@ -138,7 +175,7 @@ exports.submitReadLink = endpoint(async req => {
   let p;
   try { p = JSON.parse(programJson); }
   catch { throw new Failure(400, 'Invalid JSON'); }
-  if (!p || ![2, 3, 4].includes(p.formatVersion) || !validIqMAddresses(p) || typeof p.name !== 'string' ||
+  if (!p || ![2, 3, 4, 5].includes(p.formatVersion) || !validIqMAddresses(p) || typeof p.name !== 'string' ||
       p.name.length > 256 || !Array.isArray(p.controlBlocks) ||
       !p.controlBlocks.length) throw new Failure(400, 'Invalid program format');
   const programHash = hash(programJson);
@@ -670,7 +707,7 @@ exports.syncDeviceProgram = endpoint(async req => {
     }
 
     if (!program ||
-        ![2, 3, 4].includes(program.formatVersion) ||
+        ![2, 3, 4, 5].includes(program.formatVersion) ||
         !validIqMAddresses(program) ||
         typeof program.name !== 'string' ||
         !Array.isArray(program.controlBlocks)) {

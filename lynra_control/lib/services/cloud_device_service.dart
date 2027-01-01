@@ -537,7 +537,7 @@ Stream<int> watchServerTimeOffset() {
         throw StateError('PROGRAM_INTEGRITY');
       }
       final json = jsonDecode(text);
-      if (json is! Map<String, dynamic> || (json['formatVersion'] != 2 && json['formatVersion'] != 3 && json['formatVersion'] != 4)) {
+      if (json is! Map<String, dynamic> || ![2, 3, 4, 5].contains(json['formatVersion'])) {
         throw StateError('PROGRAM_INTEGRITY');
       }
       final program = ControlProgram.fromJson(json);

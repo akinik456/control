@@ -31,6 +31,9 @@ static uint32_t lastAnalogFault = 0;
 // Acquisition parameters copied only after a successful native load.
 static uint8_t analogType = LYNRA_ANALOG_4_20MA;
 static int64_t analogMin = 0, analogMax = 0;
+static bool analogConfigured = false;
+static uint8_t analogDecimals = 0;
+static char analogUnit[49] = {};
 static bool benchAnalogValid = false;
 static int32_t benchAnalogRaw = 0;
 
@@ -260,6 +263,29 @@ bool plcTestSetAnalogRaw(bool valid, int32_t raw) {
     (void)valid; (void)raw;
     return false;
 #endif
+}
+bool plcReadAnalogSnapshot(PlcAnalogSnapshot &s) {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000)) != pdTRUE) return false;
+    expireTestLocked();
+    s = PlcAnalogSnapshot{};
+    s.configured = analogConfigured;
+    s.used = programHasAnalog;
+    s.test = testSession.mode() == PlcTestMode::Program;
+    s.hardwareReady = analogHardwareReady();
+#if defined(LYNRA_ANALOG_BENCH) && LYNRA_ANALOG_BENCH
+    s.benchEnabled = true;
+#endif
+    if (s.configured) {
+        s.type = analogType; s.decimals = analogDecimals;
+        s.minimum = analogMin; s.maximum = analogMax;
+        memcpy(s.unit, analogUnit, sizeof(s.unit));
+        if (s.test && benchAnalogValid) {
+            s.present = true; s.raw = benchAnalogRaw;
+            s.valid = lynra_analog_scale_raw(analogType, s.raw, analogMin, analogMax, &s.scaled);
+            if (!s.valid) s.scaled = 0;
+        }
+    }
+    xSemaphoreGive(plcMutex); return true;
 }
 bool plcTestSetOutput(uint8_t index,bool on) {
     if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000))!=pdTRUE)return false;
@@ -623,6 +649,10 @@ bool plcLoadProgram(const ControlProgram &program)
             analogType = program.analogInput.type;
             analogMin = program.analogInput.engineeringMin;
             analogMax = program.analogInput.engineeringMax;
+            analogConfigured = program.analogInput.configured;
+            analogDecimals = program.analogInput.decimals;
+            memset(analogUnit, 0, sizeof(analogUnit));
+            if (analogConfigured) strncpy(analogUnit, program.analogInput.unit.c_str(), sizeof(analogUnit)-1);
             clearAnalogBenchLocked();
             lastAnalogFault = 0;
             lastRtcFault = 0;

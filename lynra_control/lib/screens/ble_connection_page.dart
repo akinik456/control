@@ -222,6 +222,12 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                 FilledButton(
                   onPressed: canCommand && widget.program != null
                       ? () async {
+                          try {
+                            widget.program!.validateForTransfer();
+                          } on FormatException catch (e) {
+                            _message('Program hatalı: ${e.message}');
+                            return;
+                          }
                           final stopAfter = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => SimpleDialog(
@@ -231,7 +237,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                                   onPressed: () => Navigator.pop(ctx, true),
                                   child: Text(tr('Test için yükle (STOP)', 'Upload for testing (STOP)')),
                                 ),
-                                SimpleDialogOption(
+                                if (widget.program?.requiresAnalogFormat != true) SimpleDialogOption(
                                   onPressed: () => Navigator.pop(ctx, false),
                                   child: Text(tr('Yükle ve çalıştır (RUN)', 'Upload and run (RUN)')),
                                 ),
@@ -245,7 +251,8 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                               ? (stopAfter
                                   ? tr('Program doğrulandı. Cihaz STOP durumunda.', 'Program verified. Device is in STOP.')
                                   : tr('Program başarıyla cihaza gönderildi.', 'Program successfully sent to the device.'))
-                              : tr('Program gönderimi doğrulanamadı.', 'Program transfer could not be confirmed.'));
+                              : (_ble.programTransferError ??
+                                  tr('Program gönderimi doğrulanamadı.', 'Program transfer could not be confirmed.')));
                         }
                       : null,
                   child: const Text('Cihaza Program Gönder'),
@@ -255,7 +262,7 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                   children: [
                     Expanded(
                       child: FilledButton(
-                        onPressed: canCommand ? () => _ble.sendPlcCommand(0x20) : null,
+                        onPressed: canCommand && widget.program?.hasAnalog != true ? () => _ble.sendPlcCommand(0x20) : null,
                         child: const Text('RUN'),
                       ),
                     ),

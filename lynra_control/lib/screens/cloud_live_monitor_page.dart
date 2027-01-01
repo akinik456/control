@@ -9,6 +9,7 @@ import '../services/cloud_device_service.dart';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/control_program.dart';
+import '../models/analog_input_settings.dart';
 import '../models/control_block.dart';
 
 class CloudLiveMonitorPage extends StatefulWidget {
@@ -84,6 +85,43 @@ class _CloudLiveMonitorPageState
     } finally {
       if (mounted) setState(() => _readingProgram = false);
     }
+  }
+
+  Widget _analogCard(Map raw, bool online, int? state) {
+    final a = raw['analogA1'];
+    final configured = a is Map && a['version'] == 1 && a['configured'] == true;
+    if (!configured && _deviceProgram?.requiresAnalogFormat != true) return const SizedBox.shrink();
+    String message = 'Analog ölçüm bekleniyor';
+    String value = '—';
+    if (!online) {
+      message = 'Cihaz çevrimdışı';
+    } else if (state == 3) {
+      message = 'Program testi — test sinyali buluta aktarılmaz';
+    } else if (configured && a is Map) {
+      try {
+        final type = a['type'], decimals = a['decimals'];
+        final lo = a['minimum'], hi = a['maximum'], unit = a['unit'];
+        if (type is! int || type < 0 || type > 1 || decimals is! int ||
+            lo is! int || hi is! int || unit is! String) throw const FormatException('A1');
+        final settings = AnalogInputSettings(type: AnalogInputType.values[type],
+          engineeringMin: lo, engineeringMax: hi, unit: unit, decimals: decimals);
+        settings.validate();
+        message = settings.summary;
+        final sample = a['raw'], scaled = a['scaled'];
+        if (a['ready'] != true) {
+          message += '\nFiziksel ölçüm hazır değil';
+        } else if (a['present'] != true || a['valid'] != true ||
+            sample is! int || scaled is! int || !settings.acceptsRaw(sample) ||
+            scaled.abs() > 1000000000000000) {
+          message += '\nAnalog sinyal geçersiz';
+        } else {
+          message += '\n${settings.rawText(sample)} ${settings.rawUnit}';
+          value = '${settings.formatValue(scaled)} ${settings.unit}'.trim();
+        }
+      } catch (_) { message = 'Analog ölçüm bilgisi geçersiz'; }
+    }
+    return Card(child: ListTile(title: const Text('Analog giriş A1'),
+      subtitle: Text(message), trailing: Text(value)));
   }
 
   Object? _liveError;
@@ -543,7 +581,7 @@ final online = age != null &&
           final im = raw['cloudInputMask'];
           final om = raw['cloudOutputMask'];
           final hasPermissions = ic is int && ic >= 0 && ic <= 32 && oc is int && oc >= 0 && oc <= 32 && im is int && om is int;
-          final canControl = online && hasPermissions && (im != 0 || om != 0) && state != 1;
+          final canControl = online && hasPermissions && (im != 0 || om != 0) && (state == 0 || state == 2);
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -627,6 +665,7 @@ final online = age != null &&
                   ),
                 ],
               ),
+              _analogCard(raw, online, state),
               const Divider(height: 28),
               Text(
   age == null

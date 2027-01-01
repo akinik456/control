@@ -85,3 +85,13 @@ bool plcTestSetOutput(uint8_t index,bool on);
 
 // Raw test signal (uA/uV). Only commissioning Program mode with bench build.
 bool plcTestSetAnalogRaw(bool valid, int32_t raw);
+
+// Atomic A1 observation. Test-injected values are explicitly identified.
+struct PlcAnalogSnapshot {
+    bool configured, used, present, valid, test, benchEnabled, hardwareReady;
+    uint8_t type, decimals;
+    int32_t raw;
+    int64_t scaled, minimum, maximum;
+    char unit[49];
+};
+bool plcReadAnalogSnapshot(PlcAnalogSnapshot &snapshot);

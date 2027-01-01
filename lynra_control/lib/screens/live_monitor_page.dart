@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/lynra_ble_service.dart';
 import '../models/control_program.dart';
+import '../models/analog_device_snapshot.dart';
 import '../models/control_block.dart';
 
 class LiveMonitorPage extends StatefulWidget {
@@ -16,6 +17,8 @@ class _LiveMonitorPageState extends State<LiveMonitorPage> {
   final LynraBleService _ble = LynraBleService();
 
   ControlProgram? _deviceProgram;
+  AnalogDeviceSnapshot? _analog;
+  DateTime? _lastAnalogPoll;
   String? _readError;
   bool _readStarted = false;
 
@@ -51,6 +54,16 @@ class _LiveMonitorPageState extends State<LiveMonitorPage> {
       final keys = _actionKeys;
       final key = keys.isEmpty ? null : keys[_actionCursor++ % keys.length];
       await _ble.requestIo(action: key);
+      if (_deviceProgram?.requiresAnalogFormat == true && !_ble.commandBusy &&
+          (_lastAnalogPoll == null || DateTime.now().difference(_lastAnalogPoll!).inSeconds >= 1)) {
+        _lastAnalogPoll = DateTime.now();
+        final link = _ble.connectedRx;
+        AnalogDeviceSnapshot? observation;
+        try { observation = await _ble.readAnalogSnapshot(); } catch (_) {}
+        if (mounted && _ble.isConnected && identical(link, _ble.connectedRx)) {
+          setState(() { _analog = observation; });
+        }
+      }
     } finally {
       _polling = false;
     }
@@ -258,6 +271,8 @@ void initState() {
       }
       if (!_ble.isConnected) {
         _deviceProgram = null;
+        _analog = null;
+        _lastAnalogPoll = null;
         _readError = null;
         _readStarted = false;
         _actionCursor = 0;
@@ -400,7 +415,9 @@ void initState() {
           )),
           const SizedBox(width: 8),
           Expanded(child: FilledButton(
-            onPressed: canCommand && _ble.plcStatus == 'STOP' ? () => _ble.sendPlcCommand(0x20) : null,
+            onPressed: canCommand && _ble.plcStatus == 'STOP' &&
+                (_deviceProgram?.hasAnalog != true || _analog?.hardwareReady == true)
+                ? () => _ble.sendPlcCommand(0x20) : null,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),
             child: const Text('RUN'),
           )),
@@ -469,6 +486,17 @@ void initState() {
           ])),
         ]),
         const Divider(height: 28),
+        if (_deviceProgram?.requiresAnalogFormat == true) ...[
+          Card(child: ListTile(
+            title: const Text('Analog giriş A1'),
+            subtitle: Text(_analog?.test == true ? 'Program testi aktif' :
+              _analog == null ? 'Ölçüm okunamadı' :
+              _analog!.valid ? _analog!.rawText :
+              'Analog sinyal geçersiz; fiziksel ölçüm hazır değil.'),
+            trailing: Text(_analog?.test == false ? (_analog?.valueText ?? '—') : '—'),
+          )),
+          const SizedBox(height: 8),
+        ],
         Text('Fonksiyonlar', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         if (_deviceProgram != null) ...[

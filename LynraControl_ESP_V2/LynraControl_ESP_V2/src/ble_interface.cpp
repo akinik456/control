@@ -4,6 +4,7 @@
 #include <atomic>
 #include <mbedtls/platform_util.h>
 #include "device_api.h"
+#include "plc_manager.h"
 #include "device_identity.h"
 #include "device_config.h"
 #include "modbus_slave.h"
@@ -447,6 +448,32 @@ static void processPacket(const std::string& value)
             ((uint32_t)data[19] << 16) |
             ((uint32_t)data[20] << 24);
 
+        // A1 read-only snapshot: separate from the unchanged 31-byte B1 response.
+        if (type == 0xBE) {
+            const uint16_t n=uint16_t(data[21]) | (uint16_t(data[22])<<8);
+            PlcAnalogSnapshot s{};
+            const bool allowed=n==0 && DeviceConfig::hardwareReady() &&
+                !restartPending && !fwReady && !FirmwareUpdate::active() && !DeviceApi::programActive() &&
+                (DeviceAccess::currentLock()==Lock::None ||
+                 (DeviceAccess::currentLock()==Lock::Test && DeviceAccess::lockOwner()==BLE_CHANNEL));
+            uint8_t reply[81]={};
+            size_t size=1;
+            if (allowed && plcReadAnalogSnapshot(s)) {
+                reply[0]=1;
+                reply[1]=(s.configured?1:0)|(s.used?2:0)|(s.present?4:0)|(s.valid?8:0)|
+                    (s.test?16:0)|(s.benchEnabled?32:0)|(s.hardwareReady?64:0);
+                reply[2]=s.type; reply[3]=s.decimals;
+                const uint32_t raw=static_cast<uint32_t>(s.raw);
+                for(unsigned j=0;j<4;++j) reply[4+j]=raw>>(8*j);
+                const uint64_t fields[]={static_cast<uint64_t>(s.scaled),
+                    static_cast<uint64_t>(s.minimum),static_cast<uint64_t>(s.maximum)};
+                for(unsigned i=0;i<3;++i) for(unsigned j=0;j<8;++j) reply[8+i*8+j]=fields[i]>>(8*j);
+                reply[32]=strlen(s.unit);
+                memcpy(reply+33,s.unit,reply[32]); size=33+reply[32];
+            }
+            sendReadFrame(0xBF,seq,reply,size);
+            unlockAccess();return;
+        }
         // Separate commissioning wire protocol. Only the BLE owner can mutate it.
         if (type == 0xB0 || type == 0xB2 || type == 0xB4 || type == 0xB6 || type == 0xB8 || type == 0xBC) {
             const uint16_t n=uint16_t(data[21]) | (uint16_t(data[22])<<8);

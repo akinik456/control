@@ -11,6 +11,7 @@ import '../models/control_program.dart';
 import '../models/display_settings.dart';
 import '../models/rtc_settings.dart';
 import '../models/commissioning_snapshot.dart';
+import '../models/analog_device_snapshot.dart';
 
 class LynraBleService extends ChangeNotifier {
   static final LynraBleService instance = LynraBleService._();
@@ -265,7 +266,7 @@ class LynraBleService extends ChangeNotifier {
     type == 0x9A ||
     type == 0xA1 ||
     type == 0xA3 ||
-    type == 0xA5 || type == 0xB1) {
+    type == 0xA5 || type == 0xB1 || type == 0xBF) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -1021,6 +1022,39 @@ Future<bool> setRs232Events(bool enabled) async {
       _withCommissioning((rx) =>
         _commissioningRequest(rx, 0xB6, [index, on ? 1 : 0]));
 
+  Future<AnalogDeviceSnapshot> _analogRequest(BluetoothCharacteristic rx) async {
+    _checkCommissioningLink(rx);
+    if ((connectedDevice?.mtuNow ?? 23) < 111) {
+      throw StateError('Analog BLE MTU < 111');
+    }
+    final seq = nextSeq++;
+    final response = Completer<List<int>>();
+    _readSeq = seq;
+    _readType = 0xBF;
+    _readResponse = response;
+    try {
+      await rx.write(buildFrame(0xBE, seq, [])).timeout(const Duration(seconds: 2));
+      final data = await response.future.timeout(const Duration(seconds: 2));
+      _checkCommissioningLink(rx);
+      return AnalogDeviceSnapshot.decode(data);
+    } finally {
+      _readSeq = null;
+      _readType = null;
+      _readResponse = null;
+    }
+  }
+
+  Future<AnalogDeviceSnapshot> readAnalogSnapshot() => _withCommissioning(_analogRequest);
+
+  Future<CommissioningSnapshot> setCommissioningAnalogRaw(bool valid, int raw) =>
+      _withCommissioning((rx) {
+        if (raw < -2147483648 || raw > 2147483647) {
+          throw const FormatException('Analog ham değer sınır dışında.');
+        }
+        return _commissioningRequest(rx, 0xBC,
+          [valid ? 1 : 0, for (var i = 0; i < 4; i++) (raw >> (8*i)) & 255]);
+      });
+
   Future<CommissioningSnapshot> endCommissioning() =>
       _withCommissioning((rx) async {
         // B8 is only accepted for an active session. If already expired,
@@ -1662,42 +1696,66 @@ Future<int> readWifiState() async {
     }
   }
 
+  String? programTransferError;
+
   Future<bool> sendProgram(ControlProgram? program, {bool stopAfter = false}) async {
+    programTransferError = null;
+    bool fail(String message) {
+      programTransferError = message;
+      debugPrint('PROGRAM SEND ERROR: $message');
+      return false;
+    }
     final rx = connectedRx;
     if (!isConnected || rx == null || program == null ||
-        commandBusy || pendingAck != null) return false;
+        commandBusy || pendingAck != null) return fail('Cihaz hazır değil veya başka bir işlem sürüyor.');
+    String stage = 'Program kontrolü';
     _update(() => commandBusy = true);
     try {
+      program.validateForTransfer();
+      stage = 'BLE bağlantısı';
       while (_ioResponse != null || _readResponse != null) {
-        if (!isConnected || connectedRx != rx || _disposed) return false;
+        if (!isConnected || connectedRx != rx || _disposed) return fail('BLE bağlantısı kesildi.');
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      if (!isConnected || connectedRx != rx || _disposed) return false;
-      if (stopAfter) {
-        final current = await _commissioningRequest(rx, 0xB0, []);
-        if (current.mode != CommissioningMode.idle) return false;
+      if (!isConnected || connectedRx != rx || _disposed) return fail('BLE bağlantısı kesildi.');
+      if (program.requiresAnalogFormat) {
+        stage = 'Analog firmware desteği';
+        // Check capability before touching flash on an older firmware.
+        await _analogRequest(rx);
+        stopAfter = true;
       }
+      if (stopAfter) {
+        stage = 'Test oturumu kontrolü';
+        final current = await _commissioningRequest(rx, 0xB0, []);
+        if (current.mode != CommissioningMode.idle) return fail('Önce aktif test oturumunu sonlandırın.');
+      }
+      stage = 'Program boyutu ve biçimi';
       final programBytes = utf8.encode(jsonEncode(program.toJson()));
       debugPrint('REAL PROGRAM SIZE: ${programBytes.length} bytes');
       if (programBytes.isEmpty || programBytes.length > 32768) {
         debugPrint('PROGRAM SIZE INVALID');
-        return false;
+        return fail('Program boyutu geçersiz (en fazla 32 KB).');
       }
       final programCRC = calculateCRC32(programBytes);
       final beginPayload = <int>[
         for (int i = 0; i < 4; i++) (programBytes.length >> (8 * i)) & 0xFF,
         for (int i = 0; i < 4; i++) (programCRC >> (8 * i)) & 0xFF,
       ];
+      stage = 'Program aktarımı başlangıcı';
       var seq = nextSeq++;
-      if (!await sendWithAck(rx, buildFrame(stopAfter ? 0xBA : 0x10, seq, beginPayload), seq)) return false;
+      if (!await sendWithAck(rx, buildFrame(stopAfter ? 0xBA : 0x10, seq, beginPayload), seq)) {
+        return fail('Cihaz yüklemeyi başlatamadı. Bağlantıyı ve manuel/test modunu kontrol edin.');
+      }
+      stage = 'Program paketleri';
       for (int offset = 0; offset < programBytes.length; offset += 200) {
         final end = offset + 200 < programBytes.length
             ? offset + 200
             : programBytes.length;
         seq = nextSeq++;
         final chunk = programBytes.sublist(offset, end);
-        if (!await sendWithAck(rx, buildFrame(0x11, seq, chunk), seq)) return false;
+        if (!await sendWithAck(rx, buildFrame(0x11, seq, chunk), seq)) return fail('Program paketinin alındığı doğrulanamadı.');
       }
+      stage = 'Programın cihaza kaydedilmesi';
       seq = nextSeq++;
       final endSeq = seq;
       final statusResult = Completer<int>();
@@ -1707,16 +1765,17 @@ Future<int> readWifiState() async {
         final ok = await sendWithAck(rx, buildFrame(0x12, endSeq, []), endSeq);
         if (!ok) {
           debugPrint('PROGRAM END: ACK NOT RECEIVED - RESULT UNKNOWN');
-          return false;
+          return fail('Program sonu doğrulanamadı. Cihazdaki programı geri okuyup kontrol edin.');
         }
         // ACK confirms frame reception, not successful program activation.
         final result = await statusResult.future.timeout(const Duration(seconds: 3));
         if (stopAfter && result == 0) {
+          stage = 'Cihazdaki programın geri okunması';
           final info = await _requestProgramPacket(rx, 0x40, []);
-          if (info.length != 8) return false;
+          if (info.length != 8) return fail('Cihazdaki program bilgisi okunamadı.');
           final header = ByteData.sublistView(Uint8List.fromList(info));
           if (header.getUint32(0, Endian.little) != programBytes.length ||
-              header.getUint32(4, Endian.little) != programCRC) return false;
+              header.getUint32(4, Endian.little) != programCRC) return fail('Cihazdaki program gönderilen programla aynı değil. Program kabul edilmemiş olabilir.');
           for (int offset = 0; offset < programBytes.length; offset += 200) {
             final chunk = await _requestProgramPacket(rx, 0x42,
                 [for (var i = 0; i < 4; i++) (offset >> (8*i)) & 255]);
@@ -1724,13 +1783,14 @@ Future<int> readWifiState() async {
             if (chunk.length != count + 4 ||
                 ByteData.sublistView(Uint8List.fromList(chunk)).getUint32(0, Endian.little) != offset ||
                 !listEquals(chunk.sublist(4), programBytes.sublist(offset, offset + count))) {
-              return false;
+              return fail('Cihazdan geri okunan program gönderilen programla uyuşmuyor.');
             }
           }
+          stage = 'STOP ve fiziksel çıkış kontrolü';
           final test = await _commissioningRequest(rx, 0xB0, []);
           if (!test.hold || test.mode != CommissioningMode.idle ||
               test.physicalOutputs != 0 ||
-              await _commissioningStatus(rx, 0x31) != 0) return false;
+              await _commissioningStatus(rx, 0x31) != 0) return fail('STOP ve çıkışların kapalı olduğu doğrulanamadı. Cihazı kontrol edin.');
           debugPrint('PROGRAM LOAD + READBACK SUCCESS: STOP HOLD');
           return true;
         }
@@ -1739,19 +1799,23 @@ Future<int> readWifiState() async {
           return true;
         } else {
           debugPrint('PROGRAM LOAD FAILED: PLC STATUS=$result');
+          return fail('Beklenen PLC durumu doğrulanamadı. Cihazdaki programı kontrol edin.');
         }
       } on TimeoutException {
         debugPrint('PROGRAM END: STATUS TIMEOUT - RESULT UNKNOWN');
+        return fail('$stage: Cihaz yanıtı zaman aşımına uğradı. Programı geri okuyun.');
       } finally {
         pendingStatusSeq = null;
         pendingStatus = null;
       }
+    } on FormatException catch (e) {
+      return fail('$stage: ${e.message}');
     } catch (e) {
-      debugPrint('PROGRAM SEND ERROR: $e');
+      debugPrint('PROGRAM SEND DETAIL: $e');
+      return fail('$stage doğrulanamadı. Cihaz bağlantısını ve durumunu kontrol edin.');
     } finally {
       if (!_disposed) _update(() => commandBusy = false);
     }
-    return false;
   }
 
   @override

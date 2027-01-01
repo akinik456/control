@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme/app_preferences.dart';
 import '../models/commissioning_snapshot.dart';
+import '../models/analog_device_snapshot.dart';
 import '../services/lynra_ble_service.dart';
 
 class CommissioningPage extends StatefulWidget {
@@ -16,6 +17,25 @@ class _CommissioningPageState extends State<CommissioningPage>
   final _ble = LynraBleService.instance;
   late final Object? _connection;
   CommissioningSnapshot? _snapshot;
+  AnalogDeviceSnapshot? _analog;
+  bool? _analogSupported;
+
+  Future<void> _readAnalog() async {
+    if (_analogSupported == false) return;
+    try {
+      final a = await _ble.readAnalogSnapshot();
+      if (!mounted || !_sameLink) return;
+      _analogSupported = true;
+      final old = _analog;
+      if (old != null && old.flags == a.flags && old.raw == a.raw && old.scaled == a.scaled &&
+          old.settings?.summary == a.settings?.summary && old.settings?.decimals == a.settings?.decimals) return;
+      setState(() { _analog = a; });
+    } catch (_) {
+      if (!mounted) return;
+      if (_analogSupported == null) _analogSupported = false;
+      if (_analog != null) setState(() { _analog = null; });
+    }
+  }
   CommissioningMode _mode = CommissioningMode.idle;
   Timer? _timer;
   Future<void>? _operation;
@@ -49,6 +69,7 @@ class _CommissioningPageState extends State<CommissioningPage>
     if (!_sameLink) {
       _timer?.cancel();
       _snapshot = null;
+      _analog = null;
       _uncertain = true;
       _message = tr('Bağlantı kesildi. Cihaz test oturumunu sonlandırır.',
           'Connection lost. The device ends the test session.');
@@ -98,6 +119,7 @@ class _CommissioningPageState extends State<CommissioningPage>
       }
       setState(() { _snapshot = s; _message = null; });
       await _ble.requestIo();
+      await _readAnalog();
     });
   }
 
@@ -140,6 +162,7 @@ class _CommissioningPageState extends State<CommissioningPage>
       final s = await _ble.beginCommissioning(mode);
       if (!mounted || !_sameLink) return;
       setState(() { _snapshot = s; _message = null; });
+      if (mode == CommissioningMode.program) await _readAnalog();
       if (!_suspended && !_leaving) {
         _timer?.cancel();
         _timer = Timer.periodic(const Duration(milliseconds: 700), (_) {
@@ -159,6 +182,7 @@ class _CommissioningPageState extends State<CommissioningPage>
       if (!mounted || !_sameLink || _ending != null ||
           _leaving || _suspended) return;
       _accept(s);
+      if (_mode == CommissioningMode.program) await _readAnalog();
     } catch (e) {
       if (mounted) {
         _timer?.cancel();
@@ -196,6 +220,58 @@ class _CommissioningPageState extends State<CommissioningPage>
     setState(() { _snapshot = s; _message = null; });
   }
 
+  Future<void> _editAnalog(AnalogDeviceSnapshot a) async {
+    final settings = a.settings;
+    if (!_canAct || settings == null || !a.used || !a.test || !a.benchEnabled) return;
+    var value = a.present ? settings.rawText(a.raw) : settings.rawText(settings.rawMin);
+    String? error;
+    final result = await showDialog<(bool, int)>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        title: Text('A1 · ${settings.inputLabel}'),
+        content: TextFormField(initialValue: value,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+          decoration: InputDecoration(labelText: tr('Test sinyali', 'Test signal'),
+            suffixText: settings.rawUnit, errorText: error),
+          onChanged: (v) { value = v; }),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Vazgeç', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, (false, 0)),
+            child: Text(tr('Sinyali kes', 'Remove signal'))),
+          FilledButton(onPressed: () {
+            try {
+              final raw = settings.parseRaw(value);
+              if (raw < -2147483648 || raw > 2147483647) throw const FormatException('Aralık dışında');
+              Navigator.pop(ctx, (true, raw));
+            } catch (_) { update(() { error = tr('Geçersiz sayı', 'Invalid number'); }); }
+          }, child: Text(tr('Uygula', 'Apply'))),
+        ],
+      )));
+    if (result == null || !mounted || !_canAct) return;
+    await _execute(() async {
+      if (_mode != CommissioningMode.program) return;
+      final s = await _ble.setCommissioningAnalogRaw(result.$1, result.$2);
+      if (!mounted || !_sameLink) return;
+      _accept(s);
+      await _readAnalog();
+    });
+  }
+
+  Widget _analogCard() {
+    final a = _analog;
+    return _section(tr('Analog giriş A1', 'Analog input A1'), [
+      if (a == null) Text(tr('Ölçüm okunamadı.', 'Measurement unavailable.'))
+      else ...[
+        Text(a.settings?.summary ?? ''),
+        Text('${tr("Test sinyali", "Test signal")}: ${a.test ? a.rawText : "—"}'),
+        Text(a.test && a.valid ? a.valueText : tr('Sinyal geçersiz', 'Invalid signal'),
+          style: TextStyle(color: a.test && a.valid ? Colors.green : Theme.of(context).colorScheme.error)),
+        if (a.test && a.used && a.benchEnabled)
+          OutlinedButton(onPressed: _canAct ? () => _editAnalog(a) : null,
+            child: Text(tr('Test sinyalini değiştir', 'Change test signal'))),
+      ],
+    ]);
+  }
+
   Future<void> _setInput(int index, int source) => _execute(() async {
     if (_mode != CommissioningMode.program) return;
     final s = await _ble.setCommissioningInput(index, source);
@@ -224,7 +300,7 @@ class _CommissioningPageState extends State<CommissioningPage>
           final s = await _ble.endCommissioning();
           if (_sameLink && mounted) {
             setState(() {
-              _snapshot = s; _mode = CommissioningMode.idle;
+              _snapshot = s; _mode = CommissioningMode.idle; _analog = null;
               _uncertain = false;
               _message = s.hold
                   ? tr('Test sona erdi. Cihaz STOP durumunda.',
@@ -393,6 +469,7 @@ class _CommissioningPageState extends State<CommissioningPage>
           ]),
         ),
       ]),
+      if (_analog?.settings != null || (_analogSupported == true && _analog == null)) _analogCard(),
       _section(tr('Program çıkışları (sanal)', 'Program outputs (logical)'), [
         for (var i = 0; i < outputs; i++) _row('Q${i+1}', s.bit(s.logicalOutputs, i)),
       ]),

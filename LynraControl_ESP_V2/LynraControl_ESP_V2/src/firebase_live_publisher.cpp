@@ -9,6 +9,7 @@
 #include "firebase_session.h"
 #include "wifi_config.h"
 #include "device_api.h"
+#include "analog_cloud_snapshot.h"
 #include "firebase_monitor_config.h"
 
 
@@ -87,6 +88,25 @@ void FirebaseLivePublisher_Poll()
     doc["manual"] = snapshot.manual;
     doc["uptimeMs"] = snapshot.uptimeMs;
     doc["lastSeen"][".sv"] = "timestamp";
+
+    // Always replace A1 payload, including when not configured or read fails.
+    // No commissioning samples or test-derived values in remote telemetry.
+    PlcAnalogSnapshot source{};
+    const bool readOK = plcReadAnalogSnapshot(source);
+    const auto a = cloudAnalogSnapshot(source, readOK, snapshot.state);
+    auto analog = doc["analogA1"].to<JsonObject>();
+    analog["version"] = 1;
+    analog["configured"] = a.configured;
+    analog["ready"] = a.hardwareReady;
+    analog["present"] = a.present;
+    analog["valid"] = a.valid;
+    analog["type"] = a.type;
+    analog["decimals"] = a.decimals;
+    analog["minimum"] = a.minimum;
+    analog["maximum"] = a.maximum;
+    analog["unit"] = a.unit;
+    analog["raw"] = a.raw;
+    analog["scaled"] = a.scaled;
 
     String body;
     serializeJson(doc, body);
