@@ -1,5 +1,6 @@
 #pragma once
 #include "device_data.h"
+#include "commissioning_test.h"
 #include "device_config.h"
 #include <Arduino.h>
 #include "models/control_program.h"
@@ -15,9 +16,9 @@ uint8_t plcGetStatus();
 bool plcLoadProgram(const ControlProgram &program);
 bool plcPreflightProgram(const ControlProgram &program);
 
-bool plcBeginProgramming();
+bool plcBeginProgramming(bool runAfter = true);
 void plcAbortProgramming();
-bool plcFinishProgramming();
+bool plcFinishProgramming(bool runAfter = true);
 // Read effective inputs, actual outputs and manual mode.
 bool plcReadIo(uint32_t &inputs, uint32_t &outputs, bool &manual);
 
@@ -73,3 +74,11 @@ struct PlcSystemEventBatch {
     PlcSystemEvent records[10];
 };
 bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch, bool latestOnLoss = false);
+
+// Dedicated commissioning operations, independent of legacy manual controls.
+bool plcTestBegin(PlcTestMode mode);
+bool plcTestEnd();
+bool plcTestActive();
+bool plcTestRead(PlcTestSnapshot &snapshot, bool refresh);
+bool plcTestSetInput(uint8_t index,uint8_t source);
+bool plcTestSetOutput(uint8_t index,bool on);

@@ -413,7 +413,7 @@ static void processPacket(const std::string& value)
 
     const auto* raw = reinterpret_cast<const uint8_t*>(value.data());
     if (LynraProtocol::verifyFrame(raw, value.size()) &&
-        ((raw[16] == 0x10 && value.size() == 35) ||
+        (((raw[16] == 0x10 || raw[16] == 0xBA) && value.size() == 35) ||
          (raw[16] == 0x40 && value.size() == 27))) {
         wifiInterfaceRequestPause();
         transferPause = true;
@@ -447,6 +447,38 @@ static void processPacket(const std::string& value)
             ((uint32_t)data[19] << 16) |
             ((uint32_t)data[20] << 24);
 
+        // Separate commissioning wire protocol. Only the BLE owner can mutate it.
+        if (type == 0xB0 || type == 0xB2 || type == 0xB4 || type == 0xB6 || type == 0xB8) {
+            const uint16_t n=uint16_t(data[21]) | (uint16_t(data[22])<<8);
+            const bool allowed=DeviceConfig::hardwareReady() && !restartPending && !fwReady &&
+                !FirmwareUpdate::active() && !DeviceApi::programActive();
+            bool ok=false;
+            PlcTestSnapshot snapshot{};
+            if (allowed) {
+                if (type==0xB0 && n==0) ok=true;
+                else if (type==0xB2 && n==1 && data[23]>=1 && data[23]<=3)
+                    ok=DeviceApi::testBegin(BLE_CHANNEL,static_cast<PlcTestMode>(data[23]));
+                else if (type==0xB4 && n==2 && data[24]<=2)
+                    ok=DeviceApi::testSetInput(BLE_CHANNEL,data[23],data[24]);
+                else if (type==0xB6 && n==2 && data[24]<=1)
+                    ok=DeviceApi::testSetOutput(BLE_CHANNEL,data[23],data[24]!=0);
+                else if (type==0xB8 && n==0) ok=DeviceApi::testEnd(BLE_CHANNEL);
+                // Only successful commands refresh the test lease.
+                if (ok) ok=DeviceApi::testRead(BLE_CHANNEL,snapshot);
+            }
+            uint8_t reply[31]={uint8_t(ok),static_cast<uint8_t>(snapshot.mode),uint8_t(snapshot.hold)};
+            const uint32_t fields[]={snapshot.physicalInputs,snapshot.effectiveInputs,snapshot.programOutputs,
+                snapshot.physicalOutputs,snapshot.markers,snapshot.forceMask,snapshot.forceValues};
+            for (unsigned i=0;i<7;++i) for(unsigned j=0;j<4;++j)reply[3+i*4+j]=fields[i]>>(8*j);
+            sendReadFrame(0xB1,seq,reply,sizeof(reply));
+            unlockAccess();return;
+        }
+        if (DeviceAccess::currentLock()==Lock::Test &&
+            type!=0x01 && type!=0x31 && type!=0x32 && type!=0x34 && type!=0x44 &&
+            type!=0x21 && type!=0x6C) {
+            unlockAccess();return;
+        }
+
 #if defined(CONFIG_IDF_TARGET_ESP32)
         // Display settings cannot interleave a program, OTA or restart.
         // The existing DeviceAccess mutex serializes worker/timeout/reset.
@@ -458,7 +490,7 @@ static void processPacket(const std::string& value)
                                millis(),allowed,sendReadFrame);
             unlockAccess(); return;
         }
-        if (type == 0x10 || type == 0x51 || type == 0x38)
+        if (type == 0x10 || type == 0xBA || type == 0x51 || type == 0x38)
             DisplayBle::reset();
 #endif
         if (RtcBle::isCommand(type)) {
@@ -835,7 +867,7 @@ if (type == 0x6A)
 
         if (type == 0x01 || type == 0x31 ||
             type == 0x20 || type == 0x21 ||
-            type == 0x10 || type == 0x11 || type == 0x12)
+            type == 0x10 || type == 0xBA || type == 0x11 || type == 0x12)
         {
             Serial.printf("BLE RX: TYPE=0x%02X SEQ=%lu\n",
                           type, (unsigned long)seq);
@@ -854,8 +886,8 @@ if (type == 0x6A)
                 DeviceApi::stop(BLE_CHANNEL);
                 Serial.println("PLC STATE: STOP (BLE)");
             }
-            else if (type == 0x10) {
-                if (value.size()!=35 || !DeviceApi::beginProgram(BLE_CHANNEL,fwU32(data+23),fwU32(data+27))) {
+            else if (type == 0x10 || type == 0xBA) {
+                if (value.size()!=35 || !DeviceApi::beginProgram(BLE_CHANNEL,fwU32(data+23),fwU32(data+27),type==0x10)) {
                     unlockAccess(); return;
                 }
             } else if (type == 0x11) {
@@ -1047,6 +1079,7 @@ static void bleWorkerTask(void*)
                 if (FirmwareUpdate::active()) fwAbort();
                 DeviceApi::clearProgramRead(BLE_CHANNEL);
                 DeviceApi::abortProgram(BLE_CHANNEL);
+                DeviceApi::releaseTest(BLE_CHANNEL);
                 DeviceApi::releaseManual(BLE_CHANNEL);
                 unlockAccess();
                 wifiInterfaceResume();

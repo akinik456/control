@@ -159,17 +159,56 @@ return true;
     bool run(Channel channel)
     {
         Guard g;
-        return g.held && DeviceAccess::canControl(channel) && plcRun();
+        return g.held && DeviceAccess::canControl(channel) &&
+            (!DeviceConfig::commissioningHold() || channel==Channel::Ble) && plcRun();
     }
     bool stop(Channel channel)
     {
         Guard g;
-        if (!g.held || !DeviceAccess::canControl(channel))
-            return false;
+        if (!g.held || channel==Channel::None) return false;
+        if (DeviceAccess::currentLock()==DeviceAccess::Lock::Test) {
+            if (!plcTestEnd()) return false;
+            DeviceAccess::setLock(DeviceAccess::Lock::None,Channel::None);
+            return true;
+        }
+        if (!DeviceAccess::canControl(channel)) return false;
         abortProgram(channel);
         plcStop();
         return plcGetStatus() == 0;
     }
+    static bool testOwned(Channel channel) {
+        return channel==Channel::Ble && DeviceAccess::currentLock()==DeviceAccess::Lock::Test &&
+               DeviceAccess::lockOwner()==channel;
+    }
+    bool testBegin(Channel channel, PlcTestMode mode) {
+        Guard g;
+        if (!g.held || channel!=Channel::Ble || DeviceAccess::currentLock()!=DeviceAccess::Lock::None ||
+            DeviceAccess::manualOwner()!=Channel::None || !plcTestBegin(mode)) return false;
+        DeviceAccess::setLock(DeviceAccess::Lock::Test,channel);
+        return true;
+    }
+    bool testRead(Channel channel, PlcTestSnapshot &snapshot) {
+        Guard g;
+        if (!g.held || channel!=Channel::Ble) return false;
+        const bool owner=testOwned(channel);
+        if (DeviceAccess::currentLock()!=DeviceAccess::Lock::None&&!owner) return false;
+        if (!plcTestRead(snapshot,owner)) return false;
+        if (owner && snapshot.mode==PlcTestMode::None)
+            DeviceAccess::setLock(DeviceAccess::Lock::None,Channel::None);
+        return true;
+    }
+    bool testSetInput(Channel channel,uint8_t index,uint8_t source) {
+        Guard g;return g.held&&testOwned(channel)&&plcTestSetInput(index,source);
+    }
+    bool testSetOutput(Channel channel,uint8_t index,bool on) {
+        Guard g;return g.held&&testOwned(channel)&&plcTestSetOutput(index,on);
+    }
+    bool testEnd(Channel channel) {
+        Guard g;
+        if (!g.held||!testOwned(channel)||!plcTestEnd())return false;
+        DeviceAccess::setLock(DeviceAccess::Lock::None,Channel::None);return true;
+    }
+    void releaseTest(Channel channel) { testEnd(channel); }
     bool setManualMode(Channel channel, bool enabled)
     {
         Guard g;
@@ -177,7 +216,15 @@ return true;
             return false;
         IoSettings settings{};
         if (!DeviceConfig::readIoSettings(settings)) return false;
-        if (!plcSetManualMode(enabled, channel == Channel::Wifi ? settings.cloudInputMask : 0xFFFFFFFFUL, channel == Channel::Wifi ? settings.cloudOutputMask : 0xFFFFFFFFUL))
+        const uint32_t inputMask = channel == Channel::Wifi
+            ? settings.cloudInputMask : 0xFFFFFFFFUL;
+        // BLE and cloud manual inputs already feed the engine. Leave Q
+        // under PLC control until an explicit manual output write; cloud
+        // writes still require the corresponding cloudOutputMask bit.
+        // Serial retains its existing policy.
+        const uint32_t outputMask = (channel == Channel::Ble || channel == Channel::Wifi)
+            ? 0U : 0xFFFFFFFFUL;
+        if (!plcSetManualMode(enabled, inputMask, outputMask))
             return false;
         DeviceAccess::setManualOwner(enabled ? channel : Channel::None);
         return true;
@@ -234,6 +281,8 @@ return true;
     void serviceManualTimeout()
     {
         Guard g;
+        if (g.held && DeviceAccess::currentLock()==DeviceAccess::Lock::Test && !plcTestActive())
+            DeviceAccess::setLock(DeviceAccess::Lock::None,Channel::None);
         if (g.held && DeviceAccess::manualExpired() && plcSetManualMode(false))
             DeviceAccess::setManualOwner(Channel::None);
     }
@@ -255,6 +304,7 @@ return true;
         size_t readSize = 0;
         uint32_t readLastMs = 0;
         bool hasSeq = false;
+        bool uploadRunAfter = true;
         void abortLocked()
         {
             plcAbortProgramming();
@@ -274,16 +324,16 @@ return true;
         Guard g;
         return !g.held || uploadOwner == channel || readOwner == channel;
     }
-    bool beginProgram(Channel channel, uint32_t size, uint32_t crc)
+    bool beginProgram(Channel channel, uint32_t size, uint32_t crc, bool runAfter)
     {
         Guard g;
-        if (!g.held || channel == Channel::None || !size || size > PlcProgramStore::kMaxProgramSize ||
+        if (!g.held || channel == Channel::None || (!runAfter && (channel!=Channel::Ble || DeviceAccess::manualOwner()!=Channel::None)) || !size || size > PlcProgramStore::kMaxProgramSize ||
             (DeviceAccess::currentLock() != DeviceAccess::Lock::None && uploadOwner != channel))
             return false;
         // Allocate before changing PLC state; preserve an existing transfer on failure.
         uint8_t* next = static_cast<uint8_t*>(malloc(size));
         if (!next) return false;
-        if (!plcBeginProgramming()) {
+        if (!plcBeginProgramming(runAfter)) {
             free(next);
             return false;
         }
@@ -292,6 +342,7 @@ return true;
         readOwner = Channel::None;
         readSize = 0;
         uploadOwner = channel;
+        uploadRunAfter = runAfter;
         expectedSize = size;
         expectedCRC = crc;
         received = 0;
@@ -363,7 +414,7 @@ return true;
                 break;
             Serial.println("PROGRAM FLASH COMMIT OK");
             releaseBuffer(); // Raw JSON is no longer needed after commit.
-            ok = plcLoadProgram(program) && plcFinishProgramming();
+            ok = plcLoadProgram(program) && plcFinishProgramming(uploadRunAfter);
 						if (ok)
 {
     memcpy(activeProgramId,

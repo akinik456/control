@@ -3,6 +3,7 @@
 #include "board_pins.h"
 #include "lynra_display.h"
 #include "device_api.h"
+#include "plc_manager.h"
 #include "ble_interface.h"
 #include "wifi_interface.h"
 #include "esp_log.h"
@@ -116,11 +117,12 @@ bool wifiConnected() {
            state == WifiState::CloudOnline;
 }
 
-bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs) {
+bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs, bool &programTest) {
     DeviceApi::LiveSnapshot snapshot{};
     if (!DeviceApi::readLiveSnapshot(snapshot)) return false;
     // PROGRAMMING takes precedence; otherwise show manual mode if active.
     if (snapshot.state == 1) state.mode = LYNRA_PROGRAMMING;
+    else if (snapshot.state == 3) state.mode = LYNRA_TEST;
     else if (snapshot.manual) state.mode = LYNRA_MANUAL;
     else if (snapshot.state == 2) state.mode = LYNRA_RUN;
     else if (snapshot.state == 0) state.mode = LYNRA_STOP;
@@ -129,6 +131,23 @@ bool readDisplayState(lynra_display_state_t &state, uint64_t &uptimeMs) {
     uptimeMs = snapshot.uptimeMs;
     state.inputs = static_cast<uint8_t>(snapshot.inputs & 0x0fU);
     state.outputs = static_cast<uint8_t>(snapshot.outputs & 0x0fU);
+    programTest = false;
+    if (state.mode == LYNRA_TEST) {
+        PlcTestSnapshot test{};
+        // TFT is a passive observer: never refresh the BLE session lease.
+        if (!plcTestRead(test, false) || test.mode == PlcTestMode::None)
+            return false; // session ended between reads; retry next frame
+        if (test.mode == PlcTestMode::Program) {
+            programTest = true;
+            // Only display the engine's effective I and logical Q. The
+            // physical output driver remains inhibited by plc_manager.
+            state.inputs = static_cast<uint8_t>(test.effectiveInputs & 0x0fU);
+            state.outputs = static_cast<uint8_t>(test.programOutputs & 0x0fU);
+        } else {
+            state.inputs = static_cast<uint8_t>(test.physicalInputs & 0x0fU);
+            state.outputs = static_cast<uint8_t>(test.physicalOutputs & 0x0fU);
+        }
+    }
     state.wifi = wifiConnected();
     state.ble = bleIsConnected();
 
@@ -187,14 +206,18 @@ void displayTask(void *) {
         }
         lynra_display_state_t state{};
         uint64_t uptimeMs = 0;
+        bool programTest = false;
         // The API releases its PLC mutex before any SPI calls.
         // If busy, hold the last frame; schedule uses real monotonic time.
-        if (readDisplayState(state, uptimeMs)) {
+        if (readDisplayState(state, uptimeMs, programTest)) {
             if (!haveEpoch || uptimeMs < epochMs) {
                 epochMs = uptimeMs;
                 haveEpoch = true;
             }
-            const lynra_screen_t page = selectPage(active, customReady, uptimeMs - epochMs);
+            // Always show I/Q and TEST during program testing, even if the
+            // saved screen policy is CUSTOM. Normal policy resumes on exit.
+            const lynra_screen_t page = programTest ? LYNRA_SCREEN_STANDARD
+                : selectPage(active, customReady, uptimeMs - epochMs);
             // Read action data only when CUSTOM is about to be drawn.
             esp_err_t err = page == LYNRA_SCREEN_CUSTOM ? updateCustom(active, state.mode) : ESP_OK;
             if (err == ESP_OK) err = lynra_display_update_page(page, &state);

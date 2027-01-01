@@ -286,7 +286,7 @@ bool serviceSystemEvent() {
     const auto &e = batch.records[0];
     int n;
     if (e.type == PlcSystemEventType::State) {
-        const char *state = e.value == 0 ? "STOP" : e.value == 1 ? "PROGRAMMING" : e.value == 2 ? "RUN" : "UNKNOWN";
+        const char *state = e.value == 0 ? "STOP" : e.value == 1 ? "PROGRAMMING" : e.value == 2 ? "RUN" : e.value == 3 ? "TEST" : "UNKNOWN";
         n = snprintf(text, sizeof(text), "EVT SYS SEQ=%llu MS=%llu STATE=%s\r\n",
             (unsigned long long)batch.first, (unsigned long long)e.ms, state);
     } else {
@@ -432,6 +432,7 @@ void handleCommand() {
             case 0: rs232.println("OK STATE=STOP"); break;
             case 1: rs232.println("OK STATE=PROGRAMMING"); break;
             case 2: rs232.println("OK STATE=RUN"); break;
+            case 3: rs232.println("OK STATE=TEST"); break;
             default: rs232.println("ERR STATE"); break;
         }
     } else if (strcmp(line, "GET IO") == 0) {

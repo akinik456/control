@@ -222,13 +222,30 @@ class _BleConnectionPageState extends State<BleConnectionPage> {
                 FilledButton(
                   onPressed: canCommand && widget.program != null
                       ? () async {
-                          final ok = await _ble.sendProgram(widget.program);
+                          final stopAfter = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => SimpleDialog(
+                              title: Text(tr('Program nasıl yüklensin?', 'How to upload?')),
+                              children: [
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(tr('Test için yükle (STOP)', 'Upload for testing (STOP)')),
+                                ),
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text(tr('Yükle ve çalıştır (RUN)', 'Upload and run (RUN)')),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (stopAfter == null || !mounted || !_ble.isConnected) return;
+                          final ok = await _ble.sendProgram(widget.program, stopAfter: stopAfter);
                           if (!mounted) return;
                           _message(ok
-                              ? tr('Program başarıyla cihaza gönderildi.',
-                                  'Program successfully sent to the device.')
-                              : tr('Program gönderimi doğrulanamadı.',
-                                  'Program transfer could not be confirmed.'));
+                              ? (stopAfter
+                                  ? tr('Program doğrulandı. Cihaz STOP durumunda.', 'Program verified. Device is in STOP.')
+                                  : tr('Program başarıyla cihaza gönderildi.', 'Program successfully sent to the device.'))
+                              : tr('Program gönderimi doğrulanamadı.', 'Program transfer could not be confirmed.'));
                         }
                       : null,
                   child: const Text('Cihaza Program Gönder'),

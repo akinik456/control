@@ -955,7 +955,7 @@ const {defineSecret} = require('firebase-functions/params');
 const {createAiHandler} = require('./ai_program');
 const lynraOpenAiKey = defineSecret('LYNRA_OPENAI_API_KEY');
 exports.generateAiProgram = onRequest({
-  ...options, timeoutSeconds:90, memory:'256MiB', concurrency:4,
+  ...options, timeoutSeconds:240, memory:'256MiB', concurrency:4,
   secrets:[lynraOpenAiKey]
 }, createAiHandler({
   db,

@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-typedef enum { LYNRA_RUN, LYNRA_STOP, LYNRA_MANUAL, LYNRA_PROGRAMMING } lynra_mode_t;
+typedef enum { LYNRA_RUN, LYNRA_STOP, LYNRA_MANUAL, LYNRA_PROGRAMMING, LYNRA_TEST } lynra_mode_t;
 #define LYNRA_CLOCK_UNAVAILABLE UINT32_MAX
 typedef struct {
     lynra_mode_t mode;

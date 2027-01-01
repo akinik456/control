@@ -18,7 +18,8 @@ enum class PlcState
 {
     Stop,
     Programming,
-    Run
+    Run,
+    Test
 };
 
 static PlcState plcState = PlcState::Stop;
@@ -66,6 +67,7 @@ bool plcReadSystemEvents(uint64_t cursor, PlcSystemEventBatch &batch, bool lates
 }
 
 static bool manualMode = false;
+static CommissioningTest testSession;
 static DeviceConfig::IoSettings ioSettings{};
 static uint32_t modbusInputs = 0, modbusOutputs = 0;
 static uint32_t manualInputs = 0, manualOutputs = 0;
@@ -77,6 +79,7 @@ static uint32_t mergeBits(uint32_t base, uint32_t values, uint32_t mask) {
 }
 static uint32_t effectiveInputsLocked() {
     uint32_t mask = HardwareProfile::readInputs();
+    if (testSession.active()) return testSession.effective(mask);
     mask = mergeBits(mask, modbusInputs, ioSettings.modbusInputMask);
     return manualMode ? mergeBits(mask, manualInputs, manualInputMask & ~ioSettings.modbusInputMask) : mask;
 }
@@ -84,6 +87,15 @@ static uint32_t actualOutputsLocked() {
     return HardwareProfile::readOutputs();
 }
 static void applyOutputsLocked() {
+    // The only physical output writer: commissioning takes absolute precedence.
+    if (testSession.active()) {
+        HardwareProfile::writeOutputs(testSession.drive(millis()) & allOutputs());
+        return;
+    }
+    if (DeviceConfig::commissioningHold()) {
+        HardwareProfile::writeOutputs(0);
+        return;
+    }
     uint32_t mask = nativeEngine && plcState == PlcState::Run ? lynra_plc_get_outputs(nativeEngine) : 0;
     mask = mergeBits(mask, modbusOutputs, ioSettings.modbusOutputMask);
     if (manualMode) mask = mergeBits(mask, manualOutputs, manualOutputMask & ~ioSettings.modbusOutputMask);
@@ -91,6 +103,7 @@ static void applyOutputsLocked() {
 }
 bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings) {
     if (!DeviceConfig::validIoSettings(settings) || !plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
+    if (testSession.active()) { xSemaphoreGive(plcMutex); return false; }
     modbusInputs &= settings.modbusInputMask & ioSettings.modbusInputMask;
     modbusOutputs &= settings.modbusOutputMask & ioSettings.modbusOutputMask;
     ioSettings = settings;
@@ -100,6 +113,9 @@ bool plcApplyIoSettings(const DeviceConfig::IoSettings &settings) {
 }
 bool plcSetManualMode(bool enabled, uint32_t inputMask, uint32_t outputMask) {
     if (!plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
+    if (testSession.active() || (enabled && DeviceConfig::commissioningHold())) {
+        xSemaphoreGive(plcMutex); return false;
+    }
     if (enabled) {
         inputMask &= allInputs() & ~ioSettings.modbusInputMask;
         outputMask &= allOutputs() & ~ioSettings.modbusOutputMask;
@@ -122,7 +138,7 @@ static bool writeIo(bool output, bool modbus, uint8_t index, bool on) {
     if (index >= (output ? DeviceConfig::kOutputCount : DeviceConfig::kInputCount) || !plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
     const uint32_t bit = 1UL << index;
     const bool owned = ((output ? ioSettings.modbusOutputMask : ioSettings.modbusInputMask) & bit) != 0;
-    const bool accepted = modbus ? owned : manualMode;
+    const bool accepted = !testSession.active() && !DeviceConfig::commissioningHold() && (modbus ? owned : manualMode);
     if (accepted) {
         uint32_t &value = owned ? (output ? modbusOutputs : modbusInputs) : (output ? manualOutputs : manualInputs);
         value = mergeBits(value, on ? bit : 0, bit);
@@ -135,7 +151,7 @@ static bool writeIo(bool output, bool modbus, uint8_t index, bool on) {
 bool plcSetModbusBatch(bool output, uint32_t mask, uint32_t values) {
     if (!mask || !plcMutex || xSemaphoreTake(plcMutex, portMAX_DELAY) != pdTRUE) return false;
     const uint32_t owned = output ? ioSettings.modbusOutputMask : ioSettings.modbusInputMask;
-    const bool accepted = (mask & ~owned) == 0;
+    const bool accepted = !testSession.active() && !DeviceConfig::commissioningHold() && (mask & ~owned) == 0;
     if (accepted) {
         uint32_t &target = output ? modbusOutputs : modbusInputs;
         target = mergeBits(target, values, mask);
@@ -148,6 +164,80 @@ bool plcSetManualInput(uint8_t index, bool on) { return writeIo(false, false, in
 bool plcSetManualOutput(uint8_t index, bool on) { return writeIo(true, false, index, on); }
 bool plcSetModbusInput(uint8_t index, bool on) { return writeIo(false, true, index, on); }
 bool plcSetModbusOutput(uint8_t index, bool on) { return writeIo(true, true, index, on); }
+
+static void endTestLocked() {
+    if (!testSession.active()) return;
+    testSession.end();
+    setStateLocked(PlcState::Stop);
+    if (nativeEngine) lynra_plc_reset(nativeEngine);
+    applyOutputsLocked();
+}
+static void expireTestLocked() {
+    if (testSession.expired(millis())) endTestLocked();
+}
+bool plcTestBegin(PlcTestMode mode) {
+    if (!plcMutex || !DeviceConfig::hardwareReady() ||
+        xSemaphoreTake(plcMutex, pdMS_TO_TICKS(1000)) != pdTRUE) return false;
+    expireTestLocked();
+    bool ok = nativeEngine && plcState == PlcState::Stop && !manualMode &&
+        mode >= PlcTestMode::Inputs && mode <= PlcTestMode::Program &&
+        (mode != PlcTestMode::Program || programLoaded);
+    // Persist before arming any test, so a reset cannot auto-start the program.
+    if (ok) ok=DeviceConfig::setCommissioningHold(true);
+    if (ok) {
+        modbusInputs=modbusOutputs=manualInputs=manualOutputs=0;
+        manualInputMask=manualOutputMask=0;
+        lynra_plc_reset(nativeEngine);
+        lastRtcFault=0;
+        ok=testSession.begin(mode,millis());
+        if (ok) setStateLocked(PlcState::Test);
+        applyOutputsLocked();
+    }
+    xSemaphoreGive(plcMutex);
+    return ok;
+}
+bool plcTestEnd() {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000))!=pdTRUE)return false;
+    endTestLocked();
+    const bool done=!testSession.active();
+    xSemaphoreGive(plcMutex); return done;
+}
+bool plcTestActive() {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(10))!=pdTRUE)return true;
+    expireTestLocked(); const bool result=testSession.active();
+    xSemaphoreGive(plcMutex);return result;
+}
+bool plcTestRead(PlcTestSnapshot &snapshot,bool refresh) {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(10))!=pdTRUE)return false;
+    expireTestLocked();
+    if (refresh && testSession.active()) testSession.touch(millis());
+    snapshot={};
+    snapshot.mode=testSession.mode();
+    snapshot.hold=DeviceConfig::commissioningHold();
+    snapshot.physicalInputs=HardwareProfile::readInputs() & allInputs();
+    snapshot.effectiveInputs=testSession.active()?testSession.effective(snapshot.physicalInputs):snapshot.physicalInputs;
+    snapshot.physicalOutputs=actualOutputsLocked() & allOutputs();
+    snapshot.forceMask=testSession.forceMask();
+    snapshot.forceValues=testSession.forceValues();
+    if (nativeEngine && testSession.mode()==PlcTestMode::Program) {
+        snapshot.programOutputs=lynra_plc_get_outputs(nativeEngine);
+        snapshot.markers=lynra_plc_get_markers(nativeEngine);
+    }
+    xSemaphoreGive(plcMutex);return true;
+}
+bool plcTestSetInput(uint8_t index,uint8_t source) {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000))!=pdTRUE)return false;
+    expireTestLocked();
+    const bool ok=testSession.setInput(index,source,DeviceConfig::kInputCount,millis());
+    xSemaphoreGive(plcMutex);return ok;
+}
+bool plcTestSetOutput(uint8_t index,bool on) {
+    if (!plcMutex || xSemaphoreTake(plcMutex,pdMS_TO_TICKS(1000))!=pdTRUE)return false;
+    expireTestLocked();
+    const bool ok=testSession.setOutput(index,on,DeviceConfig::kOutputCount,millis());
+    if (ok) applyOutputsLocked();
+    xSemaphoreGive(plcMutex);return ok;
+}
 
 using DeviceData::IoEvent;
 static IoEvent ioRing[256];
@@ -305,7 +395,9 @@ static bool plcRunInternal(bool startup)
 
     if (nativeEngine != nullptr &&
         programLoaded &&
-        plcState != PlcState::Programming)
+        plcState != PlcState::Programming && plcState != PlcState::Test &&
+        (!startup || !DeviceConfig::commissioningHold()) &&
+        (startup || DeviceConfig::setCommissioningHold(false)))
     {
         lynra_plc_reset(nativeEngine);
         setStateLocked(PlcState::Run);
@@ -337,6 +429,7 @@ void plcStop()
         return;
     }
 
+    endTestLocked();
     setStateLocked(PlcState::Stop);
 
     if (nativeEngine != nullptr)
@@ -357,7 +450,9 @@ void plcLoop()
     if (xSemaphoreTake(plcMutex, pdMS_TO_TICKS(10)) != pdTRUE)
         return;
 
-    if (nativeEngine != nullptr && plcState == PlcState::Run)
+    expireTestLocked();
+    if (nativeEngine != nullptr && (plcState == PlcState::Run ||
+        (plcState == PlcState::Test && testSession.mode()==PlcTestMode::Program)))
     {
         const uint32_t inputMask = effectiveInputsLocked();
 
@@ -408,6 +503,8 @@ uint8_t plcGetStatus()
         return 1;
     case PlcState::Run:
         return 2;
+    case PlcState::Test:
+        return 3;
     }
     return 0;
 }
@@ -457,7 +554,7 @@ bool plcLoadProgram(const ControlProgram &program)
 
     bool success = false;
 
-    if (nativeEngine != nullptr)
+    if (nativeEngine != nullptr && !testSession.active())
     {
         success = lynra_plc_load_rules_rtc(nativeEngine, rules.data(), rules.size(),
                                           rtcBindings.data(), rtcBindings.size());
@@ -485,7 +582,7 @@ bool plcLoadProgram(const ControlProgram &program)
 
     return success;
 }
-bool plcBeginProgramming()
+bool plcBeginProgramming(bool runAfter)
 {
     if (plcMutex == nullptr)
         return false;
@@ -498,8 +595,10 @@ bool plcBeginProgramming()
 
     bool success = false;
 
-    if (nativeEngine != nullptr)
+    if (nativeEngine != nullptr && !testSession.active() &&
+        (runAfter || (!manualMode && DeviceConfig::setCommissioningHold(true))))
     {
+        if (!runAfter) modbusOutputs=manualOutputs=0;
         setStateLocked(PlcState::Programming);
 
         applyOutputsLocked();
@@ -539,7 +638,7 @@ void plcAbortProgramming()
     recordIoLocked();
     xSemaphoreGive(plcMutex);
 }
-bool plcFinishProgramming()
+bool plcFinishProgramming(bool runAfter)
 {
     if (plcMutex == nullptr)
         return false;
@@ -557,9 +656,10 @@ bool plcFinishProgramming()
         programLoaded)
     {
         lynra_plc_reset(nativeEngine);
-        setStateLocked(PlcState::Run);
-
-        Serial.println("PLC STATE: RUN");
+        const bool run = runAfter && !DeviceConfig::commissioningHold();
+        setStateLocked(run ? PlcState::Run : PlcState::Stop);
+        applyOutputsLocked();
+        Serial.println(run ? "PLC STATE: RUN" : "PLC STATE: STOP");
         success = true;
     }
 

@@ -85,7 +85,7 @@ test('Handler: auth, payload checks, program, clarify, quota, invalid output, pr
   mode='clarify';r=response();await handler(req(),r);assert.equal(r.body.status,'clarify');assert.equal(r.body.program,null);
   mode='invalid';r=response();await handler(req(),r);assert.equal(r.statusCode,422);assert.equal(r.body.program,undefined);
   mode='upstream';r=response();await handler(req(),r);assert.equal(r.statusCode,503);
-  assert.equal(reservations,4);assert.equal(calls,4);
+  assert.equal(reservations,6);assert.equal(calls,6);
 });
 test('Handler: real quota rejection does not call OpenAI',async()=>{
   const db=fakeDb();

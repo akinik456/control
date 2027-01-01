@@ -12,6 +12,7 @@ import 'core/theme/app_theme.dart';
 import 'screens/program_editor_page.dart';
 import 'screens/received_programs_page.dart';
 import 'screens/live_monitor_page.dart';
+import 'screens/commissioning_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/serial_terminal_page.dart';
 import 'screens/modbus_master_page.dart';
@@ -261,7 +262,22 @@ const SizedBox(height: 12),
 									icon: const Icon(Icons.monitor_heart_outlined),
 									label: Text(isTurkish ? 'Bluetooth ile Cihazı İzle' : 'Monitor Device'),
 								),
-								const SizedBox(height: 8),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text(isTurkish ? 'Cihaz Testi' : 'Device Test'),
+                  onPressed: () async {
+                    final ble = LynraBleService.instance;
+                    if (!ble.isConnected) {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) =>
+                        const BleConnectionPage(connectionOnly: true, returnOnConnect: true)));
+                    }
+                    if (!context.mounted || !ble.isConnected) return;
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) =>
+                      const CommissioningPage()));
+                  },
+                ),
+                const SizedBox(height: 8),
 OutlinedButton.icon(
   onPressed: () async {
     final uid = FirebaseAuth.instance.currentUser?.uid;

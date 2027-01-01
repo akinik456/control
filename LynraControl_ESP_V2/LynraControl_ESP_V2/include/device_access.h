@@ -2,7 +2,7 @@
 #include <Arduino.h>
 namespace DeviceAccess {
 enum class Channel : uint8_t { None, Wifi, Ble, Serial };
-enum class Lock : uint8_t { None, Program, Firmware, Restart };
+enum class Lock : uint8_t { None, Program, Firmware, Restart, Test };
 bool init();
 bool take(TickType_t timeout);
 void give();

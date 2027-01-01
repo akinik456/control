@@ -78,15 +78,15 @@ esp_err_t lynra_display_set_rotation(uint8_t rotation) {
     return st7735_set_rotation(rotation);
 }
 static esp_err_t render_standard(const lynra_display_state_t *s) {
-    if(!s || (unsigned)s->mode>LYNRA_PROGRAMMING ||
+    if(!s || (unsigned)s->mode>LYNRA_TEST ||
        (s->seconds_of_day>=86400 && s->seconds_of_day!=LYNRA_CLOCK_UNAVAILABLE))
         return ESP_ERR_INVALID_ARG;
     bool full=!valid;
     valid=false; /* Retry with full redraw if any transfer fails. */
     if(full) TRY(frame());
     if(full || s->mode!=prev.mode) {
-        static const char *names[]={"RUN","STOP","MANUAL","PROG"};
-        static const uint16_t colors[]={GREEN,RED,YELLOW,CYAN};
+        static const char *names[]={"RUN","STOP","MANUAL","PROG","TEST"};
+        static const uint16_t colors[]={GREEN,RED,YELLOW,CYAN,YELLOW};
         TRY(st7735_fill_rect(0,21,st7735_get_width(),25,BG));
         TRY(centered(22,names[s->mode],3,colors[s->mode]));
     }
@@ -271,8 +271,8 @@ static esp_err_t render_custom(const lynra_display_state_t *s) {
         TRY(st7735_fill_rect(4,footer-2,w-8,1,CYAN));
     }
     if(full||s->mode!=custom_prev.mode) {
-        static const char *names[]={"RUN","STOP","MANUAL","PROG"};
-        static const uint16_t colors[]={GREEN,RED,YELLOW,CYAN};
+        static const char *names[]={"RUN","STOP","MANUAL","PROG","TEST"};
+        static const uint16_t colors[]={GREEN,RED,YELLOW,CYAN,YELLOW};
         TRY(st7735_fill_rect(w-43,3,39,12,BG));
         TRY(text(w-5-6*(int)strlen(names[s->mode]),5,names[s->mode],1,colors[s->mode]));
     }
@@ -300,7 +300,7 @@ esp_err_t lynra_display_show(lynra_screen_t page) {
 }
 esp_err_t lynra_display_update_page(lynra_screen_t page,const lynra_display_state_t *s) {
     if((page!=LYNRA_SCREEN_STANDARD && page!=LYNRA_SCREEN_CUSTOM) ||
-       !s || (unsigned)s->mode>LYNRA_PROGRAMMING ||
+       !s || (unsigned)s->mode>LYNRA_TEST ||
        (s->seconds_of_day>=86400 && s->seconds_of_day!=LYNRA_CLOCK_UNAVAILABLE))
         return ESP_ERR_INVALID_ARG;
     // Cache the new state and select the page before rendering once.

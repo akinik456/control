@@ -24,6 +24,7 @@ bool configureHardware() {
 static std::atomic<bool> rs232Events{false};
 static IoSettings ioSettings{};
 static bool ioReady = false;
+static std::atomic<bool> testHold{true};
 static uint32_t channelMask(uint8_t count) {
     return count >= 32 ? UINT32_MAX : (uint32_t(1) << count) - 1;
 }
@@ -51,9 +52,11 @@ bool saveIoSettings(const IoSettings &settings) {
 }
 bool init() {
     ioReady = false;
+    testHold.store(true);
     Preferences prefs;
     if (!prefs.begin("device", false)) return false;
     const bool enabled = prefs.getBool("rs232_events", false);
+    const bool hold = prefs.isKey("test_hold") ? prefs.getUChar("test_hold", 2) != 0 : false;
     IoSettings loaded{};
     bool ok = true;
     if (prefs.isKey("io_settings")) {
@@ -63,9 +66,22 @@ bool init() {
     }
     prefs.end();
     rs232Events.store(enabled);
+    testHold.store(hold || !ok);
     if (ok) ioSettings = loaded;
     ioReady = ok;
     return ok;
+}
+bool commissioningHold() { return testHold.load(); }
+bool setCommissioningHold(bool enabled) {
+    if (!ioReady) return false;
+    if (testHold.load()==enabled) return true;
+    Preferences prefs;
+    if (!prefs.begin("device", false)) return false;
+    const size_t n = prefs.putUChar("test_hold", enabled ? 1 : 0);
+    prefs.end();
+    if(n!=1) return false;
+    testHold.store(enabled);
+    return true;
 }
 bool rs232EventsEnabled() { return rs232Events.load(); }
 // Called under DeviceAccess guard.

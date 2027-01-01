@@ -1,0 +1,478 @@
+[
+  {
+    "name": "start_release_stop",
+    "purpose": "A fresh button press starts a self-holding run request; stop is dominant and holding start through stop or power-up does not restart.",
+    "lesson": "M1 remembers previous sampled release (initially OFF), not previous press. M2 is intentional single-writer feedback. Q1 has a direct stop gate. If more interlocks are needed, separate a qualified start pulse into another marker to stay within 4 conditions.",
+    "rules": [
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 1,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": []
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 97,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 98,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": []
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 1,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": []
+          }
+        ],
+        "groupOperators": [
+          "or",
+          "and"
+        ],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 98,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 98,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 1,
+            "outputState": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fault_memory",
+    "purpose": "I3 fault request lights Q3 until I2 reset. No motor or restart behavior is implied.",
+    "lesson": "One feedback rule is simpler than competing SET/RESET writers. Reset is a direct level gate. If I3 is still active upon reset release, the fault is latched again; if a fault event is valid only while running, qualify and clear that event upstream.",
+    "rules": [
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 3,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "or"
+            ]
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": []
+          }
+        ],
+        "groupOperators": [
+          "and"
+        ],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 97,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 3,
+            "outputState": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "proof_and_deadline",
+    "purpose": "Q1 follows I1 while I2 is OFF. Each commanded run has a 5 s deadline for I3 proof, then any sampled loss creates a fault event. Q2 merely observes the fault event (not a latch or motor shutdown).",
+    "lesson": "M1 remembers one valid sample during the commanded run. M2 timers use missing proof, previous Q1 and direct I2 reset; expiration remains significant even if sensor recovers on the next scan. M3 combines expired timer OR verified-then-lost; gate reset directly. For a latched fault use a separate fault-memory pattern; for multiple channels allocate independent markers and timers. Gate downstream startup so a late proof cannot bypass an expired deadline. Q feedback starts the deadline on the following scan.",
+    "rules": [
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 1,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 1,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 3,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "or"
+            ]
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 65,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [
+          "and"
+        ],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 97,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 65,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 3,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "onOffDelay",
+            "outputIndex": 98,
+            "timerTHMs": 5000,
+            "timerTLMs": 0,
+            "resetInputIndex": 2,
+            "virtualStart": false,
+            "timerRepeat": false,
+            "timerRetrigger": false
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 98,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": []
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 3,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          },
+          {
+            "conditions": [
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": []
+          }
+        ],
+        "groupOperators": [
+          "or",
+          "and"
+        ],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 99,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 99,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "lowLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 2,
+            "outputState": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "composed_conditions",
+    "purpose": "When I1 and I2 are ON for 2 seconds, allow Q1 only while I1, I2, I3 and I4 are all ON. Demonstrates splitting five conditions and respecting direct gate priority.",
+    "lesson": "M1 is an independently timed result of current I1 and I2. M2 combines I3 and I4. Q1 directly checks I1 and I2 so those gates clear the command immediately and reset the timer. Splitting I3/I4 adds one scan of propagation. If those gates must act on the current scan too, redesign the decomposition; do not pretend that the split is instantaneous.",
+    "rules": [
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 1,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "onOffDelay",
+            "outputIndex": 97,
+            "timerTHMs": 2000,
+            "timerTLMs": 0,
+            "resetInputIndex": 0,
+            "virtualStart": false,
+            "timerRepeat": false,
+            "timerRetrigger": false
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 3,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 4,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 98,
+            "outputState": true
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "conditions": [
+              {
+                "inputIndex": 97,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 98,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 1,
+                "trigger": "highLevel"
+              },
+              {
+                "inputIndex": 2,
+                "trigger": "highLevel"
+              }
+            ],
+            "operators": [
+              "and",
+              "and",
+              "and"
+            ]
+          }
+        ],
+        "groupOperators": [],
+        "runPolicy": "repeat",
+        "actions": [
+          {
+            "type": "setOutput",
+            "outputIndex": 1,
+            "outputState": true
+          }
+        ]
+      }
+    ]
+  }
+]

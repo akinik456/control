@@ -1,5 +1,6 @@
 #pragma once
 #include "device_data.h"
+#include "commissioning_test.h"
 #include "device_access.h"
 #include "device_config.h"
 #include <stdint.h>
@@ -45,12 +46,19 @@ struct LiveSnapshot {
 };
 
 bool readLiveSnapshot(LiveSnapshot &snapshot);
-// Existing state codes: 0 STOP, 1 PROGRAMMING, 2 RUN.
+// Existing state codes: 0 STOP, 1 PROGRAMMING, 2 RUN, 3 TEST.
 uint8_t getState();
 bool readIo(IoSnapshot &snapshot);
 bool run(DeviceAccess::Channel channel);
 bool stop(DeviceAccess::Channel channel);
 bool setManualMode(DeviceAccess::Channel channel, bool enabled);
+// Commissioning protocol is BLE-only in this release.
+bool testBegin(DeviceAccess::Channel channel, PlcTestMode mode);
+bool testRead(DeviceAccess::Channel channel, PlcTestSnapshot &snapshot);
+bool testSetInput(DeviceAccess::Channel channel, uint8_t index, uint8_t source);
+bool testSetOutput(DeviceAccess::Channel channel, uint8_t index, bool on);
+bool testEnd(DeviceAccess::Channel channel);
+void releaseTest(DeviceAccess::Channel channel);
 bool refreshCloudManual();
 void releaseManual(DeviceAccess::Channel channel);
 void serviceManualTimeout();
@@ -69,7 +77,7 @@ bool readRules(uint8_t *counts, size_t capacity, size_t &count);
 // Program transfers share one buffer; read snapshots belong to the requesting channel.
 bool programActive();
 bool programTransferOwned(DeviceAccess::Channel channel);
-bool beginProgram(DeviceAccess::Channel channel, uint32_t size, uint32_t crc);
+bool beginProgram(DeviceAccess::Channel channel, uint32_t size, uint32_t crc, bool runAfter = true);
 bool appendProgram(DeviceAccess::Channel channel, uint32_t seq, const uint8_t* data, size_t size);
 bool finishProgram(DeviceAccess::Channel channel);
 void abortProgram(DeviceAccess::Channel channel);

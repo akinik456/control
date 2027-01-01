@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models/control_program.dart';
 import '../models/display_settings.dart';
 import '../models/rtc_settings.dart';
+import '../models/commissioning_snapshot.dart';
 
 class LynraBleService extends ChangeNotifier {
   static final LynraBleService instance = LynraBleService._();
@@ -264,7 +265,7 @@ class LynraBleService extends ChangeNotifier {
     type == 0x9A ||
     type == 0xA1 ||
     type == 0xA3 ||
-    type == 0xA5) {
+    type == 0xA5 || type == 0xB1) {
       final response = _readResponse;
       if (isConnected && !_disposed && seq == _readSeq && type == _readType &&
           response != null && !response.isCompleted) {
@@ -319,6 +320,7 @@ class LynraBleService extends ChangeNotifier {
         0 => 'STOP',
         1 => 'PROGRAMMING',
         2 => 'RUN',
+        3 => 'TEST',
         _ => 'Unknown',
       };
       if (seq == pendingStatusSeq && pendingStatus != null &&
@@ -357,7 +359,7 @@ class LynraBleService extends ChangeNotifier {
         debugPrint('PHONE TX: SEQ=$seq ATTEMPT=$attempt');
         try {
           await ack.future.timeout(
-            frame[16] == 0x10
+            (frame[16] == 0x10 || frame[16] == 0xBA)
                 ? const Duration(seconds: 30)
                 : const Duration(seconds: 2),
           );
@@ -911,6 +913,129 @@ Future<bool> setRs232Events(bool enabled) async {
   }
   return data[0] == 1;
 }
+
+  // Device commissioning is independent of the remote/manual path.
+  Future<T> _withCommissioning<T>(
+      Future<T> Function(BluetoothCharacteristic rx) operation) async {
+    final rx = connectedRx;
+    if (_disposed || !isConnected || !hardwareReady || rx == null ||
+        connecting || commandBusy || pendingAck != null) {
+      throw StateError('Cihaz hazır değil.');
+    }
+    _update(() => commandBusy = true);
+    try {
+      while (_ioResponse != null || _readResponse != null) {
+        _checkCommissioningLink(rx);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      _checkCommissioningLink(rx);
+      if ((connectedDevice?.mtuNow ?? 23) < 61) {
+        throw StateError('BLE MTU < 61');
+      }
+      return await operation(rx);
+    } finally {
+      _update(() => commandBusy = false);
+    }
+  }
+
+  void _checkCommissioningLink(BluetoothCharacteristic rx) {
+    if (_disposed || !isConnected || !identical(connectedRx, rx)) {
+      throw StateError('BLE bağlantısı kesildi.');
+    }
+  }
+
+  Future<CommissioningSnapshot> _commissioningRequest(
+      BluetoothCharacteristic rx, int cmd, List<int> payload) async {
+    _checkCommissioningLink(rx);
+    final seq = nextSeq++;
+    final response = Completer<List<int>>();
+    _readSeq = seq;
+    _readType = 0xB1;
+    _readResponse = response;
+    try {
+      await rx.write(buildFrame(cmd, seq, payload))
+          .timeout(const Duration(seconds: 3));
+      final data = await response.future.timeout(const Duration(seconds: 3));
+      _checkCommissioningLink(rx);
+      final result = CommissioningSnapshot.decode(data);
+      if (result.mode != CommissioningMode.idle) {
+        _update(() => plcStatus = 'TEST');
+      }
+      return result;
+    } finally {
+      _readSeq = null;
+      _readType = null;
+      _readResponse = null;
+    }
+  }
+
+  Future<int> _commissioningStatus(BluetoothCharacteristic rx, int cmd) async {
+    _checkCommissioningLink(rx);
+    final seq = nextSeq++;
+    final response = Completer<int>();
+    pendingStatusSeq = seq;
+    pendingStatus = response;
+    try {
+      await rx.write(buildFrame(cmd, seq, []))
+          .timeout(const Duration(seconds: 3));
+      final result = await response.future.timeout(const Duration(seconds: 3));
+      _checkCommissioningLink(rx);
+      return result;
+    } finally {
+      pendingStatusSeq = null;
+      pendingStatus = null;
+    }
+  }
+
+  Future<CommissioningSnapshot> readCommissioning({bool status = false}) =>
+      _withCommissioning((rx) async {
+        final result = await _commissioningRequest(rx, 0xB0, []);
+        if (status) await _commissioningStatus(rx, 0x31);
+        return result;
+      });
+
+  Future<void> stopForCommissioning() => _withCommissioning((rx) async {
+    if (await _commissioningStatus(rx, 0x21) != 0) {
+      throw StateError('STOP doğrulanamadı.');
+    }
+  });
+
+  Future<CommissioningSnapshot> beginCommissioning(CommissioningMode mode) =>
+      _withCommissioning((rx) async {
+        if (mode == CommissioningMode.idle || plcStatus != 'STOP') {
+          throw StateError('Önce STOP.');
+        }
+        final result = await _commissioningRequest(rx, 0xB2, [mode.index]);
+        if (result.mode != mode || result.physicalOutputs != 0 ||
+            result.forceMask != 0) {
+          throw StateError('Test başlangıcı doğrulanamadı.');
+        }
+        return result;
+      });
+
+  Future<CommissioningSnapshot> setCommissioningInput(int index, int source) =>
+      _withCommissioning((rx) =>
+        _commissioningRequest(rx, 0xB4, [index, source]));
+
+  Future<CommissioningSnapshot> setCommissioningOutput(int index, bool on) =>
+      _withCommissioning((rx) =>
+        _commissioningRequest(rx, 0xB6, [index, on ? 1 : 0]));
+
+  Future<CommissioningSnapshot> endCommissioning() =>
+      _withCommissioning((rx) async {
+        // B8 is only accepted for an active session. If already expired,
+        // B0 confirms idle; the separate STOP status confirms termination.
+        final before = await _commissioningRequest(rx, 0xB0, []);
+        final result = before.mode == CommissioningMode.idle ? before :
+            await _commissioningRequest(rx, 0xB8, []);
+        if (result.mode != CommissioningMode.idle ||
+            (before.mode != CommissioningMode.idle && !result.hold) ||
+            result.physicalOutputs != 0 ||
+            await _commissioningStatus(rx, 0x31) != 0) {
+          throw StateError('Test sonu doğrulanamadı.');
+        }
+        return result;
+      });
 
   // RTC v1 shares the existing exclusive BLE response slot.
   bool get supportsRtcSettings => isConnected && hardwareReady;
@@ -1537,12 +1662,21 @@ Future<int> readWifiState() async {
     }
   }
 
-  Future<bool> sendProgram(ControlProgram? program) async {
+  Future<bool> sendProgram(ControlProgram? program, {bool stopAfter = false}) async {
     final rx = connectedRx;
     if (!isConnected || rx == null || program == null ||
         commandBusy || pendingAck != null) return false;
     _update(() => commandBusy = true);
     try {
+      while (_ioResponse != null || _readResponse != null) {
+        if (!isConnected || connectedRx != rx || _disposed) return false;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      if (!isConnected || connectedRx != rx || _disposed) return false;
+      if (stopAfter) {
+        final current = await _commissioningRequest(rx, 0xB0, []);
+        if (current.mode != CommissioningMode.idle) return false;
+      }
       final programBytes = utf8.encode(jsonEncode(program.toJson()));
       debugPrint('REAL PROGRAM SIZE: ${programBytes.length} bytes');
       if (programBytes.isEmpty || programBytes.length > 32768) {
@@ -1555,7 +1689,7 @@ Future<int> readWifiState() async {
         for (int i = 0; i < 4; i++) (programCRC >> (8 * i)) & 0xFF,
       ];
       var seq = nextSeq++;
-      if (!await sendWithAck(rx, buildFrame(0x10, seq, beginPayload), seq)) return false;
+      if (!await sendWithAck(rx, buildFrame(stopAfter ? 0xBA : 0x10, seq, beginPayload), seq)) return false;
       for (int offset = 0; offset < programBytes.length; offset += 200) {
         final end = offset + 200 < programBytes.length
             ? offset + 200
@@ -1577,7 +1711,30 @@ Future<int> readWifiState() async {
         }
         // ACK confirms frame reception, not successful program activation.
         final result = await statusResult.future.timeout(const Duration(seconds: 3));
-        if (result == 2) {
+        if (stopAfter && result == 0) {
+          final info = await _requestProgramPacket(rx, 0x40, []);
+          if (info.length != 8) return false;
+          final header = ByteData.sublistView(Uint8List.fromList(info));
+          if (header.getUint32(0, Endian.little) != programBytes.length ||
+              header.getUint32(4, Endian.little) != programCRC) return false;
+          for (int offset = 0; offset < programBytes.length; offset += 200) {
+            final chunk = await _requestProgramPacket(rx, 0x42,
+                [for (var i = 0; i < 4; i++) (offset >> (8*i)) & 255]);
+            final count = (programBytes.length - offset).clamp(0, 200).toInt();
+            if (chunk.length != count + 4 ||
+                ByteData.sublistView(Uint8List.fromList(chunk)).getUint32(0, Endian.little) != offset ||
+                !listEquals(chunk.sublist(4), programBytes.sublist(offset, offset + count))) {
+              return false;
+            }
+          }
+          final test = await _commissioningRequest(rx, 0xB0, []);
+          if (!test.hold || test.mode != CommissioningMode.idle ||
+              test.physicalOutputs != 0 ||
+              await _commissioningStatus(rx, 0x31) != 0) return false;
+          debugPrint('PROGRAM LOAD + READBACK SUCCESS: STOP HOLD');
+          return true;
+        }
+        if (!stopAfter && result == 2) {
           debugPrint('PROGRAM LOAD SUCCESS: PLC RUN');
           return true;
         } else {

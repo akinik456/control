@@ -21,6 +21,9 @@ bool readIoSettings(IoSettings &settings);
 bool saveIoSettings(const IoSettings &settings);
 bool validIoSettings(const IoSettings &settings);
 bool init();
+// Persistent commissioning STOP hold; only an explicit RUN clears it.
+bool commissioningHold();
+bool setCommissioningHold(bool enabled);
 bool rs232EventsEnabled();
 bool saveRs232Events(bool enabled);
 extern const char* kModel;
